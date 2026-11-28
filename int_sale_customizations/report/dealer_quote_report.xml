@@ -205,9 +205,6 @@
                                         <span t-field="quote.amount_total" t-options="money"/>
                                     </td>
                                 </tr>
-                                <tr t-if="not quote.amount_tax">
-                                    <td colspan="2" style="text-align: right; padding-top: 3px; font-size: 10px; color: #6b7080;">Before any sales tax</td>
-                                </tr>
                             </table>
                         </td>
                     </tr>

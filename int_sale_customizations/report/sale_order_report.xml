@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Quotation / Order PDF (portal download, Print, and the email attachment).
+         Same letter layout as the customer quote: accent band, logo, From /
+         Prepared for, borderless table, pictures, thin rules. No company
+         header boxes. The selling company is From; the customer is Prepared for.
+         Wholesale is not a column. Tax is a totals row only when there is tax. -->
+    <record id="sale.action_report_saleorder" model="ir.actions.report">
+        <field name="report_name">int_sale_customizations.report_saleorder_quote</field>
+        <field name="report_file">int_sale_customizations.report_saleorder_quote</field>
+        <field name="paperformat_id" ref="paperformat_int_dealer_quote"/>
+    </record>
+
+    <record id="sale.action_report_pro_forma_invoice" model="ir.actions.report">
+        <field name="report_name">int_sale_customizations.report_saleorder_pro_forma_quote</field>
+        <field name="report_file">int_sale_customizations.report_saleorder_pro_forma_quote</field>
+        <field name="paperformat_id" ref="paperformat_int_dealer_quote"/>
+    </record>
+
+    <template id="report_saleorder_pro_forma_quote">
+        <t t-call="web.html_container">
+            <t t-set="docs" t-value="docs.with_context(proforma=True)"/>
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="int_sale_customizations.report_saleorder_quote_document" t-lang="doc.partner_id.lang"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_saleorder_quote">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-call="int_sale_customizations.report_saleorder_quote_document" t-lang="doc.partner_id.lang"/>
+            </t>
+        </t>
+    </template>
+
+    <template id="report_saleorder_quote_document">
+        <t t-set="doc" t-value="doc.with_context(lang=doc.partner_id.lang)"/>
+        <t t-set="company_partner" t-value="doc.company_id.partner_id"/>
+        <t t-set="customer" t-value="doc.partner_id"/>
+        <t t-set="currency" t-value="doc.currency_id"/>
+        <t t-set="accent" t-value="company_partner._int_quote_accent()"/>
+        <t t-set="accent_text" t-value="company_partner._int_quote_accent_text()"/>
+        <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': currency}"/>
+        <t t-set="muted" t-value="'color: #6b7080;'"/>
+        <t t-set="label" t-value="'font-size: 9.5px; font-weight: bold; letter-spacing: 1.2px; color: #6b7080;'"/>
+        <t t-set="author" t-value="doc.user_id.sudo()"/>
+        <t t-set="lines_to_report" t-value="doc._get_order_lines_to_report()"/>
+        <t t-set="show_discount" t-value="any(line.discount for line in lines_to_report)"/>
+        <t t-set="colspan" t-value="6 if show_discount else 5"/>
+
+        <div class="article o_int_quote_pdf" t-att-data-oe-model="doc._name" t-att-data-oe-id="doc.id"
+             style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 12px; line-height: 1.45; color: #1f2433;">
+            <div class="page">
+                <div t-att-style="'height: 6px; background: %s; margin-bottom: 28px;' % accent"/>
+
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-bottom: 28px;">
+                    <tr>
+                        <td style="width: 58%; vertical-align: top; padding: 0;">
+                            <table class="table-borderless" style="border-collapse: collapse;">
+                                <tr>
+                                    <td t-if="company_partner.image_1920" style="vertical-align: middle; padding: 0 14px 0 0;">
+                                        <img t-att-src="image_data_uri(company_partner.image_512)" alt="" style="max-height: 64px; max-width: 200px;"/>
+                                    </td>
+                                    <td style="vertical-align: middle; padding: 0;">
+                                        <div style="font-size: 20px; font-weight: bold; letter-spacing: -0.2px;" t-out="doc.company_id.name"/>
+                                        <div t-if="company_partner.int_quote_subheading" style="font-size: 10.5px; letter-spacing: 0.5px; text-transform: uppercase; color: #6b7080;" t-out="company_partner.int_quote_subheading"/>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                        <td style="width: 42%; vertical-align: top; text-align: right; padding: 0;">
+                            <div t-att-style="'font-size: 10.5px; font-weight: bold; letter-spacing: 1.7px; color: %s;' % accent_text">
+                                <t t-if="doc.env.context.get('proforma')">PRO-FORMA</t>
+                                <t t-elif="doc.state in ('draft', 'sent')">QUOTE</t>
+                                <t t-else="">ORDER</t>
+                            </div>
+                            <div style="font-size: 24px; font-weight: bold; letter-spacing: -0.2px;" t-out="doc.name"/>
+                            <div t-att-style="muted">Date: <span t-field="doc.date_order" t-options='{"widget": "date"}'/></div>
+                            <div t-if="doc.validity_date and doc.state in ('draft', 'sent')" t-att-style="muted">Valid until: <span t-field="doc.validity_date"/></div>
+                            <div t-if="doc.commitment_date" t-att-style="muted">Delivery: <span t-field="doc.commitment_date" t-options='{"widget": "date"}'/></div>
+                            <div t-if="doc.client_order_ref" t-att-style="muted">Reference: <t t-out="doc.client_order_ref"/></div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+                    <tr>
+                        <td style="width: 50%; vertical-align: top; padding: 0 24px 0 0;">
+                            <div t-att-style="label + ' margin-bottom: 4px;'">FROM</div>
+                            <div style="font-size: 13px; font-weight: bold;" t-out="doc.company_id.name"/>
+                            <div t-if="company_partner.street" t-out="company_partner.street"/>
+                            <div t-if="company_partner.street2" t-out="company_partner.street2"/>
+                            <div t-if="company_partner.city or company_partner.state_id or company_partner.zip">
+                                <t t-out="company_partner.city or ''"/><t t-if="company_partner.city and (company_partner.state_id or company_partner.zip)">, </t><t t-out="company_partner.state_id.code or ''"/> <t t-out="company_partner.zip or ''"/>
+                            </div>
+                            <div t-if="company_partner.phone or company_partner.email">
+                                <t t-out="company_partner.phone or ''"/><t t-if="company_partner.phone and company_partner.email"> · </t><t t-out="company_partner.email or ''"/>
+                            </div>
+                            <div t-if="company_partner.website" t-out="company_partner.website"/>
+                            <div t-if="author" t-att-style="muted + ' margin-top: 6px;'">
+                                Prepared by <t t-out="author.name"/><t t-if="author.email"> · <t t-out="author.email"/></t>
+                            </div>
+                        </td>
+                        <td style="width: 50%; vertical-align: top; padding: 0;">
+                            <div t-att-style="label + ' margin-bottom: 4px;'">PREPARED FOR</div>
+                            <div style="font-size: 13px; font-weight: bold;" t-out="customer.name"/>
+                            <div t-if="customer.street" t-out="customer.street"/>
+                            <div t-if="customer.street2" t-out="customer.street2"/>
+                            <div t-if="customer.city or customer.state_id or customer.zip">
+                                <t t-out="customer.city or ''"/><t t-if="customer.city and (customer.state_id or customer.zip)">, </t><t t-out="customer.state_id.code or ''"/> <t t-out="customer.zip or ''"/>
+                            </div>
+                            <div t-if="customer.phone" t-out="customer.phone"/>
+                            <div t-if="customer.email" t-out="customer.email"/>
+                            <t t-if="doc.partner_shipping_id and doc.partner_shipping_id != customer">
+                                <div t-att-style="label + ' margin: 10px 0 4px;'">SHIP TO</div>
+                                <div style="font-weight: bold;" t-out="doc.partner_shipping_id.name"/>
+                                <div t-if="doc.partner_shipping_id.street" t-out="doc.partner_shipping_id.street"/>
+                                <div t-if="doc.partner_shipping_id.street2" t-out="doc.partner_shipping_id.street2"/>
+                                <div t-if="doc.partner_shipping_id.city or doc.partner_shipping_id.state_id or doc.partner_shipping_id.zip">
+                                    <t t-out="doc.partner_shipping_id.city or ''"/><t t-if="doc.partner_shipping_id.city and (doc.partner_shipping_id.state_id or doc.partner_shipping_id.zip)">, </t><t t-out="doc.partner_shipping_id.state_id.code or ''"/> <t t-out="doc.partner_shipping_id.zip or ''"/>
+                                </div>
+                            </t>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse;">
+                    <thead style="display: table-header-group;">
+                        <tr t-att-style="'font-size: 9.5px; font-weight: bold; letter-spacing: 1.1px; color: %s;' % accent_text">
+                            <th t-att-style="'width: 54px; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent"/>
+                            <th t-att-style="'text-align: left; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">ITEM</th>
+                            <th t-att-style="'width: 70px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">QTY</th>
+                            <th t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">PRICE</th>
+                            <th t-if="show_discount" t-att-style="'width: 60px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">DISC</th>
+                            <th t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="lines_to_report" t-as="line">
+                            <tr t-if="line.display_type in ('line_section', 'line_subsection')" style="page-break-inside: avoid;">
+                                <td t-att-colspan="colspan" style="padding: 16px 0 6px; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #6b7080;">
+                                    <span t-field="line.name"/>
+                                </td>
+                            </tr>
+                            <tr t-elif="line.display_type == 'line_note'" style="page-break-inside: avoid;">
+                                <td t-att-colspan="colspan" style="padding: 4px 0 8px; font-size: 11px; color: #6b7080;">
+                                    <span t-field="line.name"/>
+                                </td>
+                            </tr>
+                            <tr t-else="" style="page-break-inside: avoid;">
+                                <td style="vertical-align: middle; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                    <img t-if="line.product_id.image_128" t-att-src="image_data_uri(line.product_id.image_128)" alt=""
+                                         style="width: 42px; height: 42px; object-fit: contain; border-radius: 6px;"/>
+                                </td>
+                                <td style="vertical-align: middle; padding: 10px 12px 10px 0; border-bottom: 1px solid #eceef3;">
+                                    <div style="font-size: 12.5px;" t-field="line.name"/>
+                                    <div t-if="line.product_id.default_code and line.product_id.default_code not in (line.name or '')" style="font-size: 10px; color: #6b7080;">SKU <t t-out="line.product_id.default_code"/></div>
+                                </td>
+                                <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                    <span t-out="int(line.product_uom_qty) if line.product_uom_qty == int(line.product_uom_qty) else line.product_uom_qty"/>
+                                    <div t-if="line.product_uom_id and line.product_uom_id.name not in ('Units', 'Unit')" style="font-size: 10px; color: #6b7080;" t-out="line.product_uom_id.name"/>
+                                </td>
+                                <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                    <span t-field="line.price_unit" t-options="money"/>
+                                </td>
+                                <td t-if="show_discount" style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                    <t t-if="line.discount"><t t-out="line.discount"/>%</t>
+                                </td>
+                                <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3; font-weight: 600;">
+                                    <span t-field="line.price_subtotal" t-options="money"/>
+                                </td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-top: 22px; page-break-inside: avoid;">
+                    <tr>
+                        <td style="vertical-align: top; padding: 0 40px 0 0;">
+                            <t t-if="doc.note">
+                                <div t-att-style="label + ' margin-bottom: 4px;'">NOTES</div>
+                                <div t-field="doc.note"/>
+                            </t>
+                            <div t-if="doc.payment_term_id" t-att-style="(label + ' margin: 12px 0 4px;') if doc.note else (label + ' margin-bottom: 4px;')">TERMS</div>
+                            <div t-if="doc.payment_term_id" t-out="doc.payment_term_id.name"/>
+                            <t t-if="doc.signature">
+                                <div t-att-style="label + ' margin: 12px 0 4px;'">SIGNED</div>
+                                <img t-att-src="image_data_uri(doc.signature)" alt="" style="max-height: 64px;"/>
+                                <div t-if="doc.signed_by" t-att-style="muted">
+                                    <t t-out="doc.signed_by"/><t t-if="doc.signed_on"> · <span t-field="doc.signed_on" t-options='{"widget": "date"}'/></t>
+                                </div>
+                            </t>
+                        </td>
+                        <td style="width: 250px; vertical-align: top; padding: 0;">
+                            <table class="table-borderless" style="width: 100%; border-collapse: collapse;">
+                                <tr t-if="doc.amount_tax">
+                                    <td t-att-style="muted + ' padding: 0 0 6px;'">Subtotal</td>
+                                    <td style="text-align: right; padding: 0 0 6px;"><span t-field="doc.amount_untaxed" t-options="money"/></td>
+                                </tr>
+                                <tr t-if="doc.amount_tax">
+                                    <td t-att-style="muted + ' padding: 0 0 6px;'">Tax</td>
+                                    <td style="text-align: right; padding: 0 0 6px;"><span t-field="doc.amount_tax" t-options="money"/></td>
+                                </tr>
+                                <tr>
+                                    <td t-att-style="'padding: 10px 0 0; border-top: 2px solid %s; font-size: 13px; font-weight: bold;' % accent">Total</td>
+                                    <td t-att-style="'padding: 10px 0 0; border-top: 2px solid %s; text-align: right; font-size: 19px; font-weight: bold; color: %s;' % (accent, accent_text)">
+                                        <span t-field="doc.amount_total" t-options="money"/>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; color: #6b7080;">
+            <table class="table-borderless" style="width: 100%; border-collapse: collapse; border-top: 1px solid #eceef3;">
+                <tr>
+                    <td style="padding-top: 8px;" t-out="company_partner.int_quote_footer or ''"/>
+                    <td style="padding-top: 8px; text-align: right; white-space: nowrap;">Page <span class="page"/> of <span class="topage"/></td>
+                </tr>
+            </table>
+        </div>
+    </template>
+</odoo>

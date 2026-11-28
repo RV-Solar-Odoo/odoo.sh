@@ -278,6 +278,7 @@ class TestDealerQuotes(TransactionCase):
         self.assertNotIn("100.00", html)
         self.assertNotIn("Wholesale", html)
         self.assertNotIn("Margin", html)
+        self.assertNotIn("Before any sales tax", html)
         self.assertNotIn(self.company.name, html)
         self.assertEqual(quote._get_report_base_filename(), "Quote %s" % quote.name)
 
@@ -366,11 +367,84 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("YOUR PRICE", html)
         self.assertNotIn("You save", html)
         self.assertIn("LABOR AND OTHER CHARGES", html)
-        self.assertIn("Before any sales tax", html)
+        self.assertNotIn("Before any sales tax", html)
         # No boxes: every table opts out of Bootstrap's cell borders.
         self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         self.assertNotIn("Wholesale", html)
         self.assertNotIn(self.company.name, html)
+
+    def test_a_sales_order_quote_uses_the_quote_layout(self):
+        ship = self.env["res.partner"].create({
+            "name": "Job Site",
+            "parent_id": self.dealer.id,
+            "type": "delivery",
+            "street": "9 Dock Street",
+            "city": "Austin",
+            "zip": "78701",
+        })
+        order = self.env["sale.order"].create({
+            "partner_id": self.dealer.id,
+            "partner_shipping_id": ship.id,
+            "company_id": self.company.id,
+            "client_order_ref": "PO-900",
+            "note": "Ship the pallet.",
+            "order_line": [
+                Command.create({"display_type": "line_section", "name": "Batteries"}),
+                Command.create({
+                    "product_id": self.battery.id,
+                    "product_uom_qty": 2,
+                    "price_unit": 100,
+                }),
+                Command.create({"display_type": "line_note", "name": "Handle with care."}),
+            ],
+        })
+        product_line = order.order_line.filtered(lambda line: line.product_id == self.battery)
+        product_line.discount = 10
+        report = self.env.ref("sale.action_report_saleorder")
+        paper = self.env.ref("int_sale_customizations.paperformat_int_dealer_quote")
+        self.assertEqual(report.report_name, "int_sale_customizations.report_saleorder_quote")
+        self.assertEqual(report.paperformat_id, paper)
+        proforma_report = self.env.ref("sale.action_report_pro_forma_invoice")
+        self.assertEqual(
+            proforma_report.report_name,
+            "int_sale_customizations.report_saleorder_pro_forma_quote",
+        )
+        self.assertEqual(proforma_report.paperformat_id, paper)
+        html = self.env["ir.actions.report"]._render_qweb_html(
+            "sale.action_report_saleorder", order.ids,
+        )[0].decode()
+        self.assertIn("QUOTE", html)
+        self.assertNotIn("ORDER", html)
+        self.assertIn(order.name, html)
+        self.assertIn(self.company.name.replace("&", "&amp;"), html)
+        self.assertIn(self.dealer.name, html)
+        self.assertIn("PREPARED FOR", html)
+        self.assertIn("FROM", html)
+        self.assertIn("PO-900", html)
+        self.assertIn("Batteries", html)
+        self.assertIn("Handle with care.", html)
+        self.assertIn("Ship the pallet.", html)
+        self.assertIn("SHIP TO", html)
+        self.assertIn("9 Dock Street", html)
+        self.assertIn("INT-QTE-BAT", html)
+        self.assertIn("100.00", html)
+        self.assertIn("DISC", html)
+        self.assertNotIn("Before any sales tax", html)
+        self.assertNotIn("Quotation #", html)
+        self.assertNotIn("Unit Price", html)
+        self.assertNotIn("Wholesale", html)
+        self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
+        proforma = self.env["ir.actions.report"]._render_qweb_html(
+            "sale.action_report_pro_forma_invoice", order.ids,
+        )[0].decode()
+        self.assertIn("PRO-FORMA", proforma)
+        self.assertNotIn("Before any sales tax", proforma)
+        order.state = "sale"
+        confirmed = self.env["ir.actions.report"]._render_qweb_html(
+            "sale.action_report_saleorder", order.ids,
+        )[0].decode()
+        self.assertIn("ORDER", confirmed)
+        self.assertNotIn("QUOTE", confirmed)
 
     def test_map_shows_savings_and_a_taxable_fee_adds_its_percent(self):
         quote = self._quote()

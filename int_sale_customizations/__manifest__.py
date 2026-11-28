@@ -1,6 +1,6 @@
 {
     "name": "Sales Customizations",
-    "version": "19.0.1.13.9",
+    "version": "19.0.1.13.10",
     "category": "Sales/Sales",
     "summary": "Dealer orders, checkout, and customer quotes priced at MAP or MSRP",
     "author": "Internal",
@@ -32,6 +32,7 @@
         "views/sale_order_views.xml",
         "views/res_config_settings_views.xml",
         "report/dealer_quote_report.xml",
+        "report/sale_order_report.xml",
     ],
     "assets": {
         "web.assets_frontend": [
