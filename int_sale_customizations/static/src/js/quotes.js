@@ -37,9 +37,8 @@ function intQuoteShowResults(form, products) {
         const price = document.createElement("span");
         price.className = "o_int_quote_result_price";
         price.appendChild(intQuoteText("strong", "", product.price_label || ""));
-        if (product.msrp_label && product.save_label) {
+        if (product.msrp_label) {
             price.appendChild(intQuoteText("s", "", product.msrp_label));
-            price.appendChild(intQuoteText("small", "", `Save ${product.save_label}`));
         }
         button.appendChild(price);
         button.appendChild(intQuoteText("span", "o_int_fav_result_add", "Add"));
@@ -136,7 +135,6 @@ function intQuoteRecompute(form) {
     let products = 0;
     let charges = 0;
     let margin = 0;
-    let savings = 0;
     let tax = 0;
     const basis = form.dataset.basis || "map";
     for (const line of form.querySelectorAll(".js-int-quote-line")) {
@@ -169,13 +167,6 @@ function intQuoteRecompute(form) {
         if (compare) {
             compare.classList.toggle("d-none", !showSave);
         }
-        const save = line.querySelector(".js-int-quote-save");
-        if (save && showSave) {
-            save.textContent = `Save ${intQuoteMoney(form, msrp - price)}`;
-        }
-        if (showSave && !removed) {
-            savings += (msrp - price) * qty;
-        }
         const cost = Number(line.dataset.cost) || 0;
         if (!removed) {
             products += subtotal;
@@ -192,13 +183,9 @@ function intQuoteRecompute(form) {
     }
     intQuoteSetAll(form, ".js-int-quote-products", intQuoteMoney(form, products));
     intQuoteSetAll(form, ".js-int-quote-charges", intQuoteMoney(form, charges));
-    intQuoteSetAll(form, ".js-int-quote-save-total", intQuoteMoney(form, savings));
     intQuoteSetAll(form, ".js-int-quote-tax-total", intQuoteMoney(form, tax));
     intQuoteSetAll(form, ".js-int-quote-total", intQuoteMoney(form, products + charges + tax));
     intQuoteSetAll(form, ".js-int-quote-margin-total", intQuoteMoney(form, margin));
-    for (const row of form.querySelectorAll(".js-int-quote-save-row")) {
-        row.classList.toggle("d-none", savings <= 0.005);
-    }
     for (const row of form.querySelectorAll(".js-int-quote-tax-row")) {
         row.classList.toggle("d-none", tax <= 0.005);
     }
@@ -554,20 +541,108 @@ function intQuoteRestore() {
     }
 }
 
+function intQuoteShowError(form, message) {
+    let alert = form.parentElement.querySelector(".js-int-quote-error");
+    if (!message) {
+        if (alert) {
+            alert.remove();
+        }
+        return;
+    }
+    if (!alert) {
+        alert = document.createElement("div");
+        alert.className = "alert alert-warning js-int-quote-error";
+        alert.setAttribute("role", "alert");
+        form.before(alert);
+    }
+    alert.textContent = message;
+}
+
+function intQuoteAddFee(form) {
+    const button = form.querySelector(".js-int-quote-fee-add");
+    const body = new FormData(form);
+    body.set("intent", "custom");
+    if (button) {
+        button.disabled = true;
+    }
+    fetch(form.action, {
+        method: "POST",
+        body,
+        credentials: "same-origin",
+        headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json",
+        },
+    }).then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Could not add that charge.");
+        }
+        let section = form.querySelector("#int-quote-fees");
+        if (!section) {
+            section = document.createElement("div");
+            section.id = "int-quote-fees";
+            section.className = "o_int_quote_fees";
+            section.innerHTML = '<h4>Labor and other charges</h4><div class="o_int_quote_lines"></div>';
+            form.querySelector(".js-int-quote-fees").before(section);
+        }
+        section.querySelector(".o_int_quote_lines").insertAdjacentHTML("beforeend", data.line_html);
+        const empty = form.querySelector(".js-int-quote-empty");
+        if (empty) {
+            empty.remove();
+        }
+        const description = form.querySelector(".js-int-quote-custom");
+        const qty = form.querySelector("#int_quote_custom_qty");
+        const price = form.querySelector("#int_quote_custom_price");
+        const flag = form.querySelector(".js-int-quote-fees .js-int-quote-tax-flag");
+        const rate = form.querySelector(".js-int-quote-fees .js-int-quote-tax-rate");
+        const taxable = form.querySelector(".js-int-quote-fees .js-int-quote-taxable");
+        if (description) {
+            description.value = "";
+        }
+        if (qty) {
+            qty.value = "1";
+        }
+        if (price) {
+            price.value = "0";
+        }
+        if (flag) {
+            flag.value = "0";
+        }
+        if (rate) {
+            rate.value = "0";
+            rate.disabled = true;
+        }
+        if (taxable) {
+            taxable.setAttribute("aria-pressed", "false");
+        }
+        intQuoteRecompute(form);
+        for (const note of form.querySelectorAll(".js-int-quote-dirty")) {
+            note.classList.add("d-none");
+        }
+        intQuoteShowError(form, "");
+    }).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not add that charge.");
+    }).finally(() => {
+        const details = form.querySelector(".js-int-quote-fees");
+        if (button && details && details.open) {
+            button.disabled = false;
+        }
+    });
+}
+
 document.addEventListener("submit", (ev) => {
     const form = ev.target.closest(".js-int-quote-edit");
     if (!form) {
         return;
     }
-    intQuoteRememberScroll(form);
     const submitter = ev.submitter;
     if (submitter && submitter.name === "intent" && submitter.value === "custom") {
-        try {
-            sessionStorage.setItem(INT_QUOTE_FEES, form.dataset.quoteId || "");
-        } catch {
-            // The fee still saves; the panel just starts closed.
-        }
+        ev.preventDefault();
+        intQuoteAddFee(form);
+        return;
     }
+    intQuoteRememberScroll(form);
 });
 
 document.addEventListener("toggle", (ev) => {
@@ -639,7 +714,7 @@ function intQuoteTutorialStart() {
 document.addEventListener("click", (ev) => {
     const open = ev.target.closest(".js-int-quote-tutorial-open");
     if (open) {
-        const card = open.closest(".o_int_quote").querySelector(".js-int-quote-tutorial");
+        const card = document.querySelector(".o_int_quote .js-int-quote-tutorial");
         if (card) {
             card.classList.remove("d-none");
             intQuoteTutorialShow(card, 0);

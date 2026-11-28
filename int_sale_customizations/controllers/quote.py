@@ -152,9 +152,6 @@ class IntCustomerQuotePortal(CustomerPortal):
             )
             if show_msrp:
                 payload["msrp_label"] = formatLang(request.env, choice["msrp"], currency_obj=currency)
-                payload["save_label"] = formatLang(
-                    request.env, choice["msrp"] - choice["price"], currency_obj=currency,
-                )
             products.append(payload)
         return request.make_json_response({"products": products})
 
@@ -185,10 +182,27 @@ class IntCustomerQuotePortal(CustomerPortal):
         if not quote:
             return request.redirect("/my/customer-quotes")
         if request.httprequest.method == "POST":
+            xhr = request.httprequest.headers.get("X-Requested-With") == "XMLHttpRequest"
             try:
                 quote._int_apply(user, post, website=request.website)
             except (UserError, AccessError) as exc:
+                if xhr:
+                    return request.make_json_response({"error": exc.args[0]}, status=400)
                 return _int_redirect("/my/customer-quotes/%s" % quote.id, exc.args[0])
+            if xhr and post.get("intent") == "custom":
+                fee = quote._int_fee_lines()[-1:]
+                html = request.env["ir.qweb"]._render(
+                    "int_sale_customizations.portal_customer_quote_line",
+                    {
+                        "line": fee,
+                        "quote": quote,
+                        "int_money": {
+                            "widget": "monetary",
+                            "display_currency": quote.currency_id,
+                        },
+                    },
+                )
+                return request.make_json_response({"line_html": str(html)})
             return request.redirect("/my/customer-quotes/%s" % quote.id)
         products, charges = quote._int_amounts()
         return request.render("int_sale_customizations.portal_customer_quote", {

@@ -329,8 +329,8 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Prepared by", html)
         self.assertIn("Labor and charges", html)
         self.assertIn("150.00", html)
-        self.assertIn("You save", html)
-        self.assertIn("ADDITIONAL FEES", html)
+        self.assertNotIn("You save", html)
+        self.assertIn("LABOR AND OTHER CHARGES", html)
         self.assertIn("Before any sales tax", html)
         # No boxes: every table opts out of Bootstrap's cell borders.
         self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
