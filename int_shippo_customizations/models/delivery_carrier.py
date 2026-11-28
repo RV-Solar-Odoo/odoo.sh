@@ -31,6 +31,19 @@ class DeliveryCarrier(models.Model):
              "Faster methods are unchanged.",
     )
 
+    int_checkout_role = fields.Selection(
+        [
+            ("backorder", "Backorder: shipping charged later"),
+            ("freight", "Freight: quoted later"),
+        ],
+        string="Checkout role",
+        help="Backorder: offered only when nothing in the cart ships now. Its shipping is "
+             "invoiced with the backordered items. Freight: offered only when the cart is too "
+             "heavy or too big for parcel carriers. Staff add the freight charge before it "
+             "ships. Website checkout hides every other method except store pickup in both "
+             "cases.",
+    )
+
     def _int_is_ground_method(self):
         includes = self._int_shippo_service_tokens(self.int_shippo_service_include)
         return "ground" in includes and "saver" not in " ".join(includes)
@@ -38,6 +51,17 @@ class DeliveryCarrier(models.Model):
     def _is_available_for_order(self, order):
         if not super()._is_available_for_order(order):
             return False
+        if order._name == "sale.order" and order._int_website_checkout_cart():
+            later = order._int_nothing_ships_now()
+            freight = not later and order._int_shippo_needs_freight()
+            if self.int_checkout_role == "backorder":
+                return later
+            if self.int_checkout_role == "freight":
+                return freight
+            if (later or freight) and self.delivery_type != "in_store":
+                return False
+        elif self.int_checkout_role:
+            return True
         if (
             order._name == "sale.order"
             and order._int_requires_ground_shipping()
@@ -105,7 +129,11 @@ class DeliveryCarrier(models.Model):
         return paid * (before / line.price_unit)
 
     def _int_merchandise_before_discount(self, order):
-        """Product total before discounts. Shipping and reward lines are not included."""
+        """Product total before discounts, for what ships with this quote.
+
+        Shipping and reward lines are not included. Backordered items ship later, so they
+        don't count towards free shipping.
+        """
         if order._name != "sale.order":
             return 0.0
         total = 0.0
@@ -114,7 +142,10 @@ class DeliveryCarrier(models.Model):
                 continue
             if getattr(line, "reward_id", False) or line._is_global_discount():
                 continue
-            total += self._int_line_amount_before_discount(line)
+            amount = self._int_line_amount_before_discount(line)
+            if line.product_uom_qty:
+                amount *= min(line._int_shipping_quote_qty() / line.product_uom_qty, 1.0)
+            total += amount
         return total
 
     def _int_shippo_checkout_price(self, order, price):

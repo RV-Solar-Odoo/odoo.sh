@@ -1,8 +1,19 @@
-from odoo import models
+from odoo import _, fields, models
+from odoo.exceptions import AccessError
 
 
 class ResUsers(models.Model):
     _inherit = "res.users"
+
+    int_quote_tutorial_done = fields.Boolean(string="Quote quick start done", copy=False)
+
+    def _int_finish_quote_tutorial(self):
+        """Remember that this user closed the quote quick start. Only their own."""
+        self.ensure_one()
+        if self.env.user != self and not self.env.su:
+            raise AccessError(_("You can only close your own quote tips."))
+        if not self.int_quote_tutorial_done:
+            self.sudo().write({"int_quote_tutorial_done": True})
 
     def _int_portal_store_credit(self):
         """Store credit balance, or False when this role should not see it.

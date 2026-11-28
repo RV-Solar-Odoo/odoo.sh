@@ -1,3 +1,5 @@
 from . import test_portal_orders
 from . import test_portal_tracking
 from . import test_favorites
+from . import test_backorder_checkout
+from . import test_dealer_quote
