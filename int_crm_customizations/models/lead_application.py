@@ -4,11 +4,18 @@ from odoo import api, fields, models
 ADDRESS_FIELDS = ("street", "street2", "city", "zip", "state_id", "country_id")
 # The parts that count as "has an address"; a country alone (from geoip or signup) doesn't.
 ADDRESS_PARTS = ("street", "street2", "city", "zip", "state_id")
+# The 50 states and DC: the State dropdowns on the dealer application list only these.
+US_STATE_CODES = [
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
+    "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC",
+    "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+]
+# A list, not a string, so the website editor uses it to fill the dropdown.
+US_STATE_DOMAIN = [("country_id.code", "=", "US"), ("code", "in", US_STATE_CODES)]
 BILLING_FIELDS = (
     "int_billing_street",
     "int_billing_street2",
     "int_billing_city",
-    "int_billing_state_text",
     "int_billing_state_id",
     "int_billing_zip",
     "int_billing_country_id",
@@ -22,12 +29,12 @@ APPLICATION_FORM_FIELDS = [
     "zip",
     "country_id",
     "website",
-    "int_state_text",
+    "int_state_id",
     "int_billing_different",
     "int_billing_street",
     "int_billing_street2",
     "int_billing_city",
-    "int_billing_state_text",
+    "int_billing_state_id",
     "int_billing_zip",
     "int_billing_country_id",
     *SOCIAL_FIELDS,
@@ -37,10 +44,14 @@ APPLICATION_FORM_FIELDS = [
 class CrmLead(models.Model):
     _inherit = "crm.lead"
 
-    int_state_text = fields.Char(
-        string="State / Province",
-        help="The state as typed on the website form. It is matched to State; "
-             "it stays here only when it didn't match one.",
+    # Website form only: a US-state dropdown, moved to the lead's own State on submit. Odoo's
+    # State can't go on the form: the editor would list every state in the world, and
+    # website_crm fills it from the visitor's location.
+    int_state_id = fields.Many2one(
+        "res.country.state",
+        string="State",
+        domain=US_STATE_DOMAIN,
+        help="The State dropdown on the dealer application. Saved into the lead's State.",
     )
     int_billing_different = fields.Boolean(string="Billing Address Is Different")
     int_billing_street = fields.Char(string="Billing Street")
@@ -49,11 +60,7 @@ class CrmLead(models.Model):
     int_billing_state_id = fields.Many2one(
         "res.country.state",
         string="Billing State",
-        domain="[('country_id', '=?', int_billing_country_id)]",
-    )
-    int_billing_state_text = fields.Char(
-        string="Billing State / Province",
-        help="The billing state as typed on the website form, kept only when it didn't match one.",
+        domain=US_STATE_DOMAIN,
     )
     int_billing_zip = fields.Char(string="Billing ZIP")
     int_billing_country_id = fields.Many2one("res.country", string="Billing Country")
@@ -71,42 +78,39 @@ class CrmLead(models.Model):
     @api.model
     def _int_application_values(self, values):
         """Tidy the dealer application before the lead is created: drop billing fields left
-        filled after unticking the box, default the country to the US, and match typed states."""
+        filled after unticking the box, put the State dropdown on the lead's State, and set
+        the country to the US (the only states offered)."""
         if not values.get("int_billing_different"):
             for name in BILLING_FIELDS + ("int_billing_different",):
                 values.pop(name, None)
-        for name in SOCIAL_FIELDS + ("int_state_text", "int_billing_state_text"):
+        for name in SOCIAL_FIELDS:
             if name in values:
                 values[name] = (values[name] or "").strip() or False
         us = self.env.ref("base.us", raise_if_not_found=False)
-        if us and not values.get("country_id") and any(
-            values.get(name) for name in ("street", "street2", "city", "zip", "int_state_text")
-        ):
+        state = self._int_us_state(values.pop("int_state_id", False))
+        if state:
+            values["state_id"] = state.id
+        if us and (state or (not values.get("country_id") and any(
+            values.get(name) for name in ("street", "street2", "city", "zip")
+        ))):
             values["country_id"] = us.id
-        if values.get("int_billing_different") and not values.get("int_billing_country_id"):
-            values["int_billing_country_id"] = values.get("country_id") or (us.id if us else False)
-        for text, state_field, country_field in (
-            ("int_state_text", "state_id", "country_id"),
-            ("int_billing_state_text", "int_billing_state_id", "int_billing_country_id"),
-        ):
-            state = self._int_match_state(values.get(text), values.get(country_field))
-            if state:
-                values[state_field] = state.id
-                values.pop(text)
+        if values.get("int_billing_different"):
+            billing_state = self._int_us_state(values.get("int_billing_state_id"))
+            values["int_billing_state_id"] = billing_state.id
+            if us and (billing_state or not values.get("int_billing_country_id")):
+                values["int_billing_country_id"] = us.id
         return values
 
     @api.model
-    def _int_match_state(self, typed, country_id):
-        """The state whose code or name is ``typed`` ("TX", "Texas"), in the country or the US."""
-        typed = (typed or "").strip().rstrip(".").lower()
-        if not typed:
+    def _int_us_state(self, state_id):
+        """The US state with this id, or nothing for any other id (the form posts a plain number)."""
+        if not state_id:
             return self.env["res.country.state"]
-        country = self.env["res.country"].sudo().browse(country_id).exists() if country_id else None
-        country = country or self.env.ref("base.us", raise_if_not_found=False)
-        if not country:
+        try:
+            state_id = int(state_id)
+        except (TypeError, ValueError):
             return self.env["res.country.state"]
-        states = self.env["res.country.state"].sudo().search([("country_id", "=", country.id)])
-        return states.filtered(lambda state: typed in (state.code.lower(), state.name.lower()))[:1]
+        return self.env["res.country.state"].sudo().search([("id", "=", state_id)] + US_STATE_DOMAIN, limit=1)
 
     # Contact
 

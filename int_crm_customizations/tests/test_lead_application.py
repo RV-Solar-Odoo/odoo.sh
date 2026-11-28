@@ -47,30 +47,49 @@ class TestLeadApplication(TransactionCase):
         }
 
     def test_application_fields_are_offered_to_the_website_editor(self):
-        writable = self.env["ir.model"]._get("crm.lead")._get_form_writable_fields()
+        model = self.env["ir.model"]._get("crm.lead")
+        writable = model._get_form_writable_fields()
         for name in APPLICATION_FORM_FIELDS:
             self.assertIn(name, writable)
-        # State is matched from the typed box, never posted as an id.
+        # Odoo's State stays off the form; the dropdown is int_state_id.
         self.assertNotIn("state_id", writable)
+        # The editor fills the dropdowns from a list domain: the 50 states and DC only.
+        for name in ("int_state_id", "int_billing_state_id"):
+            domain = writable[name]["domain"]
+            self.assertIsInstance(domain, list)
+            states = self.env["res.country.state"].search(domain)
+            self.assertEqual(len(states), 51)
+            self.assertIn(self.texas, states)
+            self.assertEqual(states.country_id, self.us)
 
-    def test_typed_state_is_matched_by_code_or_name(self):
+    def test_state_dropdown_becomes_the_lead_state(self):
         Lead = self.env["crm.lead"]
-        values = Lead._int_application_values({"street": "1 Main St", "int_state_text": " tx "})
+        canada = self.env.ref("base.ca")
+        # geoip may have put another country on the form; the US state wins.
+        values = Lead._int_application_values({
+            "street": "1 Main St", "int_state_id": str(self.texas.id), "country_id": canada.id,
+        })
         self.assertEqual(values["state_id"], self.texas.id)
         self.assertEqual(values["country_id"], self.us.id)
-        self.assertNotIn("int_state_text", values)
-        values = Lead._int_application_values({"city": "Austin", "int_state_text": "Texas"})
-        self.assertEqual(values["state_id"], self.texas.id)
-        # No match: the text stays on the lead for staff.
-        values = Lead._int_application_values({"city": "Austin", "int_state_text": "Atlantis"})
+        self.assertNotIn("int_state_id", values)
+        # A posted id that isn't a US state is ignored.
+        ontario = self.env["res.country.state"].search([("country_id", "=", canada.id), ("code", "=", "ON")])
+        values = Lead._int_application_values({"city": "Austin", "int_state_id": ontario.id})
         self.assertNotIn("state_id", values)
-        self.assertEqual(values["int_state_text"], "Atlantis")
+        values = Lead._int_application_values({"city": "Austin", "int_state_id": "not a number"})
+        self.assertNotIn("state_id", values)
+        lead = Lead.create({
+            "name": "Dealer application",
+            **Lead._int_application_values({"street": "1 Main St", "int_state_id": self.texas.id}),
+        })
+        self.assertEqual((lead.state_id, lead.country_id), (self.texas, self.us))
+        self.assertFalse(lead.int_state_id)
 
     def test_unticked_billing_box_drops_the_billing_fields(self):
         values = self.env["crm.lead"]._int_application_values({
             "street": "1 Main St",
             "int_billing_street": "PO Box 9",
-            "int_billing_state_text": "OH",
+            "int_billing_state_id": self.ohio.id,
             "int_facebook": "  sunnyrv  ",
             "int_tiktok": "   ",
         })
@@ -78,12 +97,12 @@ class TestLeadApplication(TransactionCase):
         self.assertEqual(values["int_facebook"], "sunnyrv")
         self.assertFalse(values["int_tiktok"])
 
-    def test_ticked_billing_box_matches_the_billing_state_and_country(self):
+    def test_ticked_billing_box_keeps_the_billing_state_and_country(self):
         values = self.env["crm.lead"]._int_application_values({
             "street": "1 Main St",
             "int_billing_different": True,
             "int_billing_street": "PO Box 9",
-            "int_billing_state_text": "oh",
+            "int_billing_state_id": str(self.ohio.id),
         })
         self.assertEqual(values["int_billing_state_id"], self.ohio.id)
         self.assertEqual(values["int_billing_country_id"], self.us.id)
