@@ -128,6 +128,19 @@ QTY_TEXT = re.compile(r"-?\d+(?:\.\d+)?")
 DATE_TEXT = re.compile(r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}")
 PHONE_TEXT = re.compile(r"\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}")
 MONEY_TEXT = re.compile(r"\$?\d{1,3}(?:,\d{3})*(?:\.\d{2})")
+# 1.00 Units, 2 pcs, 4 EA. Odoo prints the quantity this way, with decimals.
+UNIT_QTY = re.compile(
+    r"(?<![\w./])(\d{1,6}(?:,\d{3})*(?:\.\d+)?)\s*(?:units?|pcs|pc|ea)\b",
+    re.IGNORECASE,
+)
+DOC_REF = re.compile(
+    r"(?i)(?<![A-Za-z])(?:order|quotation|quote|invoice)\s*(?:number|no\.?|#)\s*"
+    r"([A-Za-z0-9][A-Za-z0-9\-]{1,40})"
+)
+TITLE_NUMBER = re.compile(
+    r"(?i)\b(?:order|quote|quotation|pro-forma|proforma)\b\s+([A-Za-z]\d{3,})\b"
+)
+CONTINUATION_NOTE = {"backorder", "note", "notes"}
 
 
 class PoParseError(Exception):
@@ -420,6 +433,9 @@ def _unknown_code(token):
         return False
     if "/" in str(token):
         return False
+    # "the 10th" is a date, not a part number.
+    if re.fullmatch(r"\d+(?:ST|ND|RD|TH)", key):
+        return False
     return any(character.isdigit() for character in key) and any(character.isalpha() for character in key)
 
 
@@ -494,12 +510,82 @@ def _classified_tokens(line, index):
     return classified
 
 
+def _unit_qty(line):
+    """The number written in front of Units, EA, or pcs, or nothing."""
+    match = UNIT_QTY.search(line or "")
+    if not match:
+        return None
+    number, reason = parse_quantity(match.group(1))
+    if reason:
+        return None
+    return number
+
+
+def _continuation_qty(line):
+    """A wrapped quantity row, such as ``1.00 Units 2,474.00``.
+
+    ``1.00 Units 0.00`` is a free shipping line, so it is not a quantity.
+    """
+    match = UNIT_QTY.search(line or "")
+    if not match:
+        return None
+    number, reason = parse_quantity(match.group(1))
+    if reason:
+        return None
+    amounts = []
+    for token in PDF_TOKEN.findall(line[match.end():]):
+        if "." not in token and "," not in token:
+            continue
+        parsed, bad = parse_quantity(token)
+        if not bad:
+            amounts.append(parsed)
+    if amounts and all(amount == 0 for amount in amounts):
+        return None
+    return number
+
+
+def _document_number(line, previous):
+    """The order or quote number printed as a title, not as a line."""
+    match = DOC_REF.search(line or "")
+    if match:
+        return norm_code(match.group(1))
+    match = TITLE_NUMBER.search(line or "")
+    if match:
+        return norm_code(match.group(1))
+    if norm_label(previous) in {"order", "quote", "quotation", "pro forma", "proforma"}:
+        alone = re.fullmatch(r"[A-Za-z]\d{3,}", (line or "").strip())
+        if alone:
+            return norm_code(alone.group(0))
+    return ""
+
+
+def _qty_on_following_row(raw_lines, start, index):
+    """The quantity when the description wrapped and the units sit below it."""
+    for offset in range(1, 5):
+        if start + offset >= len(raw_lines):
+            return None
+        nxt = raw_lines[start + offset]
+        if PDF_PO.search(nxt) or DOC_REF.search(nxt):
+            return None
+        classified = _classified_tokens(nxt, index)
+        if any(item[0] in ("code", "unknown") for item in classified):
+            return None
+        found = _continuation_qty(nxt)
+        if found is not None:
+            return found
+        if norm_label(nxt) in CONTINUATION_NOTE or not classified:
+            continue
+        return None
+    return None
+
+
 def _span_qty(classified, index):
     """The whole number before the price.
 
     Printed lines run part, description, quantity, price. Voltages inside the
     description are earlier whole numbers. The price is the first decimal.
-    A line with no price and one whole number keeps that number.
+    A line with no price and one whole number keeps that number. A line that
+    says ``1.00 Units`` is handled by ``_unit_qty`` before this.
     """
     integers = []
     saw_price = False
@@ -544,22 +630,29 @@ def match_pdf_text(text, products):
         if po_number:
             break
     lines = []
-    for raw_line in (text or "").splitlines():
-        line = raw_line.strip()
-        if not line or PDF_PO.search(line):
+    raw_lines = [raw_line.strip() for raw_line in (text or "").splitlines() if raw_line.strip()]
+    for line_index, line in enumerate(raw_lines):
+        if PDF_PO.search(line):
             continue
         label = norm_label(line)
         if ("qty" in label or "quantity" in label) and ("sku" in label or "part" in label or "item" in label or "material" in label):
             continue
+        previous = raw_lines[line_index - 1] if line_index else ""
+        document_number = _document_number(line, previous)
         classified = _classified_tokens(line, index)
         known = any(item[0] == "code" for item in classified)
+        unit_qty = _unit_qty(line)
         for token_index, item in enumerate(classified):
             kind, token, payload = item
             if kind not in ("code", "unknown"):
                 continue
-            if kind == "unknown" and (known or norm_code(token) == norm_code(po_number)):
+            if kind == "unknown" and (
+                known or norm_code(token) == norm_code(po_number) or norm_code(token) == document_number
+            ):
                 continue
-            qty = _span_qty(classified, token_index)
+            qty = unit_qty if unit_qty is not None else _span_qty(classified, token_index)
+            if qty is None and kind == "code":
+                qty = _qty_on_following_row(raw_lines, line_index, index)
             if kind == "unknown":
                 lines.append(_line(token, qty, None, "unknown"))
                 continue

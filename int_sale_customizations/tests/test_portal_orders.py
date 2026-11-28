@@ -327,6 +327,46 @@ class TestPortalOrders(TransactionCase):
         self.assertEqual(bare_po, "PO-5005")
         self.assertEqual([line["qty"] for line in bare_lines if line["product_id"]], [1])
 
+    def test_an_order_pdf_reads_the_units_quantity(self):
+        named = self.env["product.product"].create({
+            "name": "Orion XS 1400 charger",
+            "type": "service",
+            "list_price": 10,
+            "sale_ok": True,
+            "default_code": "ORI-TEST-1400",
+        })
+        wrapped = self.env["product.product"].create({
+            "name": "Multi 48/6000/100-450/100",
+            "type": "service",
+            "list_price": 10,
+            "sale_ok": True,
+            "default_code": "INT-WRAP-1",
+        })
+        for product in (named, wrapped):
+            if "is_published" in product.product_tmpl_id._fields:
+                product.product_tmpl_id.is_published = True
+        text = "\n".join([
+            "Order # S00691",
+            "Description Quantity Unit Price Disc.% Taxes Amount",
+            "[INT-PORTAL-SVC] Portal order service 2.00 Units 15.00 0.00 Sales Tax $ 30.00",
+            "[ORI-TEST-1400] Orion XS 1400 charger 2.00 Units 419.00 32.00 Sales Tax $ 569.84",
+            "[INT-WRAP-1] Multi 48/6000/100-450/100",
+            "Backorder",
+            "1.00 Units 2,474.00 32.00 Sales Tax $ 1,682.32",
+            "UPS Ground",
+            "Free Shipping",
+            "1.00 Units 0.00 $ 0.00",
+            "Payment is due on the 10th of the month after the invoice date.",
+        ])
+        po_number, lines = self.env["sale.order"]._int_po_review_from_text(text, False)
+        self.assertFalse(po_number)
+        by_sku = {line["sku"]: line for line in lines}
+        self.assertEqual(set(by_sku), {"INT-PORTAL-SVC", "ORI-TEST-1400", "INT-WRAP-1"})
+        self.assertEqual(by_sku["INT-PORTAL-SVC"]["qty"], 2)
+        self.assertEqual(by_sku["ORI-TEST-1400"]["qty"], 2)
+        self.assertEqual(by_sku["INT-WRAP-1"]["qty"], 1)
+        self.assertFalse(any(line["reason"] for line in lines))
+
     def test_uploaded_po_file_stays_on_the_order(self):
         partner = self.env["res.partner"].create({"name": "PO File Dealer", "is_company": True})
         order = self.env["sale.order"].create({
