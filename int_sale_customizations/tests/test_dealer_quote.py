@@ -108,6 +108,7 @@ class TestDealerQuotes(TransactionCase):
         choice = quote._int_product_choice(self.battery)
         self.assertEqual(set(choice), set(CUSTOMER_PRICE_KEYS))
         self.assertEqual(choice["price"], 150.0)
+        self.assertEqual(choice["msrp"], 200.0)
         self.assertFalse(choice["map_missing"])
         self.assertEqual(choice["sku"], "INT-QTE-BAT")
         self.assertAlmostEqual(quote._int_wholesale(self.battery, 1), 100.0)
@@ -328,10 +329,41 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Prepared by", html)
         self.assertIn("Labor and charges", html)
         self.assertIn("150.00", html)
+        self.assertIn("You save", html)
+        self.assertIn("ADDITIONAL FEES", html)
+        self.assertIn("Before any sales tax", html)
         # No boxes: every table opts out of Bootstrap's cell borders.
         self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         self.assertNotIn("Wholesale", html)
         self.assertNotIn(self.company.name, html)
+
+    def test_map_shows_savings_and_a_taxable_fee_adds_its_percent(self):
+        quote = self._quote()
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})
+        line = quote.line_ids
+        self.assertTrue(line._int_show_savings())
+        self.assertEqual(line.savings_amount, 50.0)
+        self.assertEqual(quote.savings_amount, 50.0)
+        quote.price_basis = "msrp"
+        line.unit_price = 200.0
+        self.assertFalse(line._int_show_savings())
+        quote.price_basis = "map"
+        line.unit_price = 150.0
+        quote._int_add_custom("Install", 2, 40, taxable=True, tax_percent=10)
+        fee = quote._int_fee_lines()
+        self.assertEqual(fee.tax_amount, 8.0)
+        self.assertEqual(fee._int_tax_label(), "Taxable · 10%")
+        self.assertEqual(quote.amount_untaxed, 230.0)
+        self.assertEqual(quote.amount_tax, 8.0)
+        self.assertEqual(quote.amount_total, 238.0)
+        quote._int_apply(self.buyer, {"taxable_%s" % fee.id: "0", "tax_%s" % fee.id: "10"})
+        self.assertFalse(fee.taxable)
+        self.assertEqual(fee.tax_amount, 0.0)
+        self.assertEqual(quote._int_product_lines(), line)
+        self.buyer._int_finish_quote_tutorial()
+        self.assertTrue(self.buyer.int_quote_tutorial_done)
+        with self.assertRaises(AccessError):
+            self.buyer.with_user(self.viewer)._int_finish_quote_tutorial()
 
 
 @tagged("post_install", "-at_install")

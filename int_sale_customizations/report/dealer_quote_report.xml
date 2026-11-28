@@ -127,7 +127,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr t-foreach="quote.line_ids" t-as="line" style="page-break-inside: avoid;">
+                        <tr t-foreach="quote._int_product_lines()" t-as="line" style="page-break-inside: avoid;">
                             <td style="vertical-align: middle; padding: 10px 0; border-bottom: 1px solid #eceef3;">
                                 <img t-if="line.product_id.image_128" t-att-src="image_data_uri(line.product_id.image_128)" alt=""
                                      style="width: 42px; height: 42px; object-fit: contain; border-radius: 6px;"/>
@@ -135,6 +135,29 @@
                             <td style="vertical-align: middle; padding: 10px 12px 10px 0; border-bottom: 1px solid #eceef3;">
                                 <div style="font-size: 12.5px;" t-out="line.name"/>
                                 <div t-if="line.product_id.default_code" style="font-size: 10px; color: #6b7080;">SKU <t t-out="line.product_id.default_code"/></div>
+                            </td>
+                            <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                <span t-out="int(line.quantity) if line.quantity == int(line.quantity) else line.quantity"/>
+                            </td>
+                            <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                <div><span t-field="line.unit_price" t-options="money"/></div>
+                                <div t-if="line._int_show_savings()" style="font-size: 10px; color: #6b7080;">
+                                    <span style="text-decoration: line-through;"><span t-field="line.msrp_price" t-options="money"/></span>
+                                    · You save <span t-field="line.savings_amount" t-options="money"/>
+                                </div>
+                            </td>
+                            <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3; font-weight: 600;">
+                                <span t-field="line.price_subtotal" t-options="money"/>
+                            </td>
+                        </tr>
+                        <tr t-if="quote._int_fee_lines()">
+                            <td colspan="5" style="padding: 16px 0 6px; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #6b7080;">ADDITIONAL FEES</td>
+                        </tr>
+                        <tr t-foreach="quote._int_fee_lines()" t-as="line" style="page-break-inside: avoid;">
+                            <td style="vertical-align: middle; padding: 10px 0; border-bottom: 1px solid #eceef3;"/>
+                            <td style="vertical-align: middle; padding: 10px 12px 10px 0; border-bottom: 1px solid #eceef3;">
+                                <div style="font-size: 12.5px;" t-out="line.name"/>
+                                <div t-if="line._int_tax_label()" style="font-size: 10px; color: #6b7080;" t-out="line._int_tax_label()"/>
                             </td>
                             <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
                                 <span t-out="int(line.quantity) if line.quantity == int(line.quantity) else line.quantity"/>
@@ -168,13 +191,21 @@
                                     <td t-att-style="muted + ' padding: 0 0 6px;'">Labor and charges</td>
                                     <td style="text-align: right; padding: 0 0 6px;"><span t-out="amounts[1]" t-options="money"/></td>
                                 </tr>
+                                <tr t-if="quote.savings_amount">
+                                    <td t-att-style="muted + ' padding: 0 0 6px;'">You save</td>
+                                    <td style="text-align: right; padding: 0 0 6px;"><span t-field="quote.savings_amount" t-options="money"/></td>
+                                </tr>
+                                <tr t-if="quote.amount_tax">
+                                    <td t-att-style="muted + ' padding: 0 0 6px;'">Tax</td>
+                                    <td style="text-align: right; padding: 0 0 6px;"><span t-field="quote.amount_tax" t-options="money"/></td>
+                                </tr>
                                 <tr>
                                     <td t-att-style="'padding: 10px 0 0; border-top: 2px solid %s; font-size: 13px; font-weight: bold;' % accent">Total</td>
                                     <td t-att-style="'padding: 10px 0 0; border-top: 2px solid %s; text-align: right; font-size: 19px; font-weight: bold; color: %s;' % (accent, accent_text)">
-                                        <span t-field="quote.amount_untaxed" t-options="money"/>
+                                        <span t-field="quote.amount_total" t-options="money"/>
                                     </td>
                                 </tr>
-                                <tr>
+                                <tr t-if="not quote.amount_tax">
                                     <td colspan="2" style="text-align: right; padding-top: 3px; font-size: 10px; color: #6b7080;">Before any sales tax</td>
                                 </tr>
                             </table>

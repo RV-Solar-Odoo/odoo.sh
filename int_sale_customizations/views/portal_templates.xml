@@ -390,7 +390,7 @@
                 We've received your PO and will send a quote shortly.
             </div>
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-            <p>Upload an Excel file, a CSV, or a PDF. You'll see each line before anything is added to the cart, so you can change a quantity or leave a line off. A scanned PDF, with no text we can read, goes to your sales rep for a quote.</p>
+            <p>Upload an Excel file, a CSV, or a PDF. You'll see each line before anything is added to the cart, so you can change a quantity, remove a line, or add one. Open the uploaded file to confirm it's the right document. A scanned PDF, with no text we can read, goes to your sales rep for a quote.</p>
             <p><a href="/my/po-template.xlsx">Download the spreadsheet template</a></p>
             <form action="/my/po-upload/submit" method="post" enctype="multipart/form-data" class="row g-2">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -409,54 +409,70 @@
 
     <template id="portal_po_review" name="PO upload review">
         <t t-call="portal.portal_layout">
-            <h3>Review this purchase order</h3>
-            <p class="text-muted" t-out="int_filename"/>
+            <div class="o_int_po_head">
+                <div>
+                    <h3>Review this purchase order</h3>
+                    <p class="text-muted mb-0" t-out="int_filename"/>
+                </div>
+                <div t-if="int_preview['url']" class="o_int_po_preview">
+                    <div class="o_int_po_preview_frame">
+                        <iframe t-if="int_preview['mode'] == 'pdf'" t-att-src="int_preview['url']" title="Uploaded purchase order" tabindex="-1"/>
+                        <table t-elif="int_preview['mode'] == 'sheet'">
+                            <tr t-foreach="int_preview['rows']" t-as="preview_row">
+                                <td t-foreach="preview_row" t-as="preview_cell" t-out="preview_cell"/>
+                            </tr>
+                        </table>
+                        <pre t-elif="int_preview['mode'] == 'text'" t-out="int_preview['text']"/>
+                        <i t-else="" class="fa fa-file-text-o" aria-hidden="true"/>
+                    </div>
+                    <a class="o_int_po_preview_hit" t-att-href="int_preview['url']" target="_blank" rel="noopener">Open the file</a>
+                </div>
+            </div>
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
             <p t-if="int_cart_count" class="alert alert-info" role="alert">
                 Your cart already has <t t-out="int_cart_count"/> line(s). These products will be added to it unless you replace the cart.
             </p>
-            <form action="/my/po-upload/confirm" method="post">
+            <form action="/my/po-upload/confirm" method="post" class="o_int_po_review js-int-po-edit">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                <div class="mb-3 col-md-4">
+                <input type="hidden" name="product_id" class="js-int-po-product" value=""/>
+                <div class="o_int_po_actions">
+                    <button class="btn btn-primary" type="submit">Add to cart</button>
+                    <button t-if="int_is_pdf" class="btn btn-light" type="submit" formaction="/my/po-upload/staff">Send the file to your sales rep</button>
+                    <a class="btn btn-light" href="/my/po-upload">Upload a different file</a>
+                </div>
+                <div class="mb-3 col-md-4 o_int_po_number">
                     <label class="form-label" for="int_po_number">PO number</label>
                     <input class="form-control" id="int_po_number" name="po_number" maxlength="80" t-att-value="int_po_number"/>
                 </div>
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th><span class="visually-hidden">Add</span></th>
-                                <th>Part number</th>
-                                <th>Product</th>
-                                <th>Qty</th>
-                                <th>Note</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr t-foreach="int_lines" t-as="line">
-                                <td>
-                                    <input t-if="line['product_id']" type="checkbox" t-att-name="'include_%s' % line_index" t-att-checked="line['include'] and 'checked' or None"/>
-                                </td>
-                                <td t-out="line['sku'] or '—'"/>
-                                <td t-out="line['name']"/>
-                                <td>
-                                    <input t-if="line['product_id']" class="form-control" type="number" min="0" step="any" t-att-name="'qty_%s' % line_index" t-att-value="line['qty'] or ''"/>
-                                </td>
-                                <td class="text-muted" t-out="line['reason']"/>
-                            </tr>
-                            <tr t-if="not int_lines">
-                                <td colspan="5">No part numbers were found in this file.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <p t-if="not int_lines" class="text-muted">No part numbers were found in this file. Add a product below.</p>
+                <div t-if="int_lines" class="o_int_po_lines">
+                    <div class="o_int_fav_line" t-foreach="int_lines" t-as="line">
+                        <input t-if="line['product_id']" class="form-check-input" type="checkbox" title="Include this line" t-attf-name="include_{{ line_index }}" t-att-checked="line['include'] and 'checked' or None" t-att-aria-label="'Include ' + (line['name'] or line['sku'] or 'line')"/>
+                        <img t-if="line['product_id']" class="o_int_fav_thumb" t-attf-src="/web/image/product.product/{{ line['product_id'] }}/image_128" alt="" loading="lazy"/>
+                        <span t-else="" class="o_int_fav_thumb o_int_po_missing" aria-hidden="true"><i class="fa fa-question"/></span>
+                        <span class="o_int_fav_product">
+                            <span t-out="line['name'] or line['sku'] or '—'"/>
+                            <span t-if="line['sku']" class="o_int_fav_sku">SKU <t t-out="line['sku']"/></span>
+                            <span t-if="line['reason']" class="text-muted" t-out="line['reason']"/>
+                        </span>
+                        <input t-if="line['product_id']" class="form-control o_int_po_qty" type="number" min="0" step="any" t-attf-name="qty_{{ line_index }}" t-att-value="line['qty'] or ''" t-att-aria-label="'Quantity for ' + (line['name'] or line['sku'] or 'line')"/>
+                        <button type="submit" class="o_int_fav_remove" formaction="/my/po-upload/lines" t-attf-name="remove_{{ line_index }}" value="1" title="Remove" t-att-aria-label="'Remove ' + (line['name'] or line['sku'] or 'line')">
+                            <i class="fa fa-trash-o" aria-hidden="true"/>
+                        </button>
+                    </div>
                 </div>
-                <div t-if="int_cart_count" class="form-check mb-3">
+                <div class="o_int_fav_add">
+                    <label class="o_int_fav_add_field" for="int_po_search">
+                        <i class="fa fa-search" aria-hidden="true"/>
+                        <input id="int_po_search" class="js-int-po-search" type="search" placeholder="Add a product by name or SKU" autocomplete="off" aria-label="Add a product"/>
+                    </label>
+                    <ul class="o_int_fav_results js-int-po-results d-none" role="listbox" aria-label="Matching products"/>
+                </div>
+                <div t-if="int_cart_count" class="form-check mb-3 o_int_po_fresh">
                     <input class="form-check-input" type="checkbox" name="fresh" value="1" id="int_po_fresh"/>
                     <label class="form-check-label" for="int_po_fresh">Replace the products already in my cart</label>
                 </div>
-                <button t-if="int_can_add" class="btn btn-primary" type="submit">Add to cart</button>
-                <button t-if="int_is_pdf" class="btn btn-light" type="submit" formaction="/my/po-upload/staff">Send the file to your sales rep</button>
-                <a class="btn btn-light" href="/my/po-upload">Upload a different file</a>
+                <button type="submit" class="d-none js-int-po-add" name="add_product" value="1" formaction="/my/po-upload/lines" tabindex="-1">Add</button>
             </form>
         </t>
     </template>

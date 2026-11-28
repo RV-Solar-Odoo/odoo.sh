@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote as url_quote
 
 from odoo import _
@@ -13,7 +14,16 @@ from odoo.addons.sale.controllers.portal import CustomerPortal
 from ..models.res_partner import QUOTE_ACCENTS
 
 # Keep this in step with CUSTOMER_PRICE_KEYS. Wholesale is not in the list.
-PUBLIC_PRODUCT_KEYS = ("id", "name", "sku", "price", "map_missing")
+PUBLIC_PRODUCT_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
+
+_QUOTE_NEXT = re.compile(r"^/my/customer-quotes(?:/[0-9]+)?$")
+
+
+def _int_safe_quote_path(path):
+    path = (path or "").strip()
+    if not _QUOTE_NEXT.match(path):
+        return "/my/customer-quotes"
+    return path
 
 
 def _int_redirect(path, error=None):
@@ -66,8 +76,21 @@ class IntCustomerQuotePortal(CustomerPortal):
             "int_basis": basis,
             "int_can_set_basis": bool(self._int_quote_owner()),
             "int_quote_tab": "quotes",
+            "int_show_tutorial": not user.int_quote_tutorial_done,
             "int_error": post.get("int_error") or "",
         })
+
+    @route("/my/customer-quotes/tutorial", type="http", auth="user", website=True, methods=["GET", "POST"], sitemap=False)
+    def int_customer_quote_tutorial(self, **post):
+        user = self._int_quote_user()
+        nxt = _int_safe_quote_path(post.get("next"))
+        if not user:
+            return request.redirect("/my")
+        if request.httprequest.method == "POST":
+            user._int_finish_quote_tutorial()
+            if request.httprequest.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return request.make_response("", status=204)
+        return request.redirect(nxt)
 
     @route("/my/customer-quotes/settings", type="http", auth="user", website=True, methods=["GET", "POST"], sitemap=False)
     def int_customer_quote_settings(self, **post):
@@ -122,6 +145,16 @@ class IntCustomerQuotePortal(CustomerPortal):
             payload = {key: choice[key] for key in PUBLIC_PRODUCT_KEYS}
             payload["price_label"] = formatLang(request.env, choice["price"], currency_obj=currency)
             payload["image"] = "/web/image/product.product/%s/image_128" % product.id
+            show_msrp = (
+                quote.price_basis == "map"
+                and not choice["map_missing"]
+                and (choice["msrp"] or 0) > (choice["price"] or 0)
+            )
+            if show_msrp:
+                payload["msrp_label"] = formatLang(request.env, choice["msrp"], currency_obj=currency)
+                payload["save_label"] = formatLang(
+                    request.env, choice["msrp"] - choice["price"], currency_obj=currency,
+                )
             products.append(payload)
         return request.make_json_response({"products": products})
 
@@ -164,5 +197,6 @@ class IntCustomerQuotePortal(CustomerPortal):
             "int_products_total": products,
             "int_charges_total": charges,
             "addresses": Quote._int_customer_addresses(quote.partner_id),
+            "int_show_tutorial": not user.int_quote_tutorial_done,
             "int_error": post.get("int_error") or "",
         })

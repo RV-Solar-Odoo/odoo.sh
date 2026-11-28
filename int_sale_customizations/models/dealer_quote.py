@@ -8,7 +8,7 @@ MAX_QTY = 9999
 MAX_PRICE = 10000000
 MAX_NAME = 120
 MAX_NOTES = 4000
-CUSTOMER_PRICE_KEYS = ("id", "name", "sku", "price", "map_missing")
+CUSTOMER_PRICE_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
 
 _NAME_RE = re.compile(r"^Q(\d+)$")
 
@@ -88,12 +88,32 @@ class IntDealerQuote(models.Model):
         copy=False,
     )
     amount_untaxed = fields.Monetary(compute="_compute_amount_untaxed")
+    amount_tax = fields.Monetary(compute="_compute_amount_tax", string="Tax")
+    amount_total = fields.Monetary(compute="_compute_amount_tax")
     margin_amount = fields.Monetary(compute="_compute_margin_amount", string="Product margin")
+    savings_amount = fields.Monetary(compute="_compute_savings_total", string="Customer savings")
 
     @api.depends("line_ids.unit_price", "line_ids.quantity")
     def _compute_amount_untaxed(self):
         for quote in self:
             quote.amount_untaxed = sum(line.unit_price * line.quantity for line in quote.line_ids)
+
+    @api.depends("line_ids.tax_amount", "amount_untaxed", "currency_id")
+    def _compute_amount_tax(self):
+        for quote in self:
+            currency = quote.currency_id
+            tax = sum(line.tax_amount for line in quote.line_ids)
+            if currency:
+                tax = currency.round(tax)
+            quote.amount_tax = tax
+            quote.amount_total = (quote.amount_untaxed or 0.0) + tax
+
+    @api.depends("line_ids.savings_amount", "line_ids.quantity")
+    def _compute_savings_total(self):
+        for quote in self:
+            quote.savings_amount = sum(
+                (line.savings_amount or 0.0) * (line.quantity or 0.0) for line in quote.line_ids
+            )
 
     @api.depends(
         "line_ids.unit_price", "line_ids.quantity", "line_ids.line_type", "line_ids.product_id",
@@ -144,6 +164,12 @@ class IntDealerQuote(models.Model):
         self.ensure_one()
         products = sum(line.unit_price * line.quantity for line in self.line_ids if line.line_type == "product")
         return products, self.amount_untaxed - products
+
+    def _int_product_lines(self):
+        return self.line_ids.filtered(lambda line: line.line_type == "product")
+
+    def _int_fee_lines(self):
+        return self.line_ids.filtered(lambda line: line.line_type != "product")
 
     def _get_report_base_filename(self):
         self.ensure_one()
@@ -281,6 +307,7 @@ class IntDealerQuote(models.Model):
             "name": product.sudo().with_context(display_default_code=False).display_name,
             "sku": product.sudo().default_code or "",
             "price": price,
+            "msrp": product.sudo().product_tmpl_id.list_price or 0.0,
             "map_missing": missing,
         }
         return {key: choice[key] for key in CUSTOMER_PRICE_KEYS}
@@ -332,7 +359,7 @@ class IntDealerQuote(models.Model):
             "sequence": self._int_next_sequence(),
         })
 
-    def _int_add_custom(self, description, quantity, price):
+    def _int_add_custom(self, description, quantity, price, taxable=False, tax_percent=0.0):
         self.ensure_one()
         description = _int_clean_text(description, 240)
         if not description:
@@ -347,6 +374,8 @@ class IntDealerQuote(models.Model):
             "quantity": qty,
             "unit_price": _int_clean_number(price),
             "price_manual": True,
+            "taxable": bool(taxable),
+            "tax_percent": _int_clean_number(tax_percent, highest=100.0) if taxable else 0.0,
             "sequence": self._int_next_sequence(),
         })
 
@@ -376,7 +405,11 @@ class IntDealerQuote(models.Model):
             raise UserError(_("Describe the labor or other charge."))
         custom = None
         if description:
-            custom = (description, post.get("custom_quantity"), post.get("custom_price"))
+            taxable = post.get("custom_taxable") in ("1", "on", "true")
+            custom = (
+                description, post.get("custom_quantity"), post.get("custom_price"),
+                taxable, post.get("custom_tax_percent"),
+            )
         basis = post.get("price_basis") or self.price_basis
         if basis not in ("map", "msrp"):
             raise UserError(_("Choose MAP or MSRP."))
@@ -432,6 +465,14 @@ class IntDealerQuote(models.Model):
             price_key = "price_%s" % line.id
             if price_key in post:
                 line._int_update_price(post.get(price_key), old_basis)
+            if line.line_type != "custom":
+                continue
+            flag_key = "taxable_%s" % line.id
+            if flag_key in post:
+                line.taxable = post.get(flag_key) in ("1", "on", "true")
+            rate_key = "tax_%s" % line.id
+            if rate_key in post:
+                line.tax_percent = _int_clean_number(post.get(rate_key), highest=100.0)
 
 
 class IntDealerQuoteLine(models.Model):
@@ -466,11 +507,56 @@ class IntDealerQuoteLine(models.Model):
     )
     map_missing = fields.Boolean(compute="_compute_price_flags")
     below_map = fields.Boolean(compute="_compute_price_flags")
+    savings_amount = fields.Monetary(compute="_compute_savings_amount", string="Savings vs MSRP")
+    taxable = fields.Boolean(string="Taxable")
+    tax_percent = fields.Float(string="Tax %")
+    tax_amount = fields.Monetary(compute="_compute_tax_amount", string="Tax")
 
     @api.depends("unit_price", "quantity")
     def _compute_price_subtotal(self):
         for line in self:
             line.price_subtotal = (line.unit_price or 0.0) * (line.quantity or 0.0)
+
+    @api.depends("line_type", "taxable", "tax_percent", "unit_price", "quantity", "quote_id.currency_id")
+    def _compute_tax_amount(self):
+        for line in self:
+            if line.line_type != "custom" or not line.taxable:
+                line.tax_amount = 0.0
+                continue
+            amount = (line.unit_price or 0.0) * (line.quantity or 0.0) * (line.tax_percent or 0.0) / 100.0
+            currency = line.quote_id.currency_id
+            line.tax_amount = currency.round(amount) if currency else amount
+
+    @api.depends(
+        "line_type", "unit_price", "msrp_price", "map_price",
+        "quote_id.price_basis", "quote_id.currency_id",
+    )
+    def _compute_savings_amount(self):
+        for line in self:
+            line.savings_amount = (
+                (line.msrp_price or 0.0) - (line.unit_price or 0.0) if line._int_show_savings() else 0.0
+            )
+
+    def _int_show_savings(self):
+        """True when this MAP price is below MSRP, so the customer can see the difference."""
+        self.ensure_one()
+        quote = self.quote_id
+        if self.line_type != "product" or not quote or quote.price_basis != "map":
+            return False
+        currency = quote.currency_id
+        if not currency:
+            return (self.map_price or 0.0) > 0 and (self.msrp_price or 0.0) > (self.unit_price or 0.0)
+        if currency.compare_amounts(self.map_price or 0.0, 0.0) <= 0:
+            return False
+        return currency.compare_amounts(self.msrp_price or 0.0, self.unit_price or 0.0) > 0
+
+    def _int_tax_label(self):
+        """Such as 'Taxable · 8.25%'. Printed as a string so the percent sign stays out of QWeb."""
+        self.ensure_one()
+        if self.line_type != "custom" or not self.taxable:
+            return ""
+        shown = f"{self.tax_percent or 0.0:.2f}".rstrip("0").rstrip(".")
+        return f"Taxable · {shown}%"
 
     @api.depends(
         "line_type", "product_id", "quantity",

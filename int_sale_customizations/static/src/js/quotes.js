@@ -34,7 +34,14 @@ function intQuoteShowResults(form, products) {
             label.appendChild(intQuoteText("small", "", "No MAP, using MSRP"));
         }
         button.appendChild(label);
-        button.appendChild(intQuoteText("strong", "", product.price_label || ""));
+        const price = document.createElement("span");
+        price.className = "o_int_quote_result_price";
+        price.appendChild(intQuoteText("strong", "", product.price_label || ""));
+        if (product.msrp_label && product.save_label) {
+            price.appendChild(intQuoteText("s", "", product.msrp_label));
+            price.appendChild(intQuoteText("small", "", `Save ${product.save_label}`));
+        }
+        button.appendChild(price);
         button.appendChild(intQuoteText("span", "o_int_fav_result_add", "Add"));
         button.addEventListener("click", () => {
             if (!product.id) {
@@ -46,6 +53,7 @@ function intQuoteShowResults(form, products) {
             if (custom) {
                 custom.value = "";
             }
+            intQuoteRememberScroll(form);
             form.submit();
         });
         item.appendChild(button);
@@ -128,6 +136,9 @@ function intQuoteRecompute(form) {
     let products = 0;
     let charges = 0;
     let margin = 0;
+    let savings = 0;
+    let tax = 0;
+    const basis = form.dataset.basis || "map";
     for (const line of form.querySelectorAll(".js-int-quote-line")) {
         const qtyInput = line.querySelector(".js-int-quote-qty");
         const priceInput = line.querySelector(".js-int-quote-price");
@@ -143,8 +154,27 @@ function intQuoteRecompute(form) {
         if (line.dataset.product !== "1") {
             if (!removed) {
                 charges += subtotal;
+                const flag = line.querySelector(".js-int-quote-tax-flag");
+                const rate = line.querySelector(".js-int-quote-tax-rate");
+                if (flag && flag.value === "1") {
+                    tax += subtotal * (Math.max(0, Number(rate && rate.value) || 0) / 100);
+                }
             }
             continue;
+        }
+        const msrp = Number(line.dataset.msrp) || 0;
+        const map = Number(line.dataset.map) || 0;
+        const showSave = basis === "map" && map > 0 && msrp > price + 0.005;
+        const compare = line.querySelector(".js-int-quote-compare");
+        if (compare) {
+            compare.classList.toggle("d-none", !showSave);
+        }
+        const save = line.querySelector(".js-int-quote-save");
+        if (save && showSave) {
+            save.textContent = `Save ${intQuoteMoney(form, msrp - price)}`;
+        }
+        if (showSave && !removed) {
+            savings += (msrp - price) * qty;
         }
         const cost = Number(line.dataset.cost) || 0;
         if (!removed) {
@@ -155,7 +185,6 @@ function intQuoteRecompute(form) {
         if (marginEl) {
             marginEl.textContent = price ? `${Math.round(((price - cost) / price) * 100)}%` : "0%";
         }
-        const map = Number(line.dataset.map) || 0;
         const below = line.querySelector(".js-int-quote-below");
         if (below) {
             below.classList.toggle("d-none", !(map > 0 && price < map - 0.005));
@@ -163,8 +192,16 @@ function intQuoteRecompute(form) {
     }
     intQuoteSetAll(form, ".js-int-quote-products", intQuoteMoney(form, products));
     intQuoteSetAll(form, ".js-int-quote-charges", intQuoteMoney(form, charges));
-    intQuoteSetAll(form, ".js-int-quote-total", intQuoteMoney(form, products + charges));
+    intQuoteSetAll(form, ".js-int-quote-save-total", intQuoteMoney(form, savings));
+    intQuoteSetAll(form, ".js-int-quote-tax-total", intQuoteMoney(form, tax));
+    intQuoteSetAll(form, ".js-int-quote-total", intQuoteMoney(form, products + charges + tax));
     intQuoteSetAll(form, ".js-int-quote-margin-total", intQuoteMoney(form, margin));
+    for (const row of form.querySelectorAll(".js-int-quote-save-row")) {
+        row.classList.toggle("d-none", savings <= 0.005);
+    }
+    for (const row of form.querySelectorAll(".js-int-quote-tax-row")) {
+        row.classList.toggle("d-none", tax <= 0.005);
+    }
 }
 
 function intQuoteDirty(form) {
@@ -237,12 +274,21 @@ function intQsReadable(hex) {
     return color;
 }
 
+function intQsHex(value) {
+    const raw = (value || "").trim();
+    const hex = raw.startsWith("#") ? raw : `#${raw}`;
+    return /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : null;
+}
+
 function intQsAccent(form) {
     const picked = form.querySelector(".js-int-qs-accent:checked");
     if (!picked) {
         return null;
     }
-    return picked.value === "custom" ? form.querySelector(".js-int-qs-custom").value : picked.value;
+    if (picked.value !== "custom") {
+        return picked.value;
+    }
+    return intQsHex(form.querySelector(".js-int-qs-custom").value);
 }
 
 function intQsRefresh(form) {
@@ -268,6 +314,11 @@ document.addEventListener("input", (ev) => {
     }
     if (ev.target.classList.contains("js-int-qs-custom")) {
         form.querySelector(".js-int-qs-custom-pick").checked = true;
+        const hex = intQsHex(ev.target.value);
+        const swatch = form.querySelector(".js-int-qs-custom-swatch");
+        if (hex && swatch) {
+            swatch.style.background = hex;
+        }
     }
     intQsRefresh(form);
 });
@@ -287,3 +338,210 @@ document.addEventListener("change", (ev) => {
     }
     intQsRefresh(form);
 });
+
+// Keep the page where it was after Add, and reopen the fee panel after Add fee.
+
+const INT_QUOTE_SCROLL = "int-quote-scroll";
+const INT_QUOTE_FEES = "int-quote-fees-open";
+
+function intQuoteRememberScroll(form) {
+    const id = form && form.dataset.quoteId;
+    if (!id) {
+        return;
+    }
+    try {
+        sessionStorage.setItem(INT_QUOTE_SCROLL, JSON.stringify({ id, y: window.scrollY }));
+    } catch {
+        // Private mode can block storage. The page still saves.
+    }
+}
+
+function intQuoteFees(details) {
+    const open = Boolean(details.open);
+    const summary = details.querySelector(".js-int-quote-fees-summary");
+    if (summary) {
+        summary.textContent = open ? "Hide labor and other charges" : "Add labor and other charges";
+    }
+    for (const field of details.querySelectorAll("input, .js-int-quote-fee-add")) {
+        if (field.classList.contains("js-int-quote-tax-rate")) {
+            const flag = details.querySelector(".js-int-quote-tax-flag");
+            field.disabled = !open || !flag || flag.value !== "1";
+            continue;
+        }
+        field.disabled = !open;
+    }
+}
+
+function intQuoteRestore() {
+    const form = document.querySelector(".js-int-quote-edit");
+    if (!form) {
+        return;
+    }
+    const id = form.dataset.quoteId || "";
+    try {
+        if (sessionStorage.getItem(INT_QUOTE_FEES) === id) {
+            const details = form.querySelector(".js-int-quote-fees");
+            if (details) {
+                details.open = true;
+                intQuoteFees(details);
+            }
+            sessionStorage.removeItem(INT_QUOTE_FEES);
+        }
+        const raw = sessionStorage.getItem(INT_QUOTE_SCROLL);
+        if (raw) {
+            const saved = JSON.parse(raw);
+            if (saved && String(saved.id) === id) {
+                window.scrollTo(0, Number(saved.y) || 0);
+            }
+            sessionStorage.removeItem(INT_QUOTE_SCROLL);
+        }
+    } catch {
+        // Ignore a bad stored value.
+    }
+}
+
+document.addEventListener("submit", (ev) => {
+    const form = ev.target.closest(".js-int-quote-edit");
+    if (!form) {
+        return;
+    }
+    intQuoteRememberScroll(form);
+    const submitter = ev.submitter;
+    if (submitter && submitter.name === "intent" && submitter.value === "custom") {
+        try {
+            sessionStorage.setItem(INT_QUOTE_FEES, form.dataset.quoteId || "");
+        } catch {
+            // The fee still saves; the panel just starts closed.
+        }
+    }
+});
+
+document.addEventListener("toggle", (ev) => {
+    if (ev.target.classList && ev.target.classList.contains("js-int-quote-fees")) {
+        intQuoteFees(ev.target);
+    }
+}, true);
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-quote-taxable");
+    if (!button) {
+        return;
+    }
+    const scope = button.closest(".js-int-quote-line, .js-int-quote-fees");
+    if (!scope) {
+        return;
+    }
+    const flag = scope.querySelector(".js-int-quote-tax-flag");
+    const rate = scope.querySelector(".js-int-quote-tax-rate");
+    const on = !(flag && flag.value === "1");
+    if (flag) {
+        flag.value = on ? "1" : "0";
+    }
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+    if (rate) {
+        rate.disabled = !on || (scope.classList.contains("js-int-quote-fees") && !scope.open);
+    }
+    const form = button.closest(".js-int-quote-edit");
+    if (form && button.closest(".js-int-quote-line")) {
+        intQuoteRecompute(form);
+        intQuoteDirty(form);
+    }
+});
+
+// First-visit quick start. Without JavaScript every step and Got it / Skip still show.
+
+const INT_QUOTE_TUTORIAL_STEP = "int-quote-tutorial-step";
+
+function intQuoteTutorialShow(card, step) {
+    const steps = [...card.querySelectorAll(".js-int-quote-tutorial-step")];
+    const index = Math.max(0, Math.min(step, steps.length - 1));
+    steps.forEach((el, i) => el.classList.toggle("d-none", i !== index));
+    card.querySelector(".js-int-quote-tutorial-back").classList.toggle("d-none", index === 0);
+    const last = index === steps.length - 1;
+    card.querySelector(".js-int-quote-tutorial-next").classList.toggle("d-none", last);
+    card.querySelector(".js-int-quote-tutorial-done").classList.toggle("d-none", !last);
+    try {
+        sessionStorage.setItem(INT_QUOTE_TUTORIAL_STEP, String(index));
+    } catch {
+        // The steps still move; they just restart at the first one next page.
+    }
+}
+
+function intQuoteTutorialStart() {
+    for (const card of document.querySelectorAll(".js-int-quote-tutorial")) {
+        if (card.classList.contains("d-none")) {
+            continue;
+        }
+        let step = 0;
+        try {
+            step = Number(sessionStorage.getItem(INT_QUOTE_TUTORIAL_STEP)) || 0;
+        } catch {
+            step = 0;
+        }
+        intQuoteTutorialShow(card, step);
+    }
+}
+
+document.addEventListener("click", (ev) => {
+    const open = ev.target.closest(".js-int-quote-tutorial-open");
+    if (open) {
+        const card = open.closest(".o_int_quote").querySelector(".js-int-quote-tutorial");
+        if (card) {
+            card.classList.remove("d-none");
+            intQuoteTutorialShow(card, 0);
+        }
+        return;
+    }
+    const card = ev.target.closest(".js-int-quote-tutorial");
+    if (!card) {
+        return;
+    }
+    const steps = card.querySelectorAll(".js-int-quote-tutorial-step");
+    const current = [...steps].findIndex((el) => !el.classList.contains("d-none"));
+    if (ev.target.closest(".js-int-quote-tutorial-next")) {
+        intQuoteTutorialShow(card, current + 1);
+    } else if (ev.target.closest(".js-int-quote-tutorial-back")) {
+        intQuoteTutorialShow(card, current - 1);
+    }
+});
+
+document.addEventListener("submit", (ev) => {
+    const form = ev.target.closest(".js-int-quote-tutorial-form");
+    if (!form) {
+        return;
+    }
+    ev.preventDefault();
+    const body = new FormData(form);
+    fetch(form.action, {
+        method: "POST",
+        body,
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+    }).then((response) => {
+        if (!response.ok && response.status !== 204) {
+            throw new Error("tutorial");
+        }
+        form.closest(".js-int-quote-tutorial").classList.add("d-none");
+        try {
+            sessionStorage.removeItem(INT_QUOTE_TUTORIAL_STEP);
+        } catch {
+            // Hidden either way.
+        }
+    }).catch(() => {
+        form.submit();
+    });
+});
+
+function intQuoteBoot() {
+    if ("scrollRestoration" in history) {
+        history.scrollRestoration = "manual";
+    }
+    intQuoteRestore();
+    intQuoteTutorialStart();
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", intQuoteBoot);
+} else {
+    intQuoteBoot();
+}

@@ -492,15 +492,61 @@ class CustomerPortal(CustomerPortal):
             attachment.unlink()
         request.session.pop("int_po_upload", None)
 
+    def _int_po_mimetype(self, filename):
+        ext = os.path.splitext((filename or "").lower())[1]
+        return {
+            ".pdf": "application/pdf",
+            ".csv": "text/csv",
+            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }.get(ext, "application/octet-stream")
+
     def _int_po_keep(self, raw, filename):
         self._int_po_drop_pending()
         attachment = request.env["ir.attachment"].sudo().create({
             "name": filename,
             "datas": base64.b64encode(raw),
+            "mimetype": self._int_po_mimetype(filename),
             "type": "binary",
             "public": False,
         })
         return attachment
+
+    def _int_po_pending_file(self):
+        """The file in this session, still unattached to an order."""
+        pending = request.session.get("int_po_upload") or {}
+        attachment = request.env["ir.attachment"].sudo().browse(pending.get("attachment_id")).exists()
+        if not attachment or attachment.res_id:
+            return request.env["ir.attachment"]
+        return attachment
+
+    def _int_po_preview(self, pending):
+        """A small look at the uploaded file. The link opens the file itself."""
+        filename = pending.get("filename") or ""
+        preview = {
+            "filename": filename,
+            "url": "/my/po-upload/file" if self._int_po_pending_file() else "",
+            "mode": "file",
+            "rows": [],
+            "text": "",
+        }
+        attachment = self._int_po_pending_file()
+        if not attachment:
+            return preview
+        raw = base64.b64decode(attachment.datas or b"")
+        ext = os.path.splitext(filename)[1].lower()
+        SaleOrder = request.env["sale.order"]
+        if pending.get("kind") == "pdf" or ext == ".pdf":
+            preview["mode"] = "pdf"
+        elif ext == ".csv":
+            preview["mode"] = "text"
+            preview["text"] = SaleOrder._int_po_text_preview(raw)
+        elif ext == ".xlsx":
+            try:
+                preview["rows"] = SaleOrder._int_po_sheet_preview(raw)
+                preview["mode"] = "sheet" if preview["rows"] else "file"
+            except Exception:
+                preview["mode"] = "file"
+        return preview
 
     def _int_po_review(self, error=""):
         pending = request.session.get("int_po_upload")
@@ -515,8 +561,8 @@ class CustomerPortal(CustomerPortal):
             "int_lines": lines,
             "int_filename": pending.get("filename") or "",
             "int_is_pdf": pending.get("kind") == "pdf",
-            "int_can_add": any(line.get("product_id") for line in lines),
             "int_cart_count": len(cart.order_line),
+            "int_preview": self._int_po_preview(pending),
         })
 
     @route("/my/po-upload", type="http", auth="user", website=True)
@@ -581,6 +627,49 @@ class CustomerPortal(CustomerPortal):
         }
         return self._int_po_review()
 
+    @route("/my/po-upload/products", type="http", auth="user", website=True, methods=["GET"])
+    def int_po_upload_products(self, q="", **kwargs):
+        """Products to add to a PO review. The payload has no price."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.make_json_response({"products": []}, status=403)
+        products = request.env["sale.order"]._int_po_find_products(request.website, q)
+        return request.make_json_response({"products": products})
+
+    @route("/my/po-upload/file", type="http", auth="user", website=True, methods=["GET"])
+    def int_po_upload_file(self, **kwargs):
+        """The uploaded file, for the preview and for opening it."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.redirect("/my")
+        attachment = self._int_po_pending_file()
+        if not attachment:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        filename = self._int_po_filename(attachment.name, "purchase-order")
+        mimetype = attachment.mimetype or self._int_po_mimetype(filename)
+        inline = mimetype == "application/pdf" or mimetype.startswith("text/")
+        return request.make_response(base64.b64decode(attachment.datas or b""), headers=[
+            ("Content-Type", mimetype),
+            ("Content-Disposition", '%s; filename="%s"' % ("inline" if inline else "attachment", filename)),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Cache-Control", "private, no-store"),
+        ])
+
+    @route("/my/po-upload/lines", type="http", auth="user", website=True, methods=["POST"])
+    def int_po_upload_lines(self, po_number="", **post):
+        """Remove a line or add a searched product. Does not touch the cart."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.redirect("/my")
+        pending = request.session.get("int_po_upload")
+        if not pending:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        lines, error = request.env["sale.order"]._int_po_edit_review(
+            pending.get("lines") or [], post, request.website,
+        )
+        pending = dict(pending)
+        pending["lines"] = lines
+        pending["po_number"] = (po_number or "").strip()[:80]
+        request.session["int_po_upload"] = pending
+        return self._int_po_review(error=error)
+
     @route("/my/po-upload/confirm", type="http", auth="user", website=True, methods=["POST"])
     def int_po_upload_confirm(self, po_number="", fresh="", **post):
         user = request.env.user
@@ -590,33 +679,9 @@ class CustomerPortal(CustomerPortal):
         if not pending:
             return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
         SaleOrder = request.env["sale.order"]
-        lines = []
-        chosen = []
-        problems = []
-        for index, line in enumerate(pending.get("lines") or []):
-            item = dict(line)
-            raw_qty = post.get("qty_%s" % index, item.get("qty"))
-            item["include"] = post.get("include_%s" % index) in ("on", "1", "true", "True")
-            product = request.env["product.product"].browse(item.get("product_id") or 0).exists()
-            if item["include"]:
-                if not product or not SaleOrder._int_product_on_website(product, request.website):
-                    item["reason"] = _("That product is no longer available.")
-                    item["include"] = False
-                    problems.append(item["sku"] or _("A line"))
-                else:
-                    quantity, reason = SaleOrder._int_po_quantity_for(product, raw_qty)
-                    item["qty"] = quantity
-                    item["reason"] = reason
-                    if reason:
-                        problems.append(item["sku"] or product.display_name)
-                    else:
-                        chosen.append((product, quantity))
-            elif product:
-                quantity, reason = SaleOrder._int_po_quantity_for(product, raw_qty)
-                item["qty"] = quantity
-                if reason:
-                    item["reason"] = reason
-            lines.append(item)
+        lines, chosen, problems = SaleOrder._int_po_review_from_post(
+            pending.get("lines") or [], post, request.website,
+        )
         pending = dict(pending)
         pending["lines"] = lines
         pending["po_number"] = (po_number or "").strip()[:80]

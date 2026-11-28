@@ -705,6 +705,132 @@ class SaleOrder(models.Model):
         rows = [{"sku": sku, "qty": qty} for sku, qty in parsed]
         return self._int_po_public_lines(match_sheet_rows(rows, catalog))
 
+    def _int_po_line_from_product(self, product, qty=1):
+        """One review line for a product the dealer added themselves."""
+        product = product.sudo()
+        return {
+            "sku": product.default_code or "",
+            "qty": qty,
+            "product_id": product.id,
+            "name": product.with_context(display_default_code=False).display_name,
+            "reason": "",
+            "include": True,
+        }
+
+    def _int_po_find_products(self, website, term):
+        """Name and SKU matches for adding a line. No price is included."""
+        term = " ".join(str(term or "").split())[:60]
+        if len(term) < 2:
+            return []
+        company = website.company_id if website else self.env.company
+        candidates = self.env["product.product"].sudo().search([
+            ("sale_ok", "=", True),
+            ("company_id", "in", [False, company.id] if company else [False]),
+            "|", ("name", "ilike", term), ("default_code", "ilike", term),
+        ], limit=30)
+        found = []
+        for product in candidates:
+            if not self._int_product_on_website(product, website):
+                continue
+            found.append({
+                "id": product.id,
+                "name": product.with_context(display_default_code=False).display_name,
+                "sku": product.default_code or "",
+                "image": "/web/image/product.product/%s/image_128" % product.id,
+            })
+            if len(found) == 8:
+                break
+        return found
+
+    def _int_po_review_from_post(self, lines, post, website):
+        """Posted quantities and include checkboxes. Nothing is added to a cart."""
+        updated = []
+        chosen = []
+        problems = []
+        for index, line in enumerate(lines or []):
+            item = dict(line)
+            raw_qty = post.get("qty_%s" % index, item.get("qty"))
+            item["include"] = post.get("include_%s" % index) in ("on", "1", "true", "True")
+            product = self.env["product.product"].browse(item.get("product_id") or 0).exists()
+            if item["include"]:
+                if not product or not self._int_product_on_website(product, website):
+                    item["reason"] = _("That product is no longer available.")
+                    item["include"] = False
+                    problems.append(item.get("sku") or _("A line"))
+                else:
+                    quantity, reason = self._int_po_quantity_for(product, raw_qty)
+                    item["qty"] = quantity
+                    item["reason"] = reason
+                    if reason:
+                        problems.append(item.get("sku") or product.display_name)
+                    else:
+                        chosen.append((product, quantity))
+            elif product:
+                quantity, reason = self._int_po_quantity_for(product, raw_qty)
+                item["qty"] = quantity
+                if reason:
+                    item["reason"] = reason
+            updated.append(item)
+        return updated, chosen, problems
+
+    def _int_po_add_product_line(self, lines, product_id, website):
+        """Append a product, or add one to the quantity if it is already listed."""
+        try:
+            product_id = int(product_id)
+        except (TypeError, ValueError):
+            return lines, _("That product is not available.")
+        product = self.env["product.product"].sudo().browse(product_id).exists()
+        if not product or not self._int_product_on_website(product, website):
+            return lines, _("That product is not available.")
+        for item in lines:
+            if item.get("product_id") != product.id:
+                continue
+            quantity, reason = self._int_po_quantity_for(product, (item.get("qty") or 0) + 1)
+            if reason or quantity is None:
+                return lines, reason or _("Quantity must be a positive number.")
+            item["qty"] = quantity
+            item["include"] = True
+            item["reason"] = ""
+            item["sku"] = product.default_code or item.get("sku") or ""
+            item["name"] = product.with_context(display_default_code=False).display_name
+            return lines, ""
+        if len(lines) >= 500:
+            return lines, self._int_po_error("limit")
+        return list(lines) + [self._int_po_line_from_product(product)], ""
+
+    def _int_po_edit_review(self, lines, post, website):
+        """Quantities, removed lines, and a product added from search."""
+        updated, _chosen, _problems = self._int_po_review_from_post(lines, post, website)
+        kept = [
+            line for index, line in enumerate(updated)
+            if not post.get("remove_%s" % index)
+        ]
+        if not post.get("add_product"):
+            return kept, ""
+        return self._int_po_add_product_line(kept, post.get("product_id"), website)
+
+    def _int_po_sheet_preview(self, raw, row_limit=8, col_limit=6):
+        """The top of an uploaded spreadsheet, for the small preview."""
+        import openpyxl
+        workbook = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        try:
+            preview = []
+            for row in workbook.active.iter_rows(values_only=True, max_row=row_limit):
+                cells = []
+                for value in list(row)[:col_limit]:
+                    cells.append("" if value is None else str(value).strip()[:40])
+                if any(cells):
+                    preview.append(cells)
+            return preview
+        finally:
+            workbook.close()
+
+    def _int_po_text_preview(self, raw, line_limit=12):
+        """The top of an uploaded CSV."""
+        text = raw.decode("utf-8-sig", errors="replace")
+        lines = [line[:200] for line in text.splitlines()[:line_limit]]
+        return "\n".join(lines)[:1500]
+
     def _int_po_review_from_text(self, text, website):
         catalog = self._int_po_catalog(website)
         try:

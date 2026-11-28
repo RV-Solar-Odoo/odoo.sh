@@ -39,10 +39,14 @@
             <div class="o_int_quote">
                 <h3>Customer Quotes</h3>
                 <t t-call="int_sale_customizations.portal_customer_quote_tabs"/>
-                <p class="o_int_quote_lead">
-                    Quotes you write for your own customers, to download or print and send yourself.
-                    Quotations from RV Solar stay under My Orders, on the Quotes tab.
-                </p>
+                <div class="o_int_quote_intro_head">
+                    <p class="o_int_quote_lead mb-0">
+                        Quotes you write for your own customers, to download or print and send yourself.
+                        Quotations from RV Solar stay under My Orders, on the Quotes tab.
+                    </p>
+                    <button type="button" class="btn btn-link js-int-quote-tutorial-open">Quick start</button>
+                </div>
+                <t t-call="int_sale_customizations.portal_customer_quote_tutorial"/>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
                 <form action="/my/customer-quotes" method="post" class="row g-2 align-items-end mb-4">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -158,12 +162,15 @@
                                                t-att-checked="int_accent == int_swatch[0] and not int_accent_custom" t-att-aria-label="int_swatch[1]"/>
                                     </label>
                                 </t>
-                                <label class="o_int_qs_custom">
-                                    <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
-                                           t-att-checked="int_accent_custom" aria-label="Custom colour"/>
-                                    <span>Custom</span>
-                                    <input type="color" name="quote_accent_custom" class="js-int-qs-custom" t-att-value="int_accent" aria-label="Custom accent colour"/>
-                                </label>
+                        <label class="o_int_qs_custom">
+                            <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
+                                   t-att-checked="int_accent_custom" aria-label="Custom colour"/>
+                            <span class="o_int_qs_custom_swatch js-int-qs-custom-swatch" t-attf-style="background: #{int_accent};"/>
+                            <span>Custom</span>
+                            <input type="text" name="quote_accent_custom" class="js-int-qs-custom" maxlength="7"
+                                   placeholder="#1F7A4D" spellcheck="false" autocomplete="off"
+                                   t-att-value="int_accent if int_accent_custom else ''" aria-label="Hex colour, such as #1F7A4D"/>
+                        </label>
                             </div>
                             <div class="form-text">Used for the top band, headings and the total. Everything else prints black and white. Very light colours are darkened so they stay readable.</div>
                         </fieldset>
@@ -211,6 +218,82 @@
         </t>
     </template>
 
+    <template id="portal_customer_quote_tutorial" name="Customer quote quick start">
+        <div t-attf-class="o_int_quote_tutorial js-int-quote-tutorial #{'' if int_show_tutorial else 'd-none'}">
+            <form action="/my/customer-quotes/tutorial" method="post" class="js-int-quote-tutorial-form">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="next" t-att-value="request.httprequest.path"/>
+                <p class="o_int_quote_tutorial_kicker">Quick start</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">This quote is for your customer. The prices are what they pay you. Wholesale and your margin stay on this screen.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Search by name or SKU. When the price is MAP, MSRP and the savings show too. A typed price below MAP warns you and still saves.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Labor and other charges go under Additional fees. Mark a fee Taxable and enter the percent when that fee has sales tax.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Save, then download or print. The PDF uses your logo and details. You send it yourself.</p>
+                <div class="o_int_quote_tutorial_actions">
+                    <button type="button" class="btn btn-link js-int-quote-tutorial-back d-none">Back</button>
+                    <button type="button" class="btn btn-primary js-int-quote-tutorial-next d-none">Next</button>
+                    <button type="submit" class="btn btn-primary js-int-quote-tutorial-done">Got it</button>
+                    <button type="submit" class="btn btn-link">Skip</button>
+                </div>
+            </form>
+        </div>
+    </template>
+
+    <template id="portal_customer_quote_line" name="Customer quote line">
+        <t t-set="int_is_product" t-value="line.line_type == 'product' and line.product_id"/>
+        <div class="o_int_quote_line js-int-quote-line" data-int-line="1"
+             t-att-data-product="'1' if int_is_product else '0'"
+             t-att-data-map="line.map_price or 0"
+             t-att-data-msrp="line.msrp_price or 0"
+             t-att-data-cost="line.dealer_cost or 0"
+             t-att-data-manual="'1' if line.price_manual else '0'">
+            <t t-if="int_is_product" t-call="int_sale_customizations.portal_favorite_thumb">
+                <t t-set="product" t-value="line.product_id"/>
+            </t>
+            <span t-else="" class="o_int_fav_thumb o_int_quote_icon" aria-hidden="true"><i class="fa fa-wrench"/></span>
+            <div class="o_int_quote_item">
+                <span t-out="line.name"/>
+                <span t-if="line.product_id.default_code" class="o_int_fav_sku">SKU <t t-out="line.product_id.default_code"/></span>
+                <span t-if="int_is_product" t-attf-class="o_int_quote_warn o_int_dealer_only js-int-quote-below #{'' if line.below_map else 'd-none'}">Below MAP. You can still save this price.</span>
+                <span t-if="int_is_product" t-attf-class="o_int_quote_missing o_int_dealer_only js-int-quote-nomap #{'' if line.map_missing else 'd-none'}">No MAP on this product. Using MSRP.</span>
+                <small t-if="int_is_product" class="o_int_quote_dealer o_int_dealer_only">
+                    Wholesale <span class="js-int-quote-cost" t-field="line.dealer_cost" t-options="int_money"/>
+                    · Margin <span class="js-int-quote-margin" t-out="line._int_margin_label()"/>
+                </small>
+                <span t-if="not int_is_product" class="o_int_quote_tax">
+                    <input type="hidden" t-attf-name="taxable_{{ line.id }}" t-att-value="'1' if line.taxable else '0'" class="js-int-quote-tax-flag"/>
+                    <button type="button" class="btn btn-outline-secondary js-int-quote-taxable" t-att-aria-pressed="'true' if line.taxable else 'false'">Taxable</button>
+                    <input class="form-control js-int-quote-tax-rate" type="number" min="0" max="100" step="0.01"
+                           t-attf-name="tax_{{ line.id }}" t-att-value="line.tax_percent or 0"
+                           t-att-disabled="not line.taxable" aria-label="Tax percent"/>
+                    <span>%</span>
+                </span>
+            </div>
+            <label class="o_int_quote_box o_int_quote_price">
+                <span class="o_int_quote_affix" t-out="quote.currency_id.symbol"/>
+                <input class="js-int-quote-price" type="number" min="0" step="0.01"
+                       t-attf-name="price_{{ line.id }}" t-att-value="line.unit_price"
+                       t-att-aria-label="'Price each for %s' % line.name"/>
+                <span class="o_int_quote_affix o_int_quote_each">each</span>
+                <span t-attf-class="o_int_quote_compare js-int-quote-compare #{'' if line._int_show_savings() else 'd-none'}">
+                    <s class="js-int-quote-msrp" t-field="line.msrp_price" t-options="int_money"/>
+                    <span class="js-int-quote-save">Save <t t-field="line.savings_amount" t-options="int_money"/></span>
+                </span>
+            </label>
+            <span class="o_int_step o_int_quote_qty">
+                <button type="button" data-int-step="-1" aria-label="Fewer">−</button>
+                <input type="number" min="0" max="9999" step="1" class="js-int-quote-qty"
+                       t-attf-name="qty_{{ line.id }}" t-att-value="line.quantity"
+                       t-att-aria-label="'Quantity for %s' % line.name"/>
+                <button type="button" data-int-step="1" aria-label="More">+</button>
+            </span>
+            <strong class="o_int_quote_subtotal js-int-quote-subtotal" t-field="line.price_subtotal" t-options="int_money"/>
+            <input type="hidden" t-attf-name="remove_{{ line.id }}" value="0" class="js-int-fav-remove-input"/>
+            <button type="button" class="o_int_fav_remove o_int_quote_bin js-int-fav-remove" t-att-aria-label="'Remove %s' % line.name" title="Remove">
+                <i class="fa fa-trash-o" aria-hidden="true"/>
+            </button>
+        </div>
+    </template>
+
     <!-- The quote editor. No MAP/MSRP switch here, and wholesale, margin and MAP notes are
          hidden until the dealer turns on Show Dealer Info, so a customer looking on sees only
          their own prices. Lines reuse Edit Favorite's thumbnail, stepper and bin. -->
@@ -219,6 +302,11 @@
             <t t-set="additional_title">Customer Quote</t>
             <t t-set="int_money" t-value="{'widget': 'monetary', 'display_currency': quote.currency_id}"/>
             <div class="o_int_quote">
+                <div class="o_int_quote_intro_head">
+                    <span/>
+                    <button type="button" class="btn btn-link js-int-quote-tutorial-open">Quick start</button>
+                </div>
+                <t t-call="int_sale_customizations.portal_customer_quote_tutorial"/>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
                 <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis"
                       t-att-data-currency-symbol="quote.currency_id.symbol"
@@ -227,6 +315,8 @@
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <input type="hidden" name="add_product" class="js-int-quote-add" value=""/>
                     <input type="hidden" name="product_id" class="js-int-quote-product" value=""/>
+                    <!-- First in the form so Enter saves the quote instead of adding a fee. -->
+                    <button type="submit" class="d-none" tabindex="-1">Save Quote</button>
 
                     <div class="o_int_quote_head">
                         <div>
@@ -286,71 +376,46 @@
                     <p t-if="not quote.line_ids" class="text-muted">No lines yet. Search above to add a product.</p>
                     <!-- Each product line carries its MAP and MSRP customer prices and the dealer's
                          unit cost for the live totals; the product search never returns wholesale. -->
-                    <div t-if="quote.line_ids" class="o_int_quote_lines js-int-quote-lines">
+                    <div t-if="quote._int_product_lines()" class="o_int_quote_lines js-int-quote-lines">
                         <div class="o_int_quote_line_head" aria-hidden="true">
                             <span/><span>Item</span><span>Price each</span><span>Qty</span><span class="text-end">Total</span><span/>
                         </div>
-                        <t t-foreach="quote.line_ids" t-as="line">
-                            <t t-set="int_is_product" t-value="line.line_type == 'product' and line.product_id"/>
-                            <div class="o_int_quote_line js-int-quote-line" data-int-line="1"
-                                 t-att-data-product="'1' if int_is_product else '0'"
-                                 t-att-data-map="line.map_price or 0"
-                                 t-att-data-msrp="line.msrp_price or 0"
-                                 t-att-data-cost="line.dealer_cost or 0"
-                                 t-att-data-manual="'1' if line.price_manual else '0'">
-                                <t t-if="int_is_product" t-call="int_sale_customizations.portal_favorite_thumb">
-                                    <t t-set="product" t-value="line.product_id"/>
-                                </t>
-                                <span t-else="" class="o_int_fav_thumb o_int_quote_icon" aria-hidden="true"><i class="fa fa-wrench"/></span>
-                                <div class="o_int_quote_item">
-                                    <span t-out="line.name"/>
-                                    <span t-if="line.product_id.default_code" class="o_int_fav_sku">SKU <t t-out="line.product_id.default_code"/></span>
-                                    <span t-if="int_is_product" t-attf-class="o_int_quote_warn o_int_dealer_only js-int-quote-below #{'' if line.below_map else 'd-none'}">Below MAP. You can still save this price.</span>
-                                    <span t-if="int_is_product" t-attf-class="o_int_quote_missing o_int_dealer_only js-int-quote-nomap #{'' if line.map_missing else 'd-none'}">No MAP on this product. Using MSRP.</span>
-                                    <small t-if="int_is_product" class="o_int_quote_dealer o_int_dealer_only">
-                                        Wholesale <span class="js-int-quote-cost" t-field="line.dealer_cost" t-options="int_money"/>
-                                        · Margin <span class="js-int-quote-margin" t-out="line._int_margin_label()"/>
-                                    </small>
-                                </div>
-                                <label class="o_int_quote_box o_int_quote_price">
-                                    <span class="o_int_quote_affix" t-out="quote.currency_id.symbol"/>
-                                    <input class="js-int-quote-price" type="number" min="0" step="0.01"
-                                           t-attf-name="price_{{ line.id }}" t-att-value="line.unit_price"
-                                           t-att-aria-label="'Price each for %s' % line.name"/>
-                                    <span class="o_int_quote_affix o_int_quote_each">each</span>
-                                </label>
-                                <span class="o_int_step o_int_quote_qty">
-                                    <button type="button" data-int-step="-1" aria-label="Fewer">−</button>
-                                    <input type="number" min="0" max="9999" step="1" class="js-int-quote-qty"
-                                           t-attf-name="qty_{{ line.id }}" t-att-value="line.quantity"
-                                           t-att-aria-label="'Quantity for %s' % line.name"/>
-                                    <button type="button" data-int-step="1" aria-label="More">+</button>
-                                </span>
-                                <strong class="o_int_quote_subtotal js-int-quote-subtotal" t-field="line.price_subtotal" t-options="int_money"/>
-                                <input type="hidden" t-attf-name="remove_{{ line.id }}" value="0" class="js-int-fav-remove-input"/>
-                                <button type="button" class="o_int_fav_remove o_int_quote_bin js-int-fav-remove" t-att-aria-label="'Remove %s' % line.name" title="Remove">
-                                    <i class="fa fa-trash-o" aria-hidden="true"/>
-                                </button>
-                            </div>
+                        <t t-foreach="quote._int_product_lines()" t-as="line">
+                            <t t-call="int_sale_customizations.portal_customer_quote_line"/>
                         </t>
                     </div>
 
-                    <details class="o_int_quote_charge">
-                        <summary class="btn btn-outline-primary">+ Add Labor or Other Charge</summary>
+                    <div t-if="quote._int_fee_lines()" id="int-quote-fees" class="o_int_quote_fees">
+                        <h4>Additional fees</h4>
+                        <div class="o_int_quote_lines">
+                            <t t-foreach="quote._int_fee_lines()" t-as="line">
+                                <t t-call="int_sale_customizations.portal_customer_quote_line"/>
+                            </t>
+                        </div>
+                    </div>
+
+                    <details class="o_int_quote_charge js-int-quote-fees">
+                        <summary class="btn btn-outline-primary js-int-quote-fees-summary">Add labor and other charges</summary>
                         <div class="o_int_quote_charge_row">
                             <div>
                                 <label class="form-label" for="int_quote_custom">Description</label>
-                                <input class="form-control js-int-quote-custom" id="int_quote_custom" type="text" name="custom_description" maxlength="240" placeholder="Install, freight, trip charge"/>
+                                <input class="form-control js-int-quote-custom" id="int_quote_custom" type="text" name="custom_description" maxlength="240" placeholder="Install, freight, trip charge" disabled="disabled"/>
                             </div>
                             <div>
                                 <label class="form-label" for="int_quote_custom_qty">Qty</label>
-                                <input class="form-control" id="int_quote_custom_qty" type="number" min="0" step="1" name="custom_quantity" value="1"/>
+                                <input class="form-control" id="int_quote_custom_qty" type="number" min="0" step="1" name="custom_quantity" value="1" disabled="disabled"/>
                             </div>
                             <div>
                                 <label class="form-label" for="int_quote_custom_price">Price</label>
-                                <input class="form-control" id="int_quote_custom_price" type="number" min="0" step="0.01" name="custom_price" value="0"/>
+                                <input class="form-control" id="int_quote_custom_price" type="number" min="0" step="0.01" name="custom_price" value="0" disabled="disabled"/>
                             </div>
-                            <div><button type="submit" class="btn btn-outline-primary w-100" name="intent" value="custom">Add Charge</button></div>
+                            <div class="o_int_quote_tax">
+                                <input type="hidden" name="custom_taxable" value="0" class="js-int-quote-tax-flag" disabled="disabled"/>
+                                <button type="button" class="btn btn-outline-secondary js-int-quote-taxable" aria-pressed="false">Taxable</button>
+                                <input class="form-control js-int-quote-tax-rate" type="number" min="0" max="100" step="0.01" name="custom_tax_percent" value="0" aria-label="Tax percent" disabled="disabled"/>
+                                <span>%</span>
+                            </div>
+                            <div><button type="submit" class="btn btn-primary w-100 js-int-quote-fee-add" name="intent" value="custom" disabled="disabled">Add fee</button></div>
                         </div>
                     </details>
 
@@ -362,7 +427,9 @@
                         <div class="o_int_quote_totals_card">
                             <div><span>Products</span><span class="js-int-quote-products" t-out="int_products_total" t-options="int_money"/></div>
                             <div><span>Labor and charges</span><span class="js-int-quote-charges" t-out="int_charges_total" t-options="int_money"/></div>
-                            <div class="o_int_quote_totals_main"><strong>Customer total</strong><strong class="js-int-quote-total" t-field="quote.amount_untaxed" t-options="int_money"/></div>
+                            <div t-attf-class="js-int-quote-save-row #{'' if quote.savings_amount else 'd-none'}"><span>Customer saves</span><span class="js-int-quote-save-total" t-field="quote.savings_amount" t-options="int_money"/></div>
+                            <div t-attf-class="js-int-quote-tax-row #{'' if quote.amount_tax else 'd-none'}"><span>Tax</span><span class="js-int-quote-tax-total" t-field="quote.amount_tax" t-options="int_money"/></div>
+                            <div class="o_int_quote_totals_main"><strong>Customer total</strong><strong class="js-int-quote-total" t-field="quote.amount_total" t-options="int_money"/></div>
                             <div class="o_int_quote_dealer o_int_dealer_only"><span>Your margin (only you see this)</span><span class="js-int-quote-margin-total" t-field="quote.margin_amount" t-options="int_money"/></div>
                         </div>
                     </div>
@@ -376,7 +443,7 @@
                     <div class="o_int_quote_bar">
                         <div class="o_int_quote_bar_total">
                             <span>Customer total</span>
-                            <strong class="js-int-quote-total" t-field="quote.amount_untaxed" t-options="int_money"/>
+                            <strong class="js-int-quote-total" t-field="quote.amount_total" t-options="int_money"/>
                         </div>
                         <span class="o_int_quote_dirty js-int-quote-dirty d-none" role="status">Unsaved changes. Save before printing.</span>
                         <a class="btn btn-outline-primary d-none d-sm-inline-flex" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>

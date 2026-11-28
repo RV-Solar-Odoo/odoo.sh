@@ -141,6 +141,87 @@ class TestPortalOrders(TransactionCase):
         self.assertIn("PO #", orders)
         review = self.env.ref("int_sale_customizations.portal_po_review").arch
         self.assertIn("/my/po-upload/confirm", review)
+        self.assertIn("/my/po-upload/file", review)
+        self.assertIn("/my/po-upload/lines", review)
+        self.assertIn("fa-trash-o", review)
+        self.assertIn("js-int-po-search", review)
+
+    def test_po_review_can_drop_and_add_a_line(self):
+        SaleOrder = self.env["sale.order"]
+        lines = SaleOrder._int_po_review_lines([("INT-PORTAL-SVC", 2)], False)
+        kept, error = SaleOrder._int_po_edit_review(lines, {"remove_0": "1"}, False)
+        self.assertFalse(error)
+        self.assertFalse(kept)
+        other = self.env["product.product"].create({
+            "name": "Portal add-on",
+            "type": "service",
+            "list_price": 9,
+            "sale_ok": True,
+            "default_code": "INT-PORTAL-ADD",
+        })
+        if "is_published" in other.product_tmpl_id._fields:
+            other.product_tmpl_id.is_published = True
+        kept, error = SaleOrder._int_po_edit_review(lines, {
+            "include_0": "on",
+            "qty_0": "2",
+            "add_product": "1",
+            "product_id": str(other.id),
+        }, False)
+        self.assertFalse(error)
+        self.assertEqual([line["product_id"] for line in kept], [self.product.id, other.id])
+        self.assertEqual(kept[1]["qty"], 1)
+        self.assertTrue(kept[1]["include"])
+        again, error = SaleOrder._int_po_edit_review(kept, {
+            "include_0": "on",
+            "qty_0": "2",
+            "include_1": "on",
+            "qty_1": "1",
+            "add_product": "1",
+            "product_id": str(self.product.id),
+        }, False)
+        self.assertFalse(error)
+        self.assertEqual(len(again), 2)
+        self.assertEqual(again[0]["qty"], 3)
+        same, error = SaleOrder._int_po_edit_review(lines, {
+            "remove_0": "1",
+            "add_product": "1",
+            "product_id": str(other.id),
+        }, False)
+        self.assertEqual(len(same), 1)
+        self.assertEqual(same[0]["sku"], "INT-PORTAL-ADD")
+        unchanged, error = SaleOrder._int_po_edit_review(
+            lines, {"add_product": "1", "product_id": "0"}, False,
+        )
+        self.assertTrue(error)
+        self.assertEqual(len(unchanged), 1)
+        found = SaleOrder._int_po_find_products(False, "portal order")
+        self.assertTrue(found)
+        self.assertEqual(set(found[0]), {"id", "name", "sku", "image"})
+        hidden = self.env["product.product"].create({
+            "name": "Hidden portal product",
+            "type": "service",
+            "list_price": 5,
+            "sale_ok": True,
+            "default_code": "INT-PORTAL-HIDDEN",
+        })
+        if "is_published" in hidden.product_tmpl_id._fields:
+            hidden.product_tmpl_id.is_published = False
+        self.assertFalse(SaleOrder._int_po_find_products(False, "INT-PORTAL-HIDDEN"))
+        import io
+        import xlsxwriter
+        buffer = io.BytesIO()
+        workbook = xlsxwriter.Workbook(buffer, {"in_memory": True})
+        sheet = workbook.add_worksheet()
+        sheet.write(0, 0, "SKU")
+        sheet.write(0, 1, "Qty")
+        sheet.write(1, 0, "INT-PORTAL-SVC")
+        sheet.write(1, 1, 2)
+        workbook.close()
+        preview = SaleOrder._int_po_sheet_preview(buffer.getvalue())
+        self.assertEqual(preview[0][0], "SKU")
+        self.assertEqual(preview[1][0], "INT-PORTAL-SVC")
+        text = SaleOrder._int_po_text_preview(b"SKU,Qty\nINT-PORTAL-SVC,2\n")
+        self.assertIn("INT-PORTAL-SVC", text)
 
     def test_po_upload_reads_real_purchase_order_layouts(self):
         SaleOrder = self.env["sale.order"]

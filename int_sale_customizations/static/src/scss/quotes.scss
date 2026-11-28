@@ -577,14 +577,29 @@ $int-q-field: #c9d6ea;
     color: $int-q-body;
     cursor: pointer;
 
-    input[type="color"] {
+    outline: none;
+    box-shadow: none;
+
+    .o_int_qs_custom_swatch {
         width: 44px;
         height: 44px;
-        padding: 2px;
+        border: 0;
+        border-radius: 50%;
+        outline: none;
+        flex: 0 0 auto;
+    }
+
+    &:has(.js-int-qs-custom-pick:checked) .o_int_qs_custom_swatch {
+        box-shadow: 0 0 0 3px #fff, 0 0 0 5px $int-q-ink;
+    }
+
+    input.js-int-qs-custom {
+        width: 7.2rem;
         border: 1px solid $int-q-field;
         border-radius: 8px;
-        background: #fff;
-        cursor: pointer;
+        outline: none;
+        box-shadow: none;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 }
 
@@ -722,4 +737,90 @@ $int-q-field: #c9d6ea;
 
 .o_portal_my_home .o_portal_docs .o_portal_index_card:has(a[href="/my/customer-quotes"]) {
     order: 45 !important;
+}
+
+.o_int_quote_intro_head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.o_int_quote_compare {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.2rem;
+    color: $int-q-muted;
+    font-size: 0.8rem;
+    font-weight: 600;
+
+    s {
+        color: $int-q-muted;
+    }
+}
+
+.o_int_quote_result_price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: auto;
+    text-align: right;
+
+    s, small {
+        color: $int-q-muted;
+        font-weight: 600;
+    }
+}
+
+.o_int_quote_fees {
+    margin-top: 1.25rem;
+
+    h4 {
+        margin: 0 0 0.5rem;
+        font-size: 1rem;
+    }
+}
+
+.o_int_quote_tax {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+
+    .js-int-quote-taxable[aria-pressed="true"] {
+        color: #fff;
+        background: $int-q-ink;
+        border-color: $int-q-ink;
+    }
+
+    input {
+        width: 5rem;
+    }
+}
+
+.o_int_quote_tutorial {
+    margin: 0 0 1rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid $int-q-line;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.o_int_quote_tutorial_kicker {
+    margin: 0 0 0.35rem;
+    color: $int-q-muted;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.o_int_quote_tutorial_actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.75rem;
 }
