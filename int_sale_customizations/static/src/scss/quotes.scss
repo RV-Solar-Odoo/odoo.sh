@@ -179,6 +179,22 @@ $int-q-field: #c9d6ea;
     padding: 0.85rem 1.25rem;
 }
 
+// Product lines add an MSRP column beside Your price. When every product is at
+// MSRP, Your price is hidden and the price box sits under MSRP.
+.js-int-quote-lines:not(.o_int_quote_msrp_only) {
+    .o_int_quote_line_head,
+    .o_int_quote_line {
+        grid-template-columns: 56px minmax(0, 1fr) 8rem 9.5rem 7.5rem 7rem 40px;
+    }
+}
+
+.js-int-quote-lines.o_int_quote_msrp_only {
+    .o_int_quote_msrp,
+    .o_int_quote_yours_head {
+        display: none;
+    }
+}
+
 .o_int_quote_line_head {
     padding-top: 0.6rem;
     padding-bottom: 0.6rem;
@@ -272,6 +288,30 @@ $int-q-field: #c9d6ea;
 .o_int_quote_each {
     display: none;
     font-size: 0.8rem;
+}
+
+.o_int_quote_msrp_head,
+.o_int_quote_yours_head,
+.o_int_quote_msrp {
+    text-align: right;
+}
+
+.o_int_quote_msrp {
+    color: $int-q-ink;
+    font-weight: 600;
+}
+
+.o_int_quote_yours input {
+    text-align: right;
+}
+
+.o_int_qs_discount {
+    max-width: 16rem;
+    margin-top: 0.75rem;
+}
+
+.o_int_qs_discount_input {
+    max-width: 10rem;
 }
 
 .o_int_quote_qty {
@@ -418,22 +458,19 @@ $int-q-field: #c9d6ea;
     }
 }
 
-.o_int_quote_dirty {
-    color: #8a6100;
-    font-size: 0.875rem;
-}
-
-// Phones: the product on top; price, quantity and total on the next row.
+// Phones: the product on top; MSRP, your price and quantity on the next row.
 @media (max-width: 767.98px) {
     .o_int_quote_line_head {
         display: none;
     }
 
-    .o_int_quote_line {
+    .o_int_quote_line,
+    .js-int-quote-lines:not(.o_int_quote_msrp_only) .o_int_quote_line,
+    .o_int_quote_fees .o_int_quote_line {
         grid-template-columns: 56px minmax(0, 1fr) 40px;
         grid-template-areas:
             "thumb item bin"
-            "price price qty"
+            "msrp yours qty"
             "total total total";
         gap: 0.75rem;
         padding: 0.9rem 1rem;
@@ -441,9 +478,18 @@ $int-q-field: #c9d6ea;
         > .o_int_fav_thumb { grid-area: thumb; }
         > .o_int_quote_item { grid-area: item; }
         > .o_int_quote_bin { grid-area: bin; align-self: start; }
-        > .o_int_quote_price { grid-area: price; height: 44px; }
+        > .o_int_quote_msrp { grid-area: msrp; text-align: left; }
+        > .o_int_quote_yours { grid-area: yours; height: 44px; }
         > .o_int_quote_qty { grid-area: qty; justify-self: end; }
         > .o_int_quote_subtotal { grid-area: total; }
+    }
+
+    .js-int-quote-lines.o_int_quote_msrp_only .o_int_quote_line,
+    .o_int_quote_fees .o_int_quote_line {
+        grid-template-areas:
+            "thumb item bin"
+            "yours yours qty"
+            "total total total";
     }
 
     .o_int_quote_price input {

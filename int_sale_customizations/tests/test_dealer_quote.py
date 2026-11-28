@@ -270,6 +270,8 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Pat Retail", html)
         self.assertIn("INT-QTE-BAT", html)
         self.assertIn("150.00", html)
+        self.assertIn("MSRP", html)
+        self.assertIn("YOUR PRICE", html)
         # No boxes: every table opts out of Bootstrap's cell borders.
         self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         # The dealer's cost and margin, and RV Solar's company, are not on it.
@@ -278,6 +280,37 @@ class TestDealerQuotes(TransactionCase):
         self.assertNotIn("Margin", html)
         self.assertNotIn(self.company.name, html)
         self.assertEqual(quote._get_report_base_filename(), "Quote %s" % quote.name)
+
+    def test_a_discount_is_a_percent_off_msrp_and_the_quote_keeps_it(self):
+        Partner = self.env["res.partner"]
+        Partner._int_set_quote_settings(self.owner, {"price_basis": "discount", "quote_discount": "10"})
+        self.assertEqual(self.dealer.int_quote_price_basis, "discount")
+        self.assertEqual(self.dealer.int_quote_discount, 10.0)
+        quote = self._quote()
+        self.assertEqual(quote.price_basis, "discount")
+        self.assertEqual(quote.discount_percent, 10.0)
+        self.assertEqual(quote._int_basis_label(), "10% off MSRP")
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})
+        line = quote.line_ids
+        self.assertEqual(line.unit_price, 180.0)
+        self.assertFalse(quote._int_prices_are_msrp())
+        # Saving the quote with a fee description filled in does not add the fee.
+        quote._int_apply(self.buyer, {"custom_description": "Install", "custom_price": "40", "notes": "Hi"})
+        self.assertEqual(quote.line_ids, line)
+        self.assertEqual(quote.notes, "Hi")
+        Partner._int_set_quote_settings(self.owner, {"quote_discount": "25"})
+        self.assertEqual(quote.discount_percent, 10.0)
+        self.assertEqual(line.unit_price, 180.0)
+        msrp = self.Quote.with_user(self.buyer)._int_create(self.buyer, self.company, "List", basis="msrp")
+        msrp._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})
+        self.assertTrue(msrp._int_prices_are_msrp())
+        html = self.env["ir.actions.report"]._render_qweb_html(
+            "int_sale_customizations.action_report_int_dealer_quote", msrp.ids,
+        )[0].decode()
+        self.assertNotIn("YOUR PRICE", html)
+        self.assertIn("MSRP", html)
+        with self.assertRaises(UserError):
+            Partner._int_set_quote_settings(self.owner, {"quote_discount": "150"})
 
     def test_a_new_quote_can_start_at_msrp_without_changing_the_default(self):
         quote = self.Quote.with_user(self.buyer)._int_create(self.buyer, self.company, "Walk-in", basis="msrp")
@@ -329,6 +362,8 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Prepared by", html)
         self.assertIn("Labor and charges", html)
         self.assertIn("150.00", html)
+        self.assertIn("MSRP", html)
+        self.assertIn("YOUR PRICE", html)
         self.assertNotIn("You save", html)
         self.assertIn("LABOR AND OTHER CHARGES", html)
         self.assertIn("Before any sales tax", html)
@@ -422,6 +457,10 @@ class TestDealerQuotePages(HttpCase):
         self.assertNotIn("Save Quote", editor.text)
         self.assertLess(editor.text.find('data-int-pdf="print"'), editor.text.find('data-int-pdf="download"'))
         self.assertIn('class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf"', editor.text)
+        self.assertIn("Your price", editor.text)
+        self.assertIn("MSRP", editor.text)
+        self.assertNotIn("o_int_quote_msrp_only", editor.text)
+        self.assertNotIn("Unsaved changes", editor.text)
         pdf = self.url_open("/my/customer-quotes/%s/pdf" % self.quote.id)
         self.assertEqual(pdf.status_code, 200)
         # Buyers don't get Quote Settings.
@@ -433,6 +472,8 @@ class TestDealerQuotePages(HttpCase):
         page = self.url_open("/my/customer-quotes/settings")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Quote accent colour", page.text)
+        self.assertIn('value="discount"', page.text)
+        self.assertIn('name="quote_discount"', page.text)
         self.assertIn("js-int-qs-grid", page.text)
         self.assertIn('name="quote_accent_custom"', page.text)
         self.assertIn('name="logo"', page.text)

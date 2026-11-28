@@ -17,7 +17,11 @@ HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_SUBHEADING = 80
 MAX_FOOTER = 200
 # Fields only the account owner changes, through _int_set_quote_settings.
-QUOTE_SETTING_FIELDS = ("int_quote_price_basis", "int_quote_accent", "int_quote_subheading", "int_quote_footer")
+QUOTE_SETTING_FIELDS = (
+    "int_quote_price_basis", "int_quote_discount", "int_quote_accent",
+    "int_quote_subheading", "int_quote_footer",
+)
+QUOTE_BASES = ("map", "msrp", "discount")
 
 
 def int_clean_accent(value):
@@ -36,6 +40,31 @@ def _int_luminance(hex_color):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def int_percent_text(percent):
+    """``10`` or ``12.5``, without a percent sign, so the template can print the sign itself."""
+    shown = f"{float(percent or 0.0):.2f}".rstrip("0").rstrip(".")
+    return shown or "0"
+
+
+def int_clean_percent(value):
+    """A discount from 0 to 100. Anything else is refused, not quietly capped."""
+    if value in (None, False, ""):
+        return 0.0
+    raw = str(value).replace(",", "").replace("%", "").strip()
+    try:
+        number = float(raw or 0)
+    except (TypeError, ValueError):
+        number = None
+    if number is None or number != number or number < 0 or number > 100:
+        raise UserError(_("Enter a discount from 0 to 100."))
+    return number
+
+
+def int_discount_option(percent):
+    """The New Quote choice, such as ``Discount (10% off MSRP)``."""
+    return "Discount (%s%% off MSRP)" % int_percent_text(percent)
+
+
 def int_readable_accent(hex_color):
     """The accent darkened until text in it reads on white (4.5:1), so a very light pick still prints legibly."""
     color = int_clean_accent(hex_color) or DEFAULT_ACCENT
@@ -50,10 +79,15 @@ class ResPartner(models.Model):
     _inherit = "res.partner"
 
     int_quote_price_basis = fields.Selection(
-        [("map", "MAP"), ("msrp", "MSRP")],
+        [("map", "MAP"), ("msrp", "MSRP"), ("discount", "Discount")],
         string="Customer quote price",
         default="map",
-        help="The starting price on this dealer's customer quotes. MAP or MSRP, never the wholesale price.",
+        help="The starting price on this dealer's customer quotes: MAP, MSRP, or a percent off MSRP. Never the wholesale price.",
+    )
+    int_quote_discount = fields.Float(
+        string="Quote discount %",
+        digits=(16, 2),
+        help="Percent off MSRP for customer quotes that use Discount. A quote keeps the percent it was created with.",
     )
     int_quote_accent = fields.Char(
         string="Quote accent colour",
@@ -71,8 +105,10 @@ class ResPartner(models.Model):
     def write(self, vals):
         if any(name in vals for name in QUOTE_SETTING_FIELDS) and not self.env.su and not self.env.user.has_group("base.group_user"):
             raise AccessError(_("Only the account owner can change customer quote settings."))
-        if vals.get("int_quote_price_basis") not in (None, "map", "msrp"):
-            raise UserError(_("Choose MAP or MSRP."))
+        if vals.get("int_quote_price_basis") not in (None, *QUOTE_BASES):
+            raise UserError(_("Choose MAP, MSRP, or a discount."))
+        if "int_quote_discount" in vals:
+            vals["int_quote_discount"] = int_clean_percent(vals.get("int_quote_discount"))
         if vals.get("int_quote_accent") and not int_clean_accent(vals["int_quote_accent"]):
             raise UserError(_("Choose an accent colour like #1F7A4D."))
         return super().write(vals)
@@ -104,9 +140,11 @@ class ResPartner(models.Model):
         self._int_check_quote_owner(user)
         values = {}
         if "price_basis" in post:
-            if post.get("price_basis") not in ("map", "msrp"):
-                raise UserError(_("Choose MAP or MSRP."))
+            if post.get("price_basis") not in QUOTE_BASES:
+                raise UserError(_("Choose MAP, MSRP, or a discount."))
             values["int_quote_price_basis"] = post["price_basis"]
+        if "quote_discount" in post:
+            values["int_quote_discount"] = int_clean_percent(post.get("quote_discount"))
         if "quote_accent" in post:
             choice = post.get("quote_accent")
             raw = post.get("quote_accent_custom") if choice == "custom" else choice

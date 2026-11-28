@@ -11,7 +11,7 @@ from odoo.addons.int_crm_customizations.models.dealer_certificate import MAX_LOG
 
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
-from ..models.res_partner import QUOTE_ACCENTS
+from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, int_discount_option, int_percent_text
 
 # Keep this in step with CUSTOMER_PRICE_KEYS. Wholesale is not in the list.
 PUBLIC_PRODUCT_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
@@ -69,11 +69,13 @@ class IntCustomerQuotePortal(CustomerPortal):
                 return _int_redirect("/my/customer-quotes", exc.args[0])
             return request.redirect("/my/customer-quotes/%s" % quote.id)
         commercial = user.partner_id.commercial_partner_id
-        basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in ("map", "msrp") else "map"
+        basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in QUOTE_BASES else "map"
         return request.render("int_sale_customizations.portal_customer_quotes", {
             "page_name": "int_customer_quotes",
             "quotes": Quote._int_for_user(user, company),
             "int_basis": basis,
+            "int_discount": int_percent_text(commercial.int_quote_discount),
+            "int_discount_option": int_discount_option(commercial.int_quote_discount),
             "int_can_set_basis": bool(self._int_quote_owner()),
             "int_quote_tab": "quotes",
             "int_show_tutorial": not user.int_quote_tutorial_done,
@@ -111,13 +113,14 @@ class IntCustomerQuotePortal(CustomerPortal):
                 return _int_redirect("/my/customer-quotes/settings", exc.args[0])
             return request.redirect("/my/customer-quotes/settings?saved=1")
         commercial = user.partner_id.commercial_partner_id
-        basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in ("map", "msrp") else "map"
+        basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in QUOTE_BASES else "map"
         image = commercial.sudo().image_256 if commercial.sudo().image_1920 else False
         accent = commercial._int_quote_accent()
         return request.render("int_sale_customizations.portal_customer_quote_settings", {
             "page_name": "int_quote_prices",
             "commercial": commercial,
             "int_basis": basis,
+            "int_discount": int_percent_text(commercial.int_quote_discount),
             "int_logo": image_data_uri(image) if image else False,
             "int_accent": accent,
             "int_accent_text": commercial._int_quote_accent_text(),
@@ -145,11 +148,7 @@ class IntCustomerQuotePortal(CustomerPortal):
             payload = {key: choice[key] for key in PUBLIC_PRODUCT_KEYS}
             payload["price_label"] = formatLang(request.env, choice["price"], currency_obj=currency)
             payload["image"] = "/web/image/product.product/%s/image_128" % product.id
-            show_msrp = (
-                quote.price_basis == "map"
-                and not choice["map_missing"]
-                and (choice["msrp"] or 0) > (choice["price"] or 0)
-            )
+            show_msrp = (choice["msrp"] or 0) > (choice["price"] or 0)
             if show_msrp:
                 payload["msrp_label"] = formatLang(request.env, choice["msrp"], currency_obj=currency)
             products.append(payload)

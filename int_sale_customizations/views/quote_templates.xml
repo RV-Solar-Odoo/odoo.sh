@@ -70,6 +70,7 @@
                         <select class="form-select" id="int_quote_basis" name="price_basis">
                             <option value="map" t-att-selected="int_basis == 'map'">MAP</option>
                             <option value="msrp" t-att-selected="int_basis == 'msrp'">MSRP</option>
+                            <option value="discount" t-att-selected="int_basis == 'discount'" t-out="int_discount_option"/>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -131,8 +132,19 @@
                                     <input class="form-check-input" type="radio" name="price_basis" id="int_basis_msrp" value="msrp" t-att-checked="int_basis == 'msrp'"/>
                                     <label class="form-check-label" for="int_basis_msrp">MSRP</label>
                                 </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="price_basis" id="int_basis_discount" value="discount" t-att-checked="int_basis == 'discount'"/>
+                                    <label class="form-check-label" for="int_basis_discount">Discount</label>
+                                </div>
                             </div>
-                            <div class="form-text">What a new quote starts at. MAP uses MSRP when a product has no MAP. You can still pick per quote, and type any price on a line.</div>
+                            <div class="o_int_qs_discount">
+                                <label class="form-label" for="int_qs_discount">Percent off MSRP</label>
+                                <div class="input-group o_int_qs_discount_input">
+                                    <input class="form-control" type="number" min="0" max="100" step="0.01" id="int_qs_discount" name="quote_discount" t-att-value="int_discount"/>
+                                    <span class="input-group-text">%</span>
+                                </div>
+                            </div>
+                            <div class="form-text">What a new quote starts at. MAP uses MSRP when a product has no MAP. Discount takes that percent off MSRP, and the quote keeps the percent it was created with. You can still pick per quote, and type any price on a line.</div>
                         </fieldset>
 
                         <div>
@@ -238,7 +250,7 @@
                 <input type="hidden" name="next" t-att-value="request.httprequest.path"/>
                 <p class="o_int_quote_tutorial_kicker">Quick start</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">This quote is for your customer. The prices are what they pay you. Wholesale and your margin stay on this screen.</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Search by name or SKU. When the price is MAP, MSRP and the savings show too. A typed price below MAP warns you and still saves.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Search by name or SKU. MSRP and your price are separate columns. Your price is hidden when every product is at MSRP. A typed price below MAP warns you and still saves.</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Labor and other charges sit in their own section under the products. Mark a fee Taxable and enter the percent when that fee has sales tax.</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Download or print. The PDF uses your logo and details. You send it yourself.</p>
                 <div class="o_int_quote_tutorial_actions">
@@ -281,15 +293,15 @@
                     <span>%</span>
                 </span>
             </div>
-            <label class="o_int_quote_box o_int_quote_price">
+            <span t-if="int_is_product" class="o_int_quote_msrp">
+                <span class="js-int-quote-msrp" t-field="line.msrp_price" t-options="int_money"/>
+            </span>
+            <label class="o_int_quote_box o_int_quote_price o_int_quote_yours">
                 <span class="o_int_quote_affix" t-out="quote.currency_id.symbol"/>
                 <input class="js-int-quote-price" type="number" min="0" step="0.01"
                        t-attf-name="price_{{ line.id }}" t-att-value="line.unit_price"
                        t-att-aria-label="'Price each for %s' % line.name"/>
                 <span class="o_int_quote_affix o_int_quote_each">each</span>
-                <span t-attf-class="o_int_quote_compare js-int-quote-compare #{'' if line._int_show_savings() else 'd-none'}">
-                    <s class="js-int-quote-msrp" t-field="line.msrp_price" t-options="int_money"/>
-                </span>
             </label>
             <span class="o_int_step o_int_quote_qty">
                 <button type="button" data-int-step="-1" aria-label="Fewer">−</button>
@@ -316,7 +328,7 @@
             <div class="o_int_quote">
                 <t t-call="int_sale_customizations.portal_customer_quote_tutorial"/>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-                <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit o_int_show_dealer js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis"
+                <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit o_int_show_dealer js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis" t-att-data-discount="quote.discount_percent or 0"
                       t-att-data-currency-symbol="quote.currency_id.symbol"
                       t-att-data-currency-position="quote.currency_id.position"
                       t-att-data-currency-digits="quote.currency_id.decimal_places">
@@ -384,9 +396,9 @@
                     <p t-if="not quote.line_ids" class="text-muted js-int-quote-empty">No lines yet. Search above to add a product.</p>
                     <!-- Each product line carries its MAP and MSRP customer prices and the dealer's
                          unit cost for the live totals; the product search never returns wholesale. -->
-                    <div t-if="quote._int_product_lines()" class="o_int_quote_lines js-int-quote-lines">
+                    <div t-if="quote._int_product_lines()" t-attf-class="o_int_quote_lines js-int-quote-lines #{'o_int_quote_msrp_only' if quote._int_prices_are_msrp() else ''}">
                         <div class="o_int_quote_line_head" aria-hidden="true">
-                            <span/><span>Item</span><span>Price each</span><span>Qty</span><span class="text-end">Total</span><span/>
+                            <span/><span>Item</span><span class="o_int_quote_msrp_head">MSRP</span><span class="o_int_quote_yours_head">Your price</span><span>Qty</span><span class="text-end">Total</span><span/>
                         </div>
                         <t t-foreach="quote._int_product_lines()" t-as="line">
                             <t t-call="int_sale_customizations.portal_customer_quote_line"/>
@@ -452,7 +464,6 @@
                             <span>Customer total</span>
                             <strong class="js-int-quote-total" t-field="quote.amount_total" t-options="int_money"/>
                         </div>
-                        <span class="o_int_quote_dirty js-int-quote-dirty d-none" role="status">Unsaved changes.</span>
                         <a class="btn btn-outline-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="print" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf" target="_blank" rel="noopener"><i class="fa fa-print" aria-hidden="true"/> Print</a>
                         <a class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
                     </div>

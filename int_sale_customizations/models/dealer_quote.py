@@ -4,6 +4,8 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
+from .res_partner import QUOTE_BASES, int_clean_percent, int_percent_text
+
 MAX_QTY = 9999
 MAX_PRICE = 10000000
 MAX_NAME = 120
@@ -45,9 +47,9 @@ def _int_clean_date(value):
 class IntDealerQuote(models.Model):
     """A price a dealer gives their own customer.
 
-    The customer pays MAP or MSRP (or a price the dealer typed). The dealer's
-    wholesale cost is only for the margin on this screen. It is never part of
-    the product search payload.
+    The customer pays MAP, MSRP, or a percent off MSRP (or a price the dealer typed).
+    The dealer's wholesale cost is only for the margin on this screen. It is never
+    part of the product search payload.
     """
 
     _name = "int.dealer.quote"
@@ -68,10 +70,15 @@ class IntDealerQuote(models.Model):
         "res.partner", string="Customer address", ondelete="set null",
     )
     price_basis = fields.Selection(
-        [("map", "MAP"), ("msrp", "MSRP")],
+        [("map", "MAP"), ("msrp", "MSRP"), ("discount", "Discount")],
         string="Customer price",
         required=True,
         default="map",
+    )
+    discount_percent = fields.Float(
+        string="Discount %",
+        digits=(16, 2),
+        help="Percent off MSRP, copied from Quote Settings when the quote is created.",
     )
     line_ids = fields.One2many("int.dealer.quote.line", "quote_id", string="Lines", copy=True)
     notes = fields.Text(string="Memo")
@@ -136,9 +143,17 @@ class IntDealerQuote(models.Model):
                 vals["partner_id"] = commercial.id
             if not vals.get("name") and commercial:
                 vals["name"] = self._int_next_name(commercial)
-            if vals.get("price_basis") not in ("map", "msrp"):
+            if vals.get("price_basis") not in QUOTE_BASES:
                 basis = commercial.int_quote_price_basis if commercial else "map"
-                vals["price_basis"] = basis if basis in ("map", "msrp") else "map"
+                vals["price_basis"] = basis if basis in QUOTE_BASES else "map"
+            if vals.get("price_basis") == "discount" and "discount_percent" not in vals:
+                vals["discount_percent"] = int_clean_percent(
+                    commercial.int_quote_discount if commercial else 0
+                )
+            elif vals.get("price_basis") != "discount":
+                vals["discount_percent"] = 0.0
+            elif "discount_percent" in vals:
+                vals["discount_percent"] = int_clean_percent(vals.get("discount_percent"))
             if not vals.get("valid_until"):
                 vals["valid_until"] = fields.Date.context_today(self) + timedelta(days=30)
             if not vals.get("currency_id") and vals.get("company_id"):
@@ -177,7 +192,23 @@ class IntDealerQuote(models.Model):
 
     def _int_basis_label(self):
         self.ensure_one()
+        if self.price_basis == "discount":
+            return _("%s off MSRP") % (f"{int_percent_text(self.discount_percent)}%",)
         return _("MSRP") if self.price_basis == "msrp" else _("MAP")
+
+    def _int_prices_are_msrp(self):
+        """True when every product is priced at its MSRP, so Your price would repeat that column."""
+        self.ensure_one()
+        currency = self.currency_id
+        for line in self._int_product_lines():
+            price = line.unit_price or 0.0
+            msrp = line.msrp_price or 0.0
+            if currency:
+                if currency.compare_amounts(price, msrp) != 0:
+                    return False
+            elif price != msrp:
+                return False
+        return True
 
     # Lookups. The domain is built from the user before any sudo().
 
@@ -236,15 +267,19 @@ class IntDealerQuote(models.Model):
 
     @api.model
     def _int_create(self, user, company, customer_name, email=None, phone=None, basis=None):
-        """A new quote at ``basis`` (MAP or MSRP), else the company default from Quote Settings.
-        The editor has no MAP/MSRP switch, so a customer looking on doesn't see it."""
+        """A new quote at ``basis`` (MAP, MSRP, or Discount), else the company default.
+
+        Discount copies the percent from Quote Settings. The editor has no switch,
+        so a customer looking on doesn't see it.
+        """
         self._int_check_editor(user)
         name = _int_clean_text(customer_name, MAX_NAME)
         if not name:
             raise UserError(_("Enter the customer's name."))
         commercial = user.partner_id.commercial_partner_id
-        if basis not in ("map", "msrp"):
-            basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in ("map", "msrp") else "map"
+        if basis not in QUOTE_BASES:
+            basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in QUOTE_BASES else "map"
+        percent = int_clean_percent(commercial.int_quote_discount) if basis == "discount" else 0.0
         return self.sudo().create({
             "name": self._int_next_name(commercial),
             "partner_id": commercial.id,
@@ -255,6 +290,7 @@ class IntDealerQuote(models.Model):
             "customer_email": _int_clean_text(email, MAX_NAME),
             "customer_phone": _int_clean_text(phone, 40),
             "price_basis": basis,
+            "discount_percent": percent,
         })
 
     def _int_has_amount(self, amount):
@@ -267,7 +303,8 @@ class IntDealerQuote(models.Model):
     def _int_customer_price(self, product, basis=None):
         """(price the customer pays, True when MAP was missing and MSRP was used).
 
-        ``basis`` is MAP or MSRP; the quote's own basis when not given.
+        ``basis`` is MAP, MSRP, or Discount; the quote's own basis when not given.
+        Discount is the quote's percent off MSRP.
         """
         self.ensure_one()
         basis = basis or self.price_basis
@@ -278,6 +315,10 @@ class IntDealerQuote(models.Model):
         else:
             map_amount = 0.0
         missing = basis == "map" and not self._int_has_amount(map_amount)
+        if basis == "discount":
+            raw = msrp * (1.0 - (self.discount_percent or 0.0) / 100.0)
+            currency = self.currency_id or self.company_id.currency_id
+            return (currency.round(raw) if currency else raw), False
         if basis == "msrp" or missing:
             return msrp, missing
         return map_amount, False
@@ -398,21 +439,19 @@ class IntDealerQuote(models.Model):
         product = self.env["product.product"]
         if post.get("add_product"):
             product = self._int_sellable_product(post.get("product_id"), website)
-        description = ""
-        if "custom_description" in post:
-            description = _int_clean_text(post.get("custom_description"), 240)
-        if post.get("intent") == "custom" and not description:
-            raise UserError(_("Describe the labor or other charge."))
         custom = None
-        if description:
+        if post.get("intent") == "custom":
+            description = _int_clean_text(post.get("custom_description"), 240)
+            if not description:
+                raise UserError(_("Describe the labor or other charge."))
             taxable = post.get("custom_taxable") in ("1", "on", "true")
             custom = (
                 description, post.get("custom_quantity"), post.get("custom_price"),
                 taxable, post.get("custom_tax_percent"),
             )
         basis = post.get("price_basis") or self.price_basis
-        if basis not in ("map", "msrp"):
-            raise UserError(_("Choose MAP or MSRP."))
+        if basis not in QUOTE_BASES:
+            raise UserError(_("Choose MAP, MSRP, or a discount."))
 
         quote = self.sudo()
         values = {}

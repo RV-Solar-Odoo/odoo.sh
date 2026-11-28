@@ -115,14 +115,17 @@
                     </tr>
                 </table>
 
-                <!-- Items: thin rules between rows, no boxes. -->
+                <!-- Items: thin rules between rows, no boxes. Your price is its own column
+                     unless every product is already at MSRP. -->
+                <t t-set="int_two_prices" t-value="not quote._int_prices_are_msrp()"/>
                 <table class="table-borderless" style="width: 100%; border-collapse: collapse;">
                     <thead style="display: table-header-group;">
                         <tr t-att-style="'font-size: 9.5px; font-weight: bold; letter-spacing: 1.1px; color: %s;' % accent_text">
                             <th t-att-style="'width: 54px; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent"/>
                             <th t-att-style="'text-align: left; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">ITEM</th>
                             <th t-att-style="'width: 60px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">QTY</th>
-                            <th t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">PRICE</th>
+                            <th t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">MSRP</th>
+                            <th t-if="int_two_prices" t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">YOUR PRICE</th>
                             <th t-att-style="'width: 100px; text-align: right; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent">TOTAL</th>
                         </tr>
                     </thead>
@@ -140,17 +143,18 @@
                                 <span t-out="int(line.quantity) if line.quantity == int(line.quantity) else line.quantity"/>
                             </td>
                             <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
-                                <div><span t-field="line.unit_price" t-options="money"/></div>
-                                <div t-if="line._int_show_savings()" style="font-size: 10px; color: #6b7080;">
-                                    <span style="text-decoration: line-through;"><span t-field="line.msrp_price" t-options="money"/></span>
-                                </div>
+                                <span t-if="int_two_prices" t-field="line.msrp_price" t-options="money"/>
+                                <span t-else="" t-field="line.unit_price" t-options="money"/>
+                            </td>
+                            <td t-if="int_two_prices" style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
+                                <span t-field="line.unit_price" t-options="money"/>
                             </td>
                             <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3; font-weight: 600;">
                                 <span t-field="line.price_subtotal" t-options="money"/>
                             </td>
                         </tr>
                         <tr t-if="quote._int_fee_lines()">
-                            <td colspan="5" style="padding: 16px 0 6px; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #6b7080;">LABOR AND OTHER CHARGES</td>
+                            <td t-att-colspan="6 if int_two_prices else 5" style="padding: 16px 0 6px; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #6b7080;">LABOR AND OTHER CHARGES</td>
                         </tr>
                         <tr t-foreach="quote._int_fee_lines()" t-as="line" style="page-break-inside: avoid;">
                             <td style="vertical-align: middle; padding: 10px 0; border-bottom: 1px solid #eceef3;"/>
@@ -161,6 +165,7 @@
                             <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
                                 <span t-out="int(line.quantity) if line.quantity == int(line.quantity) else line.quantity"/>
                             </td>
+                            <td t-if="int_two_prices" style="vertical-align: middle; padding: 10px 0; border-bottom: 1px solid #eceef3;"/>
                             <td style="vertical-align: middle; text-align: right; padding: 10px 0; border-bottom: 1px solid #eceef3;">
                                 <span t-field="line.unit_price" t-options="money"/>
                             </td>

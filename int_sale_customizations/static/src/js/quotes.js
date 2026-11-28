@@ -46,14 +46,17 @@ function intQuoteShowResults(form, products) {
             if (!product.id) {
                 return;
             }
-            form.querySelector(".js-int-quote-product").value = String(product.id);
-            form.querySelector(".js-int-quote-add").value = "1";
-            const custom = form.querySelector(".js-int-quote-custom");
-            if (custom) {
-                custom.value = "";
-            }
-            intQuoteRememberScroll(form);
-            form.submit();
+            window.clearTimeout(intQuoteSaveTimer);
+            intQuoteEnqueue(() => {
+                form.querySelector(".js-int-quote-product").value = String(product.id);
+                form.querySelector(".js-int-quote-add").value = "1";
+                const custom = form.querySelector(".js-int-quote-custom");
+                if (custom) {
+                    custom.value = "";
+                }
+                intQuoteRememberScroll(form);
+                form.submit();
+            });
         });
         item.appendChild(button);
         list.appendChild(item);
@@ -102,7 +105,7 @@ document.addEventListener("keydown", (ev) => {
 
 // Live totals on the quote editor. Line totals, Products, Labor and charges, the
 // customer total and the dealer's margin follow quantity and price as they change.
-// Print and Download store the quote, then open the PDF.
+// Each change is saved. Print and Download wait for that save, then open the PDF.
 
 function intQuoteMoney(form, amount) {
     const digits = Number(form.dataset.currencyDigits || 2);
@@ -115,9 +118,15 @@ function intQuoteMoney(form, amount) {
     return form.dataset.currencyPosition === "after" ? `${number} ${symbol}` : `${symbol} ${number}`;
 }
 
-function intQuoteExpected(line, basis) {
+function intQuoteExpected(form, line, basis) {
     const map = Number(line.dataset.map) || 0;
     const msrp = Number(line.dataset.msrp) || 0;
+    if (basis === "discount") {
+        const percent = Math.min(100, Math.max(0, Number(form.dataset.discount) || 0));
+        const digits = Number(form.dataset.currencyDigits || 2);
+        const factor = 10 ** digits;
+        return Math.round((msrp * (1 - percent / 100)) * factor) / factor;
+    }
     return basis === "map" && map > 0 ? map : msrp;
 }
 
@@ -136,6 +145,7 @@ function intQuoteRecompute(form) {
     let charges = 0;
     let margin = 0;
     let tax = 0;
+    let pricedApart = false;
     const basis = form.dataset.basis || "map";
     for (const line of form.querySelectorAll(".js-int-quote-line")) {
         const qtyInput = line.querySelector(".js-int-quote-qty");
@@ -162,10 +172,8 @@ function intQuoteRecompute(form) {
         }
         const msrp = Number(line.dataset.msrp) || 0;
         const map = Number(line.dataset.map) || 0;
-        const showSave = basis === "map" && map > 0 && msrp > price + 0.005;
-        const compare = line.querySelector(".js-int-quote-compare");
-        if (compare) {
-            compare.classList.toggle("d-none", !showSave);
+        if (!removed && Math.abs(price - msrp) > 0.005) {
+            pricedApart = true;
         }
         const cost = Number(line.dataset.cost) || 0;
         if (!removed) {
@@ -189,17 +197,19 @@ function intQuoteRecompute(form) {
     for (const row of form.querySelectorAll(".js-int-quote-tax-row")) {
         row.classList.toggle("d-none", tax <= 0.005);
     }
+    const lines = form.querySelector(".js-int-quote-lines");
+    if (lines) {
+        lines.classList.toggle("o_int_quote_msrp_only", !pricedApart);
+    }
 }
 
 function intQuoteDirty(form) {
-    for (const note of form.querySelectorAll(".js-int-quote-dirty")) {
-        note.classList.remove("d-none");
-    }
+    intQuoteScheduleSave(form);
 }
 
 document.addEventListener("input", (ev) => {
     const form = ev.target.closest(".js-int-quote-edit");
-    if (!form || ev.target.closest(".js-int-quote-search") || ev.target.classList.contains("js-int-quote-dealer")) {
+    if (!form || ev.target.closest(".js-int-quote-search, .js-int-quote-fees") || ev.target.classList.contains("js-int-quote-dealer")) {
         return;
     }
     if (ev.target.classList.contains("js-int-quote-price")) {
@@ -207,7 +217,7 @@ document.addEventListener("input", (ev) => {
         const line = ev.target.closest(".js-int-quote-line");
         if (line && line.dataset.product === "1") {
             const basis = form.dataset.basis || "map";
-            line.dataset.manual = intQuoteSame(ev.target.value, intQuoteExpected(line, basis)) ? "0" : "1";
+            line.dataset.manual = intQuoteSame(ev.target.value, intQuoteExpected(form, line, basis)) ? "0" : "1";
         }
     }
     if (ev.target.closest(".js-int-quote-line")) {
@@ -234,13 +244,23 @@ document.addEventListener("click", (ev) => {
 
 // Show Dealer Info starts on. Turning it off hides wholesale, margin and MAP notes.
 document.addEventListener("change", (ev) => {
-    if (!ev.target.classList.contains("js-int-quote-dealer")) {
+    const form = ev.target.closest(".js-int-quote-edit");
+    if (!form) {
         return;
     }
-    const form = ev.target.closest(".js-int-quote-edit");
-    if (form) {
+    if (ev.target.classList.contains("js-int-quote-dealer")) {
         form.classList.toggle("o_int_show_dealer", ev.target.checked);
+        return;
     }
+    if (!intQuoteShouldSave(ev.target)) {
+        return;
+    }
+    if (ev.target.closest(".js-int-quote-line")) {
+        intQuoteRecompute(form);
+    }
+    intQuoteSaveNow(form).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not update the quote.");
+    });
 });
 
 // Quote Settings: the preview follows the accent, subheading, footer and logo.
@@ -558,24 +578,17 @@ function intQuoteShowError(form, message) {
 
 function intQuoteAddFee(form) {
     const button = form.querySelector(".js-int-quote-fee-add");
-    const body = new FormData(form);
-    body.set("intent", "custom");
+    window.clearTimeout(intQuoteSaveTimer);
     if (button) {
         button.disabled = true;
     }
-    fetch(form.action, {
-        method: "POST",
-        body,
-        credentials: "same-origin",
-        headers: {
-            "X-Requested-With": "XMLHttpRequest",
-            Accept: "application/json",
-        },
-    }).then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.error || "Could not add that charge.");
-        }
+    intQuoteEnqueue(() => {
+        const body = new FormData(form);
+        body.set("intent", "custom");
+        body.delete("add_product");
+        body.delete("product_id");
+        return intQuotePost(form, body);
+    }).then((data) => {
         let section = form.querySelector("#int-quote-fees");
         if (!section) {
             section = document.createElement("div");
@@ -615,10 +628,6 @@ function intQuoteAddFee(form) {
             taxable.setAttribute("aria-pressed", "false");
         }
         intQuoteRecompute(form);
-        for (const note of form.querySelectorAll(".js-int-quote-dirty")) {
-            note.classList.add("d-none");
-        }
-        intQuoteShowError(form, "");
     }).catch((error) => {
         intQuoteShowError(form, error.message || "Could not add that charge.");
     }).finally(() => {
@@ -629,10 +638,20 @@ function intQuoteAddFee(form) {
     });
 }
 
-function intQuoteStore(form) {
+let intQuoteSaveTimer = 0;
+let intQuoteSaveChain = Promise.resolve();
+
+function intQuoteShouldSave(target) {
+    if (target.closest(".js-int-quote-search, .js-int-quote-fees")) {
+        return false;
+    }
+    return !target.classList.contains("js-int-quote-dealer");
+}
+
+function intQuotePost(form, body) {
     return fetch(form.action, {
         method: "POST",
-        body: new FormData(form),
+        body,
         credentials: "same-origin",
         headers: {
             "X-Requested-With": "XMLHttpRequest",
@@ -643,11 +662,40 @@ function intQuoteStore(form) {
         if (!response.ok) {
             throw new Error(data.error || "Could not update the quote.");
         }
-        for (const note of form.querySelectorAll(".js-int-quote-dirty")) {
-            note.classList.add("d-none");
-        }
         intQuoteShowError(form, "");
+        return data;
     });
+}
+
+function intQuoteEnqueue(job) {
+    const run = intQuoteSaveChain.then(job, job);
+    intQuoteSaveChain = run.then(() => {}, () => {});
+    return run;
+}
+
+function intQuoteSaveBody(form) {
+    const body = new FormData(form);
+    for (const key of [
+        "add_product", "product_id", "intent", "custom_description",
+        "custom_quantity", "custom_price", "custom_taxable", "custom_tax_percent",
+    ]) {
+        body.delete(key);
+    }
+    return body;
+}
+
+function intQuoteSaveNow(form) {
+    window.clearTimeout(intQuoteSaveTimer);
+    return intQuoteEnqueue(() => intQuotePost(form, intQuoteSaveBody(form)));
+}
+
+function intQuoteScheduleSave(form) {
+    window.clearTimeout(intQuoteSaveTimer);
+    intQuoteSaveTimer = window.setTimeout(() => {
+        intQuoteSaveNow(form).catch((error) => {
+            intQuoteShowError(form, error.message || "Could not update the quote.");
+        });
+    }, 400);
 }
 
 document.addEventListener("click", (ev) => {
@@ -664,7 +712,7 @@ document.addEventListener("click", (ev) => {
     // Open during the click so the new tab is not blocked after the save returns.
     const tab = printing ? window.open("about:blank", "_blank") : null;
     link.dataset.intBusy = "1";
-    intQuoteStore(form).then(() => {
+    intQuoteSaveNow(form).then(() => {
         if (printing) {
             if (tab) {
                 tab.location.href = link.href;
@@ -689,13 +737,15 @@ document.addEventListener("submit", (ev) => {
     if (!form) {
         return;
     }
+    ev.preventDefault();
     const submitter = ev.submitter;
     if (submitter && submitter.name === "intent" && submitter.value === "custom") {
-        ev.preventDefault();
         intQuoteAddFee(form);
         return;
     }
-    intQuoteRememberScroll(form);
+    intQuoteSaveNow(form).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not update the quote.");
+    });
 });
 
 document.addEventListener("toggle", (ev) => {
