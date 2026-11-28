@@ -9,6 +9,7 @@ from odoo.exceptions import UserError
 from odoo.http import request, route
 from odoo.tools.misc import formatLang
 
+from odoo.addons.int_sale_customizations.models.po_claude import IMAGE_TYPES
 from odoo.addons.portal.controllers.portal import pager as portal_pager
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
@@ -498,6 +499,7 @@ class CustomerPortal(CustomerPortal):
             ".pdf": "application/pdf",
             ".csv": "text/csv",
             ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            **IMAGE_TYPES,
         }.get(ext, "application/octet-stream")
 
     def _int_po_keep(self, raw, filename):
@@ -537,6 +539,8 @@ class CustomerPortal(CustomerPortal):
         SaleOrder = request.env["sale.order"]
         if pending.get("kind") == "pdf" or ext == ".pdf":
             preview["mode"] = "pdf"
+        elif ext in IMAGE_TYPES:
+            preview["mode"] = "image"
         elif ext == ".csv":
             preview["mode"] = "text"
             preview["text"] = SaleOrder._int_po_text_preview(raw)
@@ -560,7 +564,7 @@ class CustomerPortal(CustomerPortal):
             "int_po_number": pending.get("po_number") or "",
             "int_lines": lines,
             "int_filename": pending.get("filename") or "",
-            "int_is_pdf": pending.get("kind") == "pdf",
+            "int_is_pdf": pending.get("kind") in ("pdf", "image"),
             "int_cart_count": len(cart.order_line),
             "int_preview": self._int_po_preview(pending),
         })
@@ -592,7 +596,11 @@ class CustomerPortal(CustomerPortal):
         ext = os.path.splitext(filename)[1].lower()
         typed = (po_number or "").strip()[:80]
         SaleOrder = request.env["sale.order"]
-        if ext == ".pdf":
+        read = SaleOrder._int_po_from_claude(raw, filename, request.website)
+        if read:
+            po_from_file, lines = read
+            kind = "image" if ext in IMAGE_TYPES else ("pdf" if ext == ".pdf" else "sheet")
+        elif ext == ".pdf":
             text = SaleOrder._int_po_text_from_pdf(raw)
             if not text.strip():
                 return self._int_po_pdf(user, raw, filename, typed)
@@ -615,8 +623,10 @@ class CustomerPortal(CustomerPortal):
             except UserError as exc:
                 return request.redirect("/my/po-upload?error=%s" % quote(str(exc.args[0])))
             kind = "sheet"
+        elif ext in IMAGE_TYPES:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("We couldn't read that photo. Try again.")))
         else:
-            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload an .xlsx, .csv, or .pdf file.")))
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload an Excel file, a CSV, a PDF, or a photo.")))
         attachment = self._int_po_keep(raw, filename)
         request.session["int_po_upload"] = {
             "attachment_id": attachment.id,
@@ -645,7 +655,7 @@ class CustomerPortal(CustomerPortal):
             return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
         filename = self._int_po_filename(attachment.name, "purchase-order")
         mimetype = attachment.mimetype or self._int_po_mimetype(filename)
-        inline = mimetype == "application/pdf" or mimetype.startswith("text/")
+        inline = mimetype == "application/pdf" or mimetype.startswith("text/") or mimetype.startswith("image/")
         return request.make_response(base64.b64decode(attachment.datas or b""), headers=[
             ("Content-Type", mimetype),
             ("Content-Disposition", '%s; filename="%s"' % ("inline" if inline else "attachment", filename)),
@@ -726,7 +736,7 @@ class CustomerPortal(CustomerPortal):
         if not user.int_portal_can("upload_po"):
             return request.redirect("/my")
         pending = request.session.get("int_po_upload") or {}
-        if pending.get("kind") != "pdf":
+        if pending.get("kind") not in ("pdf", "image"):
             return request.redirect("/my/po-upload")
         attachment = request.env["ir.attachment"].sudo().browse(pending.get("attachment_id")).exists()
         if not attachment or attachment.res_id:

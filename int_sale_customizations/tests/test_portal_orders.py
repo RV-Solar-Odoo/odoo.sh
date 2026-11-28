@@ -1,8 +1,16 @@
 import base64
+from unittest.mock import patch
 
 from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
+
+from odoo.addons.int_sale_customizations.models.po_claude import (
+    PoReadError,
+    build_body,
+    file_blocks,
+    parse_purchase_order,
+)
 
 
 @tagged("post_install", "-at_install")
@@ -496,3 +504,66 @@ class TestPortalOrders(TransactionCase):
         self.assertIn('id="int_cancel_modal"', arch)
         self.assertIn('data-bs-toggle="modal"', arch)
         self.assertIn("Request cancellation", arch)
+
+    def test_claude_reply_is_po_json_for_haiku(self):
+        body = build_body(file_blocks(b"%PDF-1.4", "order.pdf"))
+        self.assertEqual(body["model"], "claude-haiku-5-5")
+        self.assertNotIn("temperature", body)
+        self.assertEqual(body["messages"][0]["content"][0]["type"], "document")
+        self.assertEqual(body["messages"][0]["content"][-1]["type"], "text")
+        photo = file_blocks(b"\xff\xd8\xff", "photo.JPG")
+        self.assertEqual(photo[0]["type"], "image")
+        self.assertEqual(photo[0]["source"]["media_type"], "image/jpeg")
+        parsed = parse_purchase_order({
+            "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": (
+                '{"po_number": "PO-1", "lines": [{"sku": "ABC", "qty": 2, "description": "Battery"}]}'
+            )}],
+        })
+        self.assertEqual(parsed["po_number"], "PO-1")
+        self.assertEqual(parsed["lines"][0]["qty"], 2)
+        with self.assertRaises(PoReadError):
+            parse_purchase_order({"stop_reason": "max_tokens", "content": []})
+
+    def test_claude_json_fills_the_review_from_the_description(self):
+        self.env["ir.config_parameter"].sudo().set_param("int_sale.anthropic_api_key", "sk-test-not-sent")
+
+        def fake(blocks, api_key, poster=None):
+            self.assertEqual(api_key, "sk-test-not-sent")
+            self.assertNotIn("sk-test-not-sent", str(blocks))
+            return {
+                "po_number": "PO-44",
+                "lines": [
+                    {"sku": "DEALER-PART", "qty": 4, "description": "Widget INT-PORTAL-SVC"},
+                    {"sku": "NO-SUCH-99", "qty": None, "description": "Missing"},
+                ],
+            }
+
+        with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", fake):
+            po_number, lines = self.env["sale.order"]._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False)
+        self.assertEqual(po_number, "PO-44")
+        self.assertEqual(lines[0]["sku"], "INT-PORTAL-SVC")
+        self.assertEqual(lines[0]["qty"], 4)
+        self.assertTrue(lines[0]["product_id"])
+        self.assertEqual(lines[1]["sku"], "NO-SUCH-99")
+        self.assertIn("Unknown", lines[1]["reason"])
+
+    def test_claude_is_skipped_without_a_key_and_after_a_failure(self):
+        SaleOrder = self.env["sale.order"]
+        self.env["ir.config_parameter"].sudo().set_param("int_sale.anthropic_api_key", "")
+
+        def explode(*args, **kwargs):
+            raise AssertionError("Claude was called")
+
+        with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", explode):
+            self.assertIsNone(SaleOrder._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False))
+        self.env["ir.config_parameter"].sudo().set_param("int_sale.anthropic_api_key", "sk-test")
+
+        def fail(*args, **kwargs):
+            raise PoReadError("status 500")
+
+        with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", fail):
+            self.assertIsNone(SaleOrder._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False))
+        blocks = SaleOrder._int_po_claude_blocks(b"SKU,Qty\nINT-PORTAL-SVC,2\n", "order.csv")
+        self.assertEqual(blocks[0]["type"], "text")
+        self.assertIn("INT-PORTAL-SVC", blocks[0]["text"])

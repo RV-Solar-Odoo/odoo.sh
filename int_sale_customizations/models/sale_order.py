@@ -1,11 +1,18 @@
 import csv
 import io
+import logging
 from datetime import datetime, timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
 
+from .po_claude import (
+    PoReadError,
+    file_blocks,
+    read_purchase_order,
+    text_blocks,
+)
 from .po_parse import (
     PoParseError,
     join_positioned_text,
@@ -15,6 +22,8 @@ from .po_parse import (
     parse_quantity,
     parse_sheet_rows,
 )
+
+_logger = logging.getLogger(__name__)
 
 
 CANCEL_REASONS = [
@@ -838,6 +847,100 @@ class SaleOrder(models.Model):
         except PoParseError as exc:
             raise UserError(self._int_po_error(exc.code)) from exc
         return po_number, self._int_po_public_lines(lines)
+
+    def _int_po_anthropic_key(self):
+        return (self.env["ir.config_parameter"].sudo().get_param("int_sale.anthropic_api_key") or "").strip()
+
+    def _int_po_claude_blocks(self, raw, filename):
+        """File blocks for a PDF or photo, or the cells of a spreadsheet."""
+        blocks = file_blocks(raw, filename)
+        if blocks:
+            return blocks
+        extension = str(filename or "").lower().rsplit(".", 1)[-1]
+        if extension == "csv":
+            return text_blocks(self._int_po_csv_text(raw))
+        if extension == "xlsx":
+            return text_blocks(self._int_po_sheet_text(raw))
+        return []
+
+    def _int_po_csv_text(self, raw):
+        for encoding in ("utf-8-sig", "cp1252"):
+            try:
+                return raw.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        return ""
+
+    def _int_po_sheet_text(self, raw):
+        """Cell text for Claude. An .xlsx file itself is not a document it can read."""
+        try:
+            import openpyxl
+            workbook = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        except Exception:
+            return ""
+        try:
+            lines = []
+            for index, row in enumerate(workbook.active.iter_rows(values_only=True)):
+                if index >= 500:
+                    break
+                cells = []
+                for value in list(row)[:20]:
+                    cells.append("" if value is None else str(value).replace("\t", " ").replace("\n", " ").strip()[:200])
+                if any(cells):
+                    lines.append("\t".join(cells))
+            return "\n".join(lines)
+        except Exception:
+            return ""
+        finally:
+            workbook.close()
+
+    def _int_po_from_claude(self, raw, filename, website):
+        """Review lines from Claude, or None so the built-in reader can run."""
+        key = self._int_po_anthropic_key()
+        if not key:
+            return None
+        blocks = self._int_po_claude_blocks(raw, filename)
+        if not blocks:
+            return None
+        try:
+            result = read_purchase_order(blocks, key)
+        except PoReadError as exc:
+            _logger.warning("Purchase order upload could not be read by Claude (%s).", exc)
+            return None
+        if not result["lines"]:
+            return None
+        return self._int_po_review_from_model(result, website)
+
+    def _int_po_review_from_model(self, result, website):
+        """Match Claude's JSON to the catalog. A description can supply the part number."""
+        catalog = self._int_po_catalog(website)
+        prepared = []
+        for line in result["lines"][:500]:
+            sku = (line.get("sku") or "").strip()
+            description = (line.get("description") or "").strip()
+            prepared.append({
+                "sku": sku or description,
+                "qty": line.get("qty"),
+                "fallback": description if sku and description and description != sku else "",
+            })
+        matched = match_sheet_rows(
+            [{"sku": item["sku"], "qty": item["qty"]} for item in prepared],
+            catalog,
+        )
+        fixed = []
+        for item, line in zip(prepared, matched):
+            if line.get("reason") == "unknown" and item["fallback"]:
+                again = match_sheet_rows([{"sku": item["fallback"], "qty": item["qty"]}], catalog)
+                if again and not again[0].get("reason"):
+                    line = again[0]
+            fixed.append(line)
+        public = self._int_po_public_lines(fixed)
+        by_id = {product["id"]: product for product in catalog}
+        for line in public:
+            product = by_id.get(line.get("product_id"))
+            if product and product.get("default_code"):
+                line["sku"] = product["default_code"]
+        return (result.get("po_number") or "").strip()[:80], public
 
     def _int_po_text_from_pdf(self, raw):
         reader = None

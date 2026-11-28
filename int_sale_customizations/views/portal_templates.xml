@@ -390,12 +390,12 @@
                 We've received your PO and will send a quote shortly.
             </div>
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-            <p>Upload an Excel file, a CSV, or a PDF. You'll see each line before anything is added to the cart, so you can change a quantity, remove a line, or add one. Open the uploaded file to confirm it's the right document. A scanned PDF, with no text we can read, goes to your sales rep for a quote.</p>
+            <p>Upload an Excel file, a CSV, a PDF, or a photo of the purchase order. You'll see each line before anything is added to the cart, so you can change a quantity, remove a line, or add one. Open the uploaded file to confirm it's the right document. A scanned PDF, with no text we can read, goes to your sales rep for a quote.</p>
             <p><a href="/my/po-template.xlsx">Download the spreadsheet template</a></p>
             <form action="/my/po-upload/submit" method="post" enctype="multipart/form-data" class="row g-2">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <div class="col-md-6">
-                    <input class="form-control" type="file" name="po_file" accept=".xlsx,.csv,.pdf" required="required"/>
+                    <input class="form-control" type="file" name="po_file" accept=".xlsx,.csv,.pdf,.jpg,.jpeg,.png,.gif,.webp" required="required"/>
                 </div>
                 <div class="col-md-4">
                     <input class="form-control" name="po_number" placeholder="PO number (optional)" maxlength="80"/>
@@ -417,6 +417,7 @@
                 <div t-if="int_preview['url']" class="o_int_po_preview">
                     <div class="o_int_po_preview_frame">
                         <iframe t-if="int_preview['mode'] == 'pdf'" t-att-src="int_preview['url']" title="Uploaded purchase order" tabindex="-1"/>
+                        <img t-elif="int_preview['mode'] == 'image'" t-att-src="int_preview['url']" alt="Uploaded purchase order"/>
                         <table t-elif="int_preview['mode'] == 'sheet'">
                             <tr t-foreach="int_preview['rows']" t-as="preview_row">
                                 <td t-foreach="preview_row" t-as="preview_cell" t-out="preview_cell"/>
