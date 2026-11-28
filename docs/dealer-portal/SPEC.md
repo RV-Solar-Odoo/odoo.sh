@@ -918,6 +918,7 @@ These defaults were recommended before kickoff. The build uses them unless Casey
 | 48 | Show Dealer Info starts on, 2026-11-28 | Grant. The quote editor opens with Show Dealer Info on, so wholesale, margin and the MAP notes are visible. The switch still hides them. The PDF still has none of those. | ☑ Grant |
 | 49 | Discount, price columns, and autosave, 2026-11-28 | Grant. Quote Settings has a third default, Discount: a percent off MSRP the owner types. A new quote can pick it and keeps that percent; changing the default later does not reprice quotes already made. MSRP and Your price are separate columns on the editor and the PDF. Your price is hidden when every product line is priced at its MSRP. The editor saves on each change. There is no unsaved-changes note. | ☑ Grant |
 | 50 | Quote PDF and sales-order PDF, 2026-11-28 | Grant. The customer quote PDF no longer says "Before any sales tax". The quotation and order downloaded from a sales order (portal Quotes, Print, and the pro-forma) use that same layout: accent band, company logo, From and Prepared for, borderless lines with pictures, sections and notes, tax only when there is tax. The selling company is From. It does not show wholesale. | ☑ Grant |
+| 51 | Discount percent sits on the Discount choice, 2026-11-28 | Grant. Quote Settings shows the percent box on the same line as the Discount radio, reading "Discount [n] % off MSRP". It is quiet until Discount is selected. Using the box selects Discount. | ☑ Grant |
 
 ---
 

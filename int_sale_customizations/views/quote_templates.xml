@@ -123,7 +123,7 @@
 
                         <fieldset>
                             <legend class="form-label">Default customer price</legend>
-                            <div class="d-flex flex-wrap gap-4">
+                            <div class="o_int_qs_basis">
                                 <div class="form-check">
                                     <input class="form-check-input" type="radio" name="price_basis" id="int_basis_map" value="map" t-att-checked="int_basis == 'map'"/>
                                     <label class="form-check-label" for="int_basis_map">MAP</label>
@@ -132,19 +132,17 @@
                                     <input class="form-check-input" type="radio" name="price_basis" id="int_basis_msrp" value="msrp" t-att-checked="int_basis == 'msrp'"/>
                                     <label class="form-check-label" for="int_basis_msrp">MSRP</label>
                                 </div>
-                                <div class="form-check">
+                                <div class="form-check o_int_qs_discount_choice">
                                     <input class="form-check-input" type="radio" name="price_basis" id="int_basis_discount" value="discount" t-att-checked="int_basis == 'discount'"/>
                                     <label class="form-check-label" for="int_basis_discount">Discount</label>
+                                    <div class="input-group o_int_qs_discount_input">
+                                        <input class="form-control js-int-qs-discount" type="number" min="0" max="100" step="0.01" id="int_qs_discount" name="quote_discount" t-att-value="int_discount" aria-label="Percent off MSRP"/>
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <label class="o_int_qs_discount_off" for="int_qs_discount">off MSRP</label>
                                 </div>
                             </div>
-                            <div class="o_int_qs_discount">
-                                <label class="form-label" for="int_qs_discount">Percent off MSRP</label>
-                                <div class="input-group o_int_qs_discount_input">
-                                    <input class="form-control" type="number" min="0" max="100" step="0.01" id="int_qs_discount" name="quote_discount" t-att-value="int_discount"/>
-                                    <span class="input-group-text">%</span>
-                                </div>
-                            </div>
-                            <div class="form-text">What a new quote starts at. MAP uses MSRP when a product has no MAP. Discount takes that percent off MSRP, and the quote keeps the percent it was created with. You can still pick per quote, and type any price on a line.</div>
+                            <div class="form-text">What a new quote starts at. MAP uses MSRP when a product has no MAP. A quote keeps the choice it was created with. You can still pick per quote, and type any price on a line.</div>
                         </fieldset>
 
                         <div>

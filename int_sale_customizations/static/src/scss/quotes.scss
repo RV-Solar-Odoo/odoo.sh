@@ -305,14 +305,6 @@ $int-q-field: #c9d6ea;
     text-align: right;
 }
 
-.o_int_qs_discount {
-    max-width: 16rem;
-    margin-top: 0.75rem;
-}
-
-.o_int_qs_discount_input {
-    max-width: 10rem;
-}
 
 .o_int_quote_qty {
     justify-self: start;
@@ -563,6 +555,58 @@ $int-q-field: #c9d6ea;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+}
+
+// MAP, MSRP, and Discount sit on one row. The percent box belongs to Discount.
+.o_int_qs_basis {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 1.75rem;
+    row-gap: 0.75rem;
+
+    > .form-check {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        min-height: 0;
+        margin: 0;
+        padding-left: 0;
+    }
+
+    .form-check-input {
+        float: none;
+        position: static;
+        margin: 0;
+    }
+
+    .form-check-label {
+        margin: 0;
+    }
+}
+
+.o_int_qs_discount_input {
+    width: 6.75rem;
+    flex: 0 0 auto;
+
+    .form-control {
+        text-align: right;
+    }
+}
+
+.o_int_qs_discount_off {
+    margin: 0;
+    color: $int-q-muted;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: text;
+}
+
+.o_int_qs_discount_choice:not(:has(#int_basis_discount:checked)) {
+    .o_int_qs_discount_input,
+    .o_int_qs_discount_off {
+        opacity: 0.4;
+    }
 }
 
 .o_int_qs_logo {

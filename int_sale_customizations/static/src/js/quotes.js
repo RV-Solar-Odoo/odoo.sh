@@ -414,6 +414,17 @@ function intQsRefresh(form) {
     preview.querySelector(".js-int-qs-preview-footer").textContent = footer ? footer.value : "";
 }
 
+document.addEventListener("focusin", (ev) => {
+    if (!ev.target.classList.contains("js-int-qs-discount")) {
+        return;
+    }
+    const form = ev.target.closest(".js-int-qs-form");
+    const radio = form && form.querySelector("#int_basis_discount");
+    if (radio && !radio.checked) {
+        radio.checked = true;
+    }
+});
+
 document.addEventListener("input", (ev) => {
     const form = ev.target.closest(".js-int-qs-form");
     if (!form) {
