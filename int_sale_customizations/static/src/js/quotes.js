@@ -280,6 +280,108 @@ function intQsHex(value) {
     return /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : null;
 }
 
+function intQsHsvToHex(hue, sat, val) {
+    const h = ((Number(hue) % 360) + 360) % 360;
+    const s = Math.min(1, Math.max(0, Number(sat) || 0));
+    const v = Math.min(1, Math.max(0, Number(val) || 0));
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (h < 60) {
+        r = c; g = x;
+    } else if (h < 120) {
+        r = x; g = c;
+    } else if (h < 180) {
+        g = c; b = x;
+    } else if (h < 240) {
+        g = x; b = c;
+    } else if (h < 300) {
+        r = x; b = c;
+    } else {
+        r = c; b = x;
+    }
+    const part = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+    return `#${part(r)}${part(g)}${part(b)}`;
+}
+
+function intQsHexToHsv(hex) {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d) {
+        if (max === r) {
+            h = ((g - b) / d) % 6;
+        } else if (max === g) {
+            h = (b - r) / d + 2;
+        } else {
+            h = (r - g) / d + 4;
+        }
+        h *= 60;
+        if (h < 0) {
+            h += 360;
+        }
+    }
+    return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+function intQsDrawGrid(form) {
+    const picker = form.querySelector(".js-int-qs-picker");
+    const canvas = picker.querySelector(".js-int-qs-grid");
+    const ctx = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const hue = Number(picker.dataset.hue) || 0;
+    const horizontal = ctx.createLinearGradient(0, 0, width, 0);
+    horizontal.addColorStop(0, "#ffffff");
+    horizontal.addColorStop(1, intQsHsvToHex(hue, 1, 1));
+    ctx.fillStyle = horizontal;
+    ctx.fillRect(0, 0, width, height);
+    const vertical = ctx.createLinearGradient(0, 0, 0, height);
+    vertical.addColorStop(0, "rgba(0,0,0,0)");
+    vertical.addColorStop(1, "#000000");
+    ctx.fillStyle = vertical;
+    ctx.fillRect(0, 0, width, height);
+    const marker = picker.querySelector(".js-int-qs-marker");
+    marker.style.left = `${(Number(picker.dataset.sat) || 0) * 100}%`;
+    marker.style.top = `${(1 - (Number(picker.dataset.val) || 0)) * 100}%`;
+}
+
+function intQsRememberHsv(form, hex) {
+    const hsv = intQsHexToHsv(hex);
+    const picker = form.querySelector(".js-int-qs-picker");
+    picker.dataset.hue = String(hsv.h);
+    picker.dataset.sat = String(hsv.s);
+    picker.dataset.val = String(hsv.v);
+    picker.querySelector(".js-int-qs-hue").value = String(Math.round(hsv.h));
+}
+
+function intQsSetCustomHex(form, hex) {
+    const input = form.querySelector(".js-int-qs-custom");
+    input.value = hex.toUpperCase();
+    const swatch = form.querySelector(".js-int-qs-custom-swatch");
+    swatch.style.background = hex;
+    swatch.dataset.hex = hex;
+    form.querySelector(".js-int-qs-custom-pick").checked = true;
+}
+
+function intQsOpenPicker(form) {
+    const picker = form.querySelector(".js-int-qs-picker");
+    const input = form.querySelector(".js-int-qs-custom");
+    const swatch = form.querySelector(".js-int-qs-custom-swatch");
+    const hex = intQsHex(input.value) || intQsHex(swatch.dataset.hex) || "#1f7a4d";
+    intQsRememberHsv(form, hex);
+    intQsSetCustomHex(form, hex);
+    picker.classList.remove("d-none");
+    intQsDrawGrid(form);
+}
+
 function intQsAccent(form) {
     const picked = form.querySelector(".js-int-qs-accent:checked");
     if (!picked) {
@@ -312,15 +414,67 @@ document.addEventListener("input", (ev) => {
     if (!form) {
         return;
     }
-    if (ev.target.classList.contains("js-int-qs-custom")) {
+    if (ev.target.classList.contains("js-int-qs-hue")) {
+        const picker = form.querySelector(".js-int-qs-picker");
+        picker.dataset.hue = ev.target.value;
+        intQsSetCustomHex(form, intQsHsvToHex(ev.target.value, picker.dataset.sat, picker.dataset.val));
+        intQsDrawGrid(form);
+    } else if (ev.target.classList.contains("js-int-qs-custom")) {
         form.querySelector(".js-int-qs-custom-pick").checked = true;
         const hex = intQsHex(ev.target.value);
         const swatch = form.querySelector(".js-int-qs-custom-swatch");
         if (hex && swatch) {
             swatch.style.background = hex;
+            swatch.dataset.hex = hex;
+            intQsRememberHsv(form, hex);
+            intQsDrawGrid(form);
         }
     }
     intQsRefresh(form);
+});
+
+document.addEventListener("click", (ev) => {
+    const custom = ev.target.closest(".o_int_qs_custom");
+    if (custom) {
+        const form = custom.closest(".js-int-qs-form");
+        if (form) {
+            intQsOpenPicker(form);
+            intQsRefresh(form);
+        }
+        return;
+    }
+    if (!ev.target.closest(".js-int-qs-picker")) {
+        for (const picker of document.querySelectorAll(".js-int-qs-picker")) {
+            picker.classList.add("d-none");
+        }
+    }
+});
+
+document.addEventListener("pointerdown", (ev) => {
+    const canvas = ev.target.closest(".js-int-qs-grid");
+    if (!canvas) {
+        return;
+    }
+    const form = canvas.closest(".js-int-qs-form");
+    const picker = form.querySelector(".js-int-qs-picker");
+    canvas.setPointerCapture(ev.pointerId);
+    const move = (point) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.min(Math.max(point.clientX - rect.left, 0), rect.width);
+        const y = Math.min(Math.max(point.clientY - rect.top, 0), rect.height);
+        picker.dataset.sat = String(rect.width ? x / rect.width : 0);
+        picker.dataset.val = String(rect.height ? 1 - y / rect.height : 0);
+        intQsSetCustomHex(form, intQsHsvToHex(picker.dataset.hue, picker.dataset.sat, picker.dataset.val));
+        intQsDrawGrid(form);
+        intQsRefresh(form);
+    };
+    move(ev);
+    const stop = () => {
+        canvas.removeEventListener("pointermove", move);
+        canvas.removeEventListener("pointerup", stop);
+    };
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", stop);
 });
 
 document.addEventListener("change", (ev) => {

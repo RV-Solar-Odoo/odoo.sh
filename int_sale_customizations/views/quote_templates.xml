@@ -162,15 +162,25 @@
                                                t-att-checked="int_accent == int_swatch[0] and not int_accent_custom" t-att-aria-label="int_swatch[1]"/>
                                     </label>
                                 </t>
-                        <label class="o_int_qs_custom">
-                            <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
-                                   t-att-checked="int_accent_custom" aria-label="Custom colour"/>
-                            <span class="o_int_qs_custom_swatch js-int-qs-custom-swatch" t-attf-style="background: #{int_accent};"/>
-                            <span>Custom</span>
-                            <input type="text" name="quote_accent_custom" class="js-int-qs-custom" maxlength="7"
-                                   placeholder="#1F7A4D" spellcheck="false" autocomplete="off"
-                                   t-att-value="int_accent if int_accent_custom else ''" aria-label="Hex colour, such as #1F7A4D"/>
-                        </label>
+                                <div class="o_int_qs_custom_wrap">
+                                    <label class="o_int_qs_custom">
+                                        <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
+                                               t-att-checked="int_accent_custom" aria-label="Custom colour"/>
+                                        <span class="o_int_qs_custom_swatch js-int-qs-custom-swatch" t-att-data-hex="int_accent" t-attf-style="background: #{int_accent};"/>
+                                        <span>Custom</span>
+                                    </label>
+                                    <div class="o_int_qs_picker js-int-qs-picker d-none">
+                                        <div class="o_int_qs_grid">
+                                            <canvas class="js-int-qs-grid" width="220" height="140"></canvas>
+                                            <span class="o_int_qs_marker js-int-qs-marker"></span>
+                                        </div>
+                                        <input type="range" class="o_int_qs_hue js-int-qs-hue" min="0" max="360" step="1" value="0" aria-label="Hue"/>
+                                        <label class="form-label" for="int_qs_hex">Hex</label>
+                                        <input type="text" id="int_qs_hex" name="quote_accent_custom" class="form-control js-int-qs-custom" maxlength="7"
+                                               placeholder="#1F7A4D" spellcheck="false" autocomplete="off"
+                                               t-att-value="int_accent if int_accent_custom else ''" aria-label="Hex colour, such as #1F7A4D"/>
+                                    </div>
+                                </div>
                             </div>
                             <div class="form-text">Used for the top band, headings and the total. Everything else prints black and white. Very light colours are darkened so they stay readable.</div>
                         </fieldset>

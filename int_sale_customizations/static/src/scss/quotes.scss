@@ -541,6 +541,7 @@ $int-q-field: #c9d6ea;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
+    margin-bottom: 0.85rem;
 }
 
 .o_int_qs_swatch {
@@ -568,7 +569,12 @@ $int-q-field: #c9d6ea;
     }
 }
 
+.o_int_qs_custom_wrap {
+    position: relative;
+}
+
 .o_int_qs_custom {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -576,9 +582,15 @@ $int-q-field: #c9d6ea;
     margin: 0 0 0 0.25rem;
     color: $int-q-body;
     cursor: pointer;
-
     outline: none;
     box-shadow: none;
+
+    &:focus,
+    &:focus-visible,
+    &:focus-within {
+        outline: none;
+        box-shadow: none;
+    }
 
     .o_int_qs_custom_swatch {
         width: 44px;
@@ -593,13 +605,72 @@ $int-q-field: #c9d6ea;
         box-shadow: 0 0 0 3px #fff, 0 0 0 5px $int-q-ink;
     }
 
-    input.js-int-qs-custom {
-        width: 7.2rem;
-        border: 1px solid $int-q-field;
+    input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+}
+
+.o_int_qs_picker {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    width: 220px;
+    padding: 0.75rem;
+    border: 1px solid $int-q-line;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(22, 27, 46, 0.14);
+
+    .form-label {
+        margin: 0.15rem 0 0.3rem;
+    }
+}
+
+.o_int_qs_grid {
+    position: relative;
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: auto;
         border-radius: 8px;
-        outline: none;
-        box-shadow: none;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        cursor: crosshair;
+    }
+}
+
+.o_int_qs_marker {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+}
+
+.o_int_qs_hue {
+    width: 100%;
+    height: 12px;
+    margin: 0.65rem 0 0.35rem;
+    border: 0;
+    border-radius: 999px;
+    outline: none;
+    background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    appearance: none;
+
+    &::-webkit-slider-thumb {
+        width: 16px;
+        height: 16px;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+        background: #fff;
+        appearance: none;
     }
 }
 

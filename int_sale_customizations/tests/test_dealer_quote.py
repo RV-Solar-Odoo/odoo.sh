@@ -430,6 +430,8 @@ class TestDealerQuotePages(HttpCase):
         page = self.url_open("/my/customer-quotes/settings")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Quote accent colour", page.text)
+        self.assertIn("js-int-qs-grid", page.text)
+        self.assertIn('name="quote_accent_custom"', page.text)
         self.assertIn('name="logo"', page.text)
         self.assertIn('name="quote_subheading"', page.text)
         saved = self.url_open("/my/customer-quotes/settings", data={
