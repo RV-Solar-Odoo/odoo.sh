@@ -1,6 +1,6 @@
 {
     "name": "CRM Customizations",
-    "version": "19.0.1.9.0",
+    "version": "19.0.1.10.0",
     "category": "Sales/CRM",
     "summary": "Dealer application documents, tax exemption claims, dealer certificates and the My Portal Documents page",
     "author": "Internal",
@@ -25,6 +25,8 @@
         "web.assets_frontend": [
             "int_crm_customizations/static/src/interactions/tax_exemption_upload.js",
             "int_crm_customizations/static/src/interactions/us_state_select.js",
+            "int_crm_customizations/static/src/interactions/application_address.js",
+            "int_crm_customizations/static/src/scss/application_address.scss",
         ],
         "web.assets_backend": [
             "int_crm_customizations/static/src/lead_documents/lead_document_dialog.js",

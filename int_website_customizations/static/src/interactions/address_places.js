@@ -19,45 +19,114 @@ function sessionToken() {
     return "00000000-0000-4000-8000-000000000000";
 }
 
+// The field names of one address on a form. Checkout and the account page use Odoo's own
+// names; the dealer application also has a billing address and US-only State dropdowns
+// (int_crm_customizations), whose country is always the US.
+const BLOCKS = [
+    {
+        street: "street",
+        street2: "street2",
+        city: "city",
+        zip: "zip",
+        state: ["state_id", "int_state_id"],
+        country: "country_id",
+        usOnly: "int_state_id",
+    },
+    {
+        street: "int_billing_street",
+        street2: "int_billing_street2",
+        city: "int_billing_city",
+        zip: "int_billing_zip",
+        state: ["int_billing_state_id"],
+        country: "int_billing_country_id",
+        usOnly: "int_billing_state_id",
+    },
+];
+
 // Checkout, the customer account, and any website form with a street field.
-async function attachPlaces(interaction, form, root) {
-    const street = form?.querySelector("input[name='street']");
-    if (!street) {
-        return null;
+// ``soft``: website forms only warn when Google can't confirm the address, and never stop the send.
+async function attachPlaces(interaction, form, root, { soft = false } = {}) {
+    const blocks = BLOCKS.filter((names) => form?.querySelector(`input[name='${names.street}']`));
+    if (!blocks.length) {
+        return [];
     }
     if (!(await interaction.waitFor(placesEnabled()))) {
-        return null;
+        return [];
     }
-    return new Places(interaction, form, root || form, street);
+    return blocks.map((names) => new Places(interaction, form, root || form, names, soft));
 }
 
 class Places {
-    constructor(interaction, form, root, street) {
+    constructor(interaction, form, root, names, soft) {
         this.interaction = interaction;
         this.form = form;
         this.root = root;
-        this.street = street;
+        this.names = names;
+        this.soft = soft;
+        this.street = this.field(names.street);
         this.session = sessionToken();
         this.accepted = "";
+        this.checked = "";
         this.suggestSeq = 0;
+        this.checkSeq = 0;
         // Odoo's own autocomplete already draws a menu when this is "1".
-        this.suggesting = street.dataset.autocompleteEnabled !== "1";
-        this.interaction.addListener(street, "input", () => this.onType());
+        this.suggesting = this.street.dataset.autocompleteEnabled !== "1";
+        this.interaction.addListener(this.street, "input", () => this.onType());
         if (this.suggesting) {
-            street.autocomplete = "off";
-            street.parentElement.classList.add("int-places-field");
-            this.interaction.addListener(street, "blur", () => {
+            this.street.autocomplete = "off";
+            this.street.parentElement.classList.add("int-places-field");
+            this.interaction.addListener(this.street, "blur", () => {
                 setTimeout(() => this.closeMenu(), 200);
             });
         }
+        if (this.soft) {
+            // Check once the visitor has left the address, not on Send.
+            for (const name of this.fieldNames()) {
+                const el = this.field(name);
+                if (el) {
+                    this.interaction.addListener(el, "focusout", () => this.scheduleCheck());
+                }
+            }
+        }
+    }
+
+    field(name) {
+        const form = this.form;
+        const names = Array.isArray(name) ? name : [name];
+        for (const one of names) {
+            const el = form.querySelector(`[name='${one}']`);
+            if (el) {
+                return el;
+            }
+        }
+        return null;
+    }
+
+    fieldNames() {
+        const names = this.names;
+        return [names.street, names.street2, names.city, names.zip, ...names.state, names.country];
+    }
+
+    stateField() {
+        return this.field(this.names.state);
+    }
+
+    countryField() {
+        return this.field(this.names.country);
+    }
+
+    usOnly() {
+        return Boolean(this.form.querySelector(`[name='${this.names.usOnly}']`));
     }
 
     onType() {
         this.accepted = "";
         this.street.classList.remove("is-invalid");
-        const host = this.root.querySelector("#errors")
-            || this.street.parentElement.querySelector(".int-places-note");
-        host?.replaceChildren();
+        if (!this.soft) {
+            const host = this.root.querySelector("#errors")
+                || this.street.parentElement.querySelector(".int-places-note");
+            host?.replaceChildren();
+        }
         if (!this.suggesting) {
             return;
         }
@@ -124,6 +193,12 @@ class Places {
         this.session = sessionToken();
         if (result && result.address) {
             await this.apply(result.address);
+            if (this.soft) {
+                // Picked from Google's own list: nothing to warn about.
+                clearTimeout(this.checkTimer);
+                this.checked = this.key();
+                this.softNote()?.remove();
+            }
         }
     }
 
@@ -133,24 +208,26 @@ class Places {
     }
 
     countryCode() {
-        const country = this.form.country_id || this.form.querySelector("[name='country_id']");
-        return country?.selectedOptions?.[0]?.getAttribute("code") || "";
+        if (this.usOnly()) {
+            return "US";
+        }
+        return this.countryField()?.selectedOptions?.[0]?.getAttribute("code") || "";
     }
 
     payload() {
-        const form = this.form;
-        const country = form.country_id || form.querySelector("[name='country_id']");
-        const state = form.state_id || form.querySelector("[name='state_id']");
-        const value = (name) => (form[name] || form.querySelector(`[name='${name}']`))?.value || "";
+        const country = this.countryField();
+        const state = this.stateField();
+        const value = (name) => this.field(name)?.value || "";
+        const usOnly = this.usOnly();
         return {
-            street: value("street").trim(),
-            street2: value("street2").trim(),
-            city: value("city").trim(),
-            zip_code: value("zip").trim(),
-            country_id: country?.value || "",
+            street: value(this.names.street).trim(),
+            street2: value(this.names.street2).trim(),
+            city: value(this.names.city).trim(),
+            zip_code: value(this.names.zip).trim(),
+            country_id: usOnly ? "" : country?.value || "",
             state_id: state?.value || "",
-            country_code: country?.selectedOptions?.[0]?.getAttribute("code") || "",
-            state_name: state?.selectedOptions?.[0]?.textContent?.trim() || "",
+            country_code: usOnly ? "US" : country?.selectedOptions?.[0]?.getAttribute("code") || "",
+            state_name: state?.value ? state.selectedOptions?.[0]?.textContent?.trim() || "" : "",
         };
     }
 
@@ -163,6 +240,10 @@ class Places {
         const street = this.street;
         if (street.disabled) {
             return true;
+        }
+        if (this.soft) {
+            // Website forms hide conditional fields (Billing Address Is Different) with d-none.
+            return !street.offsetParent;
         }
         const parent = street.closest("#div_street") || street.parentElement;
         return parent && parent.style && parent.style.display === "none";
@@ -185,22 +266,19 @@ class Places {
     }
 
     async apply(address) {
-        const form = this.form;
-        const field = (name) => form[name] || form.querySelector(`[name='${name}']`);
-        if (address.street) {
-            field("street").value = address.street;
-        }
-        if (address.street2 && field("street2")) {
-            field("street2").value = address.street2;
-        }
-        if (address.city && field("city")) {
-            field("city").value = address.city;
-        }
-        if (address.zip_code && field("zip")) {
-            field("zip").value = address.zip_code;
-        }
-        const country = field("country_id");
-        if (address.country_id && country && String(country.value) !== String(address.country_id)) {
+        const names = this.names;
+        const set = (name, value) => {
+            const el = this.field(name);
+            if (value && el) {
+                el.value = value;
+            }
+        };
+        set(names.street, address.street);
+        set(names.street2, address.street2);
+        set(names.city, address.city);
+        set(names.zip, address.zip_code);
+        const country = this.countryField();
+        if (!this.usOnly() && address.country_id && country && String(country.value) !== String(address.country_id)) {
             country.value = String(address.country_id);
             if (this.interaction.onChangeCountry) {
                 await this.interaction.onChangeCountry();
@@ -208,7 +286,7 @@ class Places {
                 country.dispatchEvent(new Event("change", { bubbles: true }));
             }
         }
-        const state = field("state_id");
+        const state = this.stateField();
         if (address.state_id && state?.options) {
             const value = String(address.state_id);
             if ([...state.options].some((option) => option.value === value)) {
@@ -247,6 +325,9 @@ class Places {
     }
 
     async allowSubmit() {
+        if (this.soft) {
+            return true;
+        }
         if (this.hidden() || !this.street.value.trim()) {
             return true;
         }
@@ -271,12 +352,85 @@ class Places {
         this.show(result.message, result.status === "confirm" ? result.address : null);
         return false;
     }
+
+    // Soft check (website forms): a quiet note under the street, never a block.
+
+    scheduleCheck() {
+        clearTimeout(this.checkTimer);
+        this.checkTimer = setTimeout(() => this.check(), 600);
+    }
+
+    async check() {
+        if (this.hidden() || !this.street.value.trim()) {
+            this.softNote()?.remove();
+            return;
+        }
+        // Wait until the visitor has left the address, so the note doesn't appear mid-typing.
+        const active = document.activeElement;
+        if (this.fieldNames().some((name) => this.field(name) === active)) {
+            return;
+        }
+        const key = this.key();
+        if (key === this.checked) {
+            return;
+        }
+        const seq = ++this.checkSeq;
+        let result;
+        try {
+            result = await this.interaction.waitFor(rpc("/website/places/validate", this.payload()));
+        } catch {
+            return;
+        }
+        if (seq !== this.checkSeq || !this.street.isConnected || key !== this.key()) {
+            return;
+        }
+        this.checked = key;
+        if (!result || !result.enabled || result.status === "unavailable" || result.status === "accept") {
+            this.softNote()?.remove();
+            return;
+        }
+        this.showSoft(result.status === "confirm" ? result : null);
+    }
+
+    softNote(create = false) {
+        let note = this.street.parentElement.querySelector(".int-places-soft");
+        if (!note && create) {
+            note = document.createElement("div");
+            note.className = "form-text int-places-soft";
+            note.setAttribute("role", "status");
+            this.street.parentElement.appendChild(note);
+        }
+        return note;
+    }
+
+    showSoft(suggestion) {
+        const note = this.softNote(true);
+        note.replaceChildren();
+        const text = document.createElement("span");
+        text.textContent = suggestion && suggestion.formatted
+            ? `Google couldn't confirm this address. Did you mean ${suggestion.formatted}? `
+            : "Google couldn't confirm this address. You can still send it as typed.";
+        note.appendChild(text);
+        if (!suggestion || !suggestion.address) {
+            return;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-link p-0 align-baseline int-places-use";
+        button.textContent = "Use this address";
+        this.interaction.addListener(button, "click", async () => {
+            await this.apply(suggestion.address);
+            this.checked = this.key();
+            note.remove();
+        });
+        note.appendChild(button);
+    }
 }
 
 patch(CustomerAddress.prototype, {
     setup() {
         super.setup();
-        this._intPlaces = null;
+        this._intPlaces = [];
     },
     // Listeners can only be added once the interaction has started.
     start() {
@@ -286,13 +440,15 @@ patch(CustomerAddress.prototype, {
                 this._intPlaces = places;
             })
             .catch(() => {
-                this._intPlaces = null;
+                this._intPlaces = [];
             });
     },
     async saveAddress(ev) {
         await this._intPlacesReady;
-        if (this._intPlaces && !(await this._intPlaces.allowSubmit())) {
-            return;
+        for (const places of this._intPlaces) {
+            if (!(await places.allowSubmit())) {
+                return;
+            }
         }
         return super.saveAddress(ev);
     },
@@ -301,23 +457,17 @@ patch(CustomerAddress.prototype, {
 patch(Form.prototype, {
     setup() {
         super.setup();
-        this._intPlaces = null;
+        this._intPlaces = [];
     },
     start() {
         super.start();
-        this._intPlacesReady = attachPlaces(this, this.el, this.el)
+        // Website forms (the dealer application) suggest and warn, but never stop the send.
+        this._intPlacesReady = attachPlaces(this, this.el, this.el, { soft: true })
             .then((places) => {
                 this._intPlaces = places;
             })
             .catch(() => {
-                this._intPlaces = null;
+                this._intPlaces = [];
             });
-    },
-    async send() {
-        await this._intPlacesReady;
-        if (this._intPlaces && !(await this._intPlaces.allowSubmit())) {
-            return false;
-        }
-        return super.send(...arguments);
     },
 });
