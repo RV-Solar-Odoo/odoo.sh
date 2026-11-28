@@ -18,6 +18,9 @@
          web.external_layout, so nothing from the RV Solar company (logo, address,
          footer) is printed. Wholesale and margin are never rendered here. Layout is
          tables, as wkhtmltopdf does not lay out flex or grid; only thin rules, no boxes.
+         Every table is table-borderless: Bootstrap's reboot gives td/tr/th a solid border
+         style, which wkhtmltopdf draws as black boxes (Odoo's own fix, bootstrap_review_report.scss).
+         The rules we want are inline styles, which win over that class.
          The dealer's accent (Quote Settings) colours the band, headings and total. -->
     <record id="action_report_int_dealer_quote" model="ir.actions.report">
         <field name="name">Customer Quote</field>
@@ -54,10 +57,10 @@
                 <div t-att-style="'height: 6px; background: %s; margin-bottom: 28px;' % accent"/>
 
                 <!-- Header: logo and name, then the quote number and dates. -->
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 28px;">
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-bottom: 28px;">
                     <tr>
                         <td style="width: 58%; vertical-align: top; padding: 0;">
-                            <table style="border-collapse: collapse;">
+                            <table class="table-borderless" style="border-collapse: collapse;">
                                 <tr>
                                     <td t-if="dealer.image_1920" style="vertical-align: middle; padding: 0 14px 0 0;">
                                         <img t-att-src="image_data_uri(dealer.image_512)" alt="" style="max-height: 64px; max-width: 200px;"/>
@@ -79,7 +82,7 @@
                 </table>
 
                 <!-- From / Prepared for -->
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
                     <tr>
                         <td style="width: 50%; vertical-align: top; padding: 0 24px 0 0;">
                             <div t-att-style="label + ' margin-bottom: 4px;'">FROM</div>
@@ -113,7 +116,7 @@
                 </table>
 
                 <!-- Items: thin rules between rows, no boxes. -->
-                <table style="width: 100%; border-collapse: collapse;">
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse;">
                     <thead style="display: table-header-group;">
                         <tr t-att-style="'font-size: 9.5px; font-weight: bold; letter-spacing: 1.1px; color: %s;' % accent_text">
                             <th t-att-style="'width: 54px; padding: 0 0 8px; border-bottom: 1.5px solid %s;' % accent"/>
@@ -147,7 +150,7 @@
                 </table>
 
                 <!-- Notes and totals -->
-                <table style="width: 100%; border-collapse: collapse; margin-top: 22px; page-break-inside: avoid;">
+                <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-top: 22px; page-break-inside: avoid;">
                     <tr>
                         <td style="vertical-align: top; padding: 0 40px 0 0;">
                             <t t-if="quote.notes">
@@ -156,7 +159,7 @@
                             </t>
                         </td>
                         <td style="width: 250px; vertical-align: top; padding: 0;">
-                            <table style="width: 100%; border-collapse: collapse;">
+                            <table class="table-borderless" style="width: 100%; border-collapse: collapse;">
                                 <tr t-if="amounts[1]">
                                     <td t-att-style="muted + ' padding: 0 0 6px;'">Products</td>
                                     <td style="text-align: right; padding: 0 0 6px;"><span t-out="amounts[0]" t-options="money"/></td>
@@ -183,7 +186,7 @@
 
         <!-- The footer prints on every page; wkhtmltopdf fills in the page numbers. -->
         <div class="footer" style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; color: #6b7080;">
-            <table style="width: 100%; border-collapse: collapse; border-top: 1px solid #eceef3;">
+            <table class="table-borderless" style="width: 100%; border-collapse: collapse; border-top: 1px solid #eceef3;">
                 <tr>
                     <td style="padding-top: 8px;" t-out="dealer.int_quote_footer or ''"/>
                     <td style="padding-top: 8px; text-align: right; white-space: nowrap;">Page <span class="page"/> of <span class="topage"/></td>

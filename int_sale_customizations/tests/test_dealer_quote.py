@@ -269,6 +269,8 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Pat Retail", html)
         self.assertIn("INT-QTE-BAT", html)
         self.assertIn("150.00", html)
+        # No boxes: every table opts out of Bootstrap's cell borders.
+        self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         # The dealer's cost and margin, and RV Solar's company, are not on it.
         self.assertNotIn("100.00", html)
         self.assertNotIn("Wholesale", html)
@@ -326,6 +328,8 @@ class TestDealerQuotes(TransactionCase):
         self.assertIn("Prepared by", html)
         self.assertIn("Labor and charges", html)
         self.assertIn("150.00", html)
+        # No boxes: every table opts out of Bootstrap's cell borders.
+        self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         self.assertNotIn("Wholesale", html)
         self.assertNotIn(self.company.name, html)
 
