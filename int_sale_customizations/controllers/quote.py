@@ -203,6 +203,8 @@ class IntCustomerQuotePortal(CustomerPortal):
                     },
                 )
                 return request.make_json_response({"line_html": str(html)})
+            if xhr:
+                return request.make_json_response({"ok": True})
             return request.redirect("/my/customer-quotes/%s" % quote.id)
         products, charges = quote._int_amounts()
         return request.render("int_sale_customizations.portal_customer_quote", {

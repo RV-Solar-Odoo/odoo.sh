@@ -418,7 +418,9 @@ class TestDealerQuotePages(HttpCase):
         self.assertIn("o_int_dealer_only", editor.text)
         self.assertNotIn("o_int_show_dealer", editor.text)
         self.assertNotIn('name="price_basis"', editor.text)
-        self.assertIn("Save Quote", editor.text)
+        self.assertNotIn("Save Quote", editor.text)
+        self.assertLess(editor.text.find('data-int-pdf="print"'), editor.text.find('data-int-pdf="download"'))
+        self.assertIn('class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf"', editor.text)
         pdf = self.url_open("/my/customer-quotes/%s/pdf" % self.quote.id)
         self.assertEqual(pdf.status_code, 200)
         # Buyers don't get Quote Settings.

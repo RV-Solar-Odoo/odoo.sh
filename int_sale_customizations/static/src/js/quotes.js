@@ -102,7 +102,7 @@ document.addEventListener("keydown", (ev) => {
 
 // Live totals on the quote editor. Line totals, Products, Labor and charges, the
 // customer total and the dealer's margin follow quantity and price as they change.
-// Nothing is saved until Save Quote.
+// Print and Download store the quote, then open the PDF.
 
 function intQuoteMoney(form, amount) {
     const digits = Number(form.dataset.currencyDigits || 2);
@@ -630,6 +630,61 @@ function intQuoteAddFee(form) {
         }
     });
 }
+
+function intQuoteStore(form) {
+    return fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        credentials: "same-origin",
+        headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json",
+        },
+    }).then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.error || "Could not update the quote.");
+        }
+        for (const note of form.querySelectorAll(".js-int-quote-dirty")) {
+            note.classList.add("d-none");
+        }
+        intQuoteShowError(form, "");
+    });
+}
+
+document.addEventListener("click", (ev) => {
+    const link = ev.target.closest(".js-int-quote-pdf");
+    if (!link) {
+        return;
+    }
+    const form = link.closest(".js-int-quote-edit");
+    if (!form || link.dataset.intBusy === "1") {
+        return;
+    }
+    ev.preventDefault();
+    const printing = link.dataset.intPdf === "print";
+    // Open during the click so the new tab is not blocked after the save returns.
+    const tab = printing ? window.open("about:blank", "_blank") : null;
+    link.dataset.intBusy = "1";
+    intQuoteStore(form).then(() => {
+        if (printing) {
+            if (tab) {
+                tab.location.href = link.href;
+            } else {
+                window.location.assign(link.href);
+            }
+        } else {
+            window.location.assign(link.href);
+        }
+    }).catch((error) => {
+        if (tab) {
+            tab.close();
+        }
+        intQuoteShowError(form, error.message || "Could not update the quote.");
+    }).finally(() => {
+        delete link.dataset.intBusy;
+    });
+});
 
 document.addEventListener("submit", (ev) => {
     const form = ev.target.closest(".js-int-quote-edit");
