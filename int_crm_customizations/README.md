@@ -40,11 +40,11 @@ and a credit limit, the dealer can use Place Order on Account at checkout (SPEC 
 
 The website editor's field list for the dealer application (a Create an Opportunity form) now offers:
 
-- **Business address**: the lead's own Street, Street2, City, ZIP and Country, plus **State / Province**, a text
-  box matched to the state by code or name ("TX", "Texas"). Unmatched text stays on the lead's Application tab.
-  The country defaults to the US when an address is given.
-- **Billing Address Is Different** and the Billing Street, Street 2, City, State / Province, ZIP and Country
-  fields. In the editor, set each billing field to be visible only when the box is set. Billing values are dropped
+- **Business address**: the lead's own Street, Street2, City and ZIP, plus **State**, a dropdown of the 50 US
+  states and DC that is saved into the lead's own State. Country can be left off the form: it is set to the US
+  whenever a state is chosen or an address is given.
+- **Billing Address Is Different** and the Billing Street, Street 2, City, State (the same US dropdown), ZIP
+  and Country fields. In the editor, set each billing field to be visible only when the box is set. Billing values are dropped
   if the box is unticked.
 - **Facebook, Instagram, TikTok, LinkedIn** (optional boxes) and **Website**.
 
@@ -104,3 +104,8 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
 - 2026-11-27: Create Dealer Account on a lead with no contact now creates the company and the person, as
   converting the lead does, instead of one bare contact with only a name and email.
 - 2026-11-27: State is a typed box, not Odoo's State field, which would list every state in the world.
+- 2026-11-28: replaced the typed State boxes with US-only dropdowns (Ian). They are links to Odoo's state
+  records with a fixed 50-states-and-DC domain, so the website editor fills a dropdown; a selection field would
+  show as 51 radio buttons. A small script sorts them by name, drops the "(US)" suffix and adds a blank
+  "Choose a state". The business dropdown is a form-only field moved into the lead's State on submit, as
+  Odoo's own State is filled from the visitor's location by website_crm.
