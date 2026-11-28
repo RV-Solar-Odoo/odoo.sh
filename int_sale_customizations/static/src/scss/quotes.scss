@@ -35,7 +35,7 @@ $int-q-line: #e3e6f3;
 $int-q-soft: #eef0f5;
 $int-q-field: #c9d6ea;
 
-// Wholesale, margin and MAP notes: hidden until Show Dealer Info is on.
+// Wholesale, margin and MAP notes: shown while Show Dealer Info is on.
 .o_int_quote_edit:not(.o_int_show_dealer) .o_int_dealer_only {
     display: none !important;
 }

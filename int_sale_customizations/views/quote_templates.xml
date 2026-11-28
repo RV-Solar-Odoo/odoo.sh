@@ -306,9 +306,9 @@
         </div>
     </template>
 
-    <!-- The quote editor. No MAP/MSRP switch here, and wholesale, margin and MAP notes are
-         hidden until the dealer turns on Show Dealer Info, so a customer looking on sees only
-         their own prices. Lines reuse Edit Favorite's thumbnail, stepper and bin. -->
+    <!-- The quote editor. No MAP/MSRP switch here. Show Dealer Info starts on, so wholesale,
+         margin and MAP notes are visible until the dealer turns the switch off. Lines reuse
+         Edit Favorite's thumbnail, stepper and bin. -->
     <template id="portal_customer_quote" name="Customer quote">
         <t t-call="portal.portal_layout">
             <t t-set="additional_title">Customer Quote</t>
@@ -316,7 +316,7 @@
             <div class="o_int_quote">
                 <t t-call="int_sale_customizations.portal_customer_quote_tutorial"/>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-                <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis"
+                <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit o_int_show_dealer js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis"
                       t-att-data-currency-symbol="quote.currency_id.symbol"
                       t-att-data-currency-position="quote.currency_id.position"
                       t-att-data-currency-digits="quote.currency_id.decimal_places">
@@ -335,7 +335,7 @@
                             </label>
                         </div>
                         <div class="form-check form-switch o_int_dealer_switch">
-                            <input class="form-check-input js-int-quote-dealer" type="checkbox" role="switch" id="int_quote_dealer" autocomplete="off"/>
+                            <input class="form-check-input js-int-quote-dealer" type="checkbox" role="switch" id="int_quote_dealer" checked="checked" autocomplete="off"/>
                             <label class="form-check-label" for="int_quote_dealer">Show Dealer Info</label>
                         </div>
                     </div>

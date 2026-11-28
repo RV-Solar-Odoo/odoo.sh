@@ -232,9 +232,7 @@ document.addEventListener("click", (ev) => {
     }, 0);
 });
 
-// Show Dealer Info: wholesale, margin and MAP notes stay hidden until the dealer
-// turns this on, so a customer looking at the screen sees only their prices.
-// It is off each time the page opens.
+// Show Dealer Info starts on. Turning it off hides wholesale, margin and MAP notes.
 document.addEventListener("change", (ev) => {
     if (!ev.target.classList.contains("js-int-quote-dealer")) {
         return;
