@@ -44,7 +44,14 @@ The website editor's field list for the dealer application (a Create an Opportun
   states and DC that is saved into the lead's own State. Country can be left off the form: it is set to the US
   whenever a state is chosen or an address is given.
 - **Billing Address Is Different** and the Billing Street, Street 2, City, State (the same US dropdown), ZIP
-  and Country fields. In the editor, set each billing field to be visible only when the box is set. Billing values are dropped
+  and Country fields.
+- On the live page, each address shows as one block: the Street label becomes "Business Address" (or "Billing
+  Address"), Apt/suite sits under it, and City, State and ZIP share a row (stacked on phones), with hints inside
+  the boxes. The fields stay ordinary form fields, so place them anywhere in the editor; the editor itself still
+  shows them one per row. Leave the Country fields off.
+- Google address suggestions (int_website_customizations, the Google Places key in Settings → Website) work on
+  both streets and fill City, State and ZIP. When Google can't confirm an address, a note under the street says
+  so, with "Use this address" when Google has a correction. It never stops the form being sent. In the editor, set each billing field to be visible only when the box is set. Billing values are dropped
   if the box is unticked.
 - **Facebook, Instagram, TikTok, LinkedIn** (optional boxes) and **Website**.
 
@@ -109,3 +116,7 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   show as 51 radio buttons. A small script sorts them by name, drops the "(US)" suffix and adds a blank
   "Choose a state". The business dropdown is a form-only field moved into the lead's State on submit, as
   Odoo's own State is filled from the visitor's location by website_crm.
+- 2026-11-28: the application's addresses show as blocks (Ian), laid out by a script on the live page rather
+  than a custom form snippet, so the editor keeps managing the fields. The Google address check on website
+  forms only warns, after the visitor leaves the address, and never blocks the send (Ian: the address isn't
+  required). Checkout and My Account still block an address Google can't confirm.

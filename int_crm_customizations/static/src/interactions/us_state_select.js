@@ -4,7 +4,7 @@ import { registry } from "@web/core/registry";
 // The dealer application's State dropdowns come from Odoo's state records, which the website
 // editor lists by code with the country after the name ("Alaska (US)"), and with no empty
 // choice, so the first state would be sent for anyone who skips it. Show them A to Z by name
-// under "Choose a state". Empty values aren't posted, so a skipped State stays blank.
+// under a blank "State". Empty values aren't posted, so a skipped State stays blank.
 export class UsStateSelect extends Interaction {
     static selector = ".s_website_form select:is([name='int_state_id'], [name='int_billing_state_id'])";
 
@@ -14,7 +14,7 @@ export class UsStateSelect extends Interaction {
         const states = options.filter((option) => option.value);
         const blank = document.createElement("option");
         blank.value = "";
-        blank.textContent = "Choose a state";
+        blank.textContent = "State";
         for (const option of states) {
             option.textContent = option.textContent.trim().replace(/\s*\(US\)$/, "");
         }
