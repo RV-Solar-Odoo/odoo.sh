@@ -276,7 +276,7 @@
                 <span class="o_int_quote_affix o_int_quote_each">each</span>
                 <span t-attf-class="o_int_quote_compare js-int-quote-compare #{'' if line._int_show_savings() else 'd-none'}">
                     <s class="js-int-quote-msrp" t-field="line.msrp_price" t-options="int_money"/>
-                    <span class="js-int-quote-save">Save <t t-field="line.savings_amount" t-options="int_money"/></span>
+                    <span class="js-int-quote-save">Save <span t-field="line.savings_amount" t-options="int_money"/></span>
                 </span>
             </label>
             <span class="o_int_step o_int_quote_qty">
