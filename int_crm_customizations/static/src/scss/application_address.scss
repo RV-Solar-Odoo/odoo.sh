@@ -1,31 +1,31 @@
 // Dealer application address block (application_address.js). Inputs keep the form's own styles.
-.o_int_addr_label_hidden {
+.o_int_appaddr_label_hidden {
     display: none !important;
 }
 
 // Apt/suite under a left-hand label: keep the label's width, hide its text.
-.o_int_addr_label_spacer {
+.o_int_appaddr_label_spacer {
     visibility: hidden;
 }
 
 @media (max-width: 575.98px) {
-    .o_int_addr_label_spacer {
+    .o_int_appaddr_label_spacer {
         display: none;
     }
 }
 
 // Lines inside one address sit closer together than separate questions.
-.s_website_form_field.o_int_addr_first,
-.s_website_form_field.o_int_addr_line {
+.s_website_form_field.o_int_appaddr_first,
+.s_website_form_field.o_int_appaddr_line {
     margin-bottom: 0.5rem !important;
 }
 
-.o_int_addr_cell {
+.o_int_appaddr_cell {
     margin-bottom: 0;
 }
 
 // Billing hidden (box unticked): the City / State / ZIP row goes with it.
-.o_int_addr_row:not(:has(.s_website_form_field:not(.d-none))) {
+.o_int_appaddr_row:not(:has(.s_website_form_field:not(.d-none))) {
     display: none;
 }
 

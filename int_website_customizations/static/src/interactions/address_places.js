@@ -73,12 +73,34 @@ class Places {
         this.suggesting = this.street.dataset.autocompleteEnabled !== "1";
         this.interaction.addListener(this.street, "input", () => this.onType());
         if (this.suggesting) {
+            const autocomplete = this.street.getAttribute("autocomplete");
+            const host = this.street.parentElement;
+            const hadClass = host.classList.contains("int-places-field");
             this.street.autocomplete = "off";
-            this.street.parentElement.classList.add("int-places-field");
+            host.classList.add("int-places-field");
             this.interaction.addListener(this.street, "blur", () => {
                 setTimeout(() => this.closeMenu(), 200);
             });
+            // Put the field back as it was when the interaction stops (the website editor
+            // opening), so none of this is saved into the page.
+            this.interaction.registerCleanup(() => {
+                if (autocomplete === null) {
+                    this.street.removeAttribute("autocomplete");
+                } else {
+                    this.street.setAttribute("autocomplete", autocomplete);
+                }
+                if (!hadClass) {
+                    host.classList.remove("int-places-field");
+                }
+            });
         }
+        this.interaction.registerCleanup(() => {
+            clearTimeout(this.timer);
+            clearTimeout(this.checkTimer);
+            this.closeMenu();
+            this.street.classList.remove("is-invalid");
+            this.street.parentElement?.querySelectorAll(".int-places-note, .int-places-soft").forEach((el) => el.remove());
+        });
         if (this.soft) {
             // Check once the visitor has left the address, not on Send.
             for (const name of this.fieldNames()) {

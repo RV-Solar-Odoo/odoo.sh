@@ -120,3 +120,9 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   than a custom form snippet, so the editor keeps managing the fields. The Google address check on website
   forms only warns, after the visitor leaves the address, and never blocks the send (Ian: the address isn't
   required). Checkout and My Account still block an address Google can't confirm.
+- 2026-11-29: the first version of the layout did not undo itself when the website editor opened, so the editor
+  saved the rearranged form (City got the street hint, State and ZIP sat in a leftover row). The scripts now undo
+  every change when they stop, which the website does before editing; the 19.0.1.10.1 migration
+  (models/application_form_cleanup.py) strips the saved layout from website form pages. The layout follows the
+  form's label position (beside or above the boxes). Classes are o_int_appaddr_*, apart from the portal's
+  o_int_addr_*.
