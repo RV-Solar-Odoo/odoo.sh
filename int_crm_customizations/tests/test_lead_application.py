@@ -162,3 +162,48 @@ class TestLeadApplication(TransactionCase):
         lead.action_int_send_dealer_account_email()
         self.assertEqual(lead.partner_id, existing)
         self.assertEqual((existing.street, existing.city, existing.state_id), ("1 Main St", "Austin", self.texas))
+
+
+SAVED_LAYOUT = """<t t-name="int_test.saved_application"><section class="s_website_form"><form data-model_name="crm.lead">
+<div class="s_website_form_rows row s_col_no_bgcolor">
+<div data-name="Field" class="s_website_form_field mb-3 col-12 o_int_addr o_int_addr_first" data-type="char"><div class="row"><label class="col-sm-auto s_website_form_label" style="width: 200px"><span class="s_website_form_label_content">Business Address</span></label><div class="col-sm int-places-field"><input class="form-control s_website_form_input" name="street" placeholder="Street address" autocomplete="off" aria-label="Business Address, street"/></div></div></div>
+<div data-name="Field" class="s_website_form_field mb-3 col-12 o_int_addr o_int_addr_line" data-type="char"><div class="row"><label class="col-sm-auto s_website_form_label o_int_addr_label_spacer" style="width: 200px"><span class="s_website_form_label_content">Street2</span></label><div class="col-sm"><input class="form-control s_website_form_input" name="street2" placeholder="Apt, suite, unit (optional)" aria-label="Street2"/></div></div></div>
+<div class="col-12 mb-3 o_int_addr_row"><div class="row"><div class="col-sm-auto d-none d-sm-block" aria-hidden="true" style="width: 200px;"/><div class="col-sm"><div class="row g-2">
+<div data-name="Field" class="s_website_form_field o_int_addr o_int_addr_cell col-12 col-sm-6" data-type="char"><div class="row"><label class="col-sm-auto s_website_form_label o_int_addr_label_hidden"><span class="s_website_form_label_content">City</span></label><div class="col-sm"><input class="form-control s_website_form_input" name="city" placeholder="City" aria-label="City"/></div></div></div>
+<div data-name="Field" class="s_website_form_field o_int_addr o_int_addr_cell col-7 col-sm-3" data-type="many2one"><div class="row"><label class="col-sm-auto s_website_form_label o_int_addr_label_hidden"><span class="s_website_form_label_content">State</span></label><div class="col-sm"><select class="form-select s_website_form_input" name="int_state_id" aria-label="State"><option value="">State</option><option value="52">Texas</option></select></div></div></div>
+<div data-name="Field" class="s_website_form_field o_int_addr o_int_addr_cell col-5 col-sm-3" data-type="char"><div class="row"><label class="col-sm-auto s_website_form_label o_int_addr_label_hidden"><span class="s_website_form_label_content">Zip</span></label><div class="col-sm"><input class="form-control s_website_form_input" name="zip" placeholder="ZIP" aria-label="Zip"/></div></div></div>
+</div></div></div></div>
+<div data-name="Field" class="s_website_form_field mb-3 col-12" data-type="char"><div class="row"><label class="col-sm-auto s_website_form_label"><span class="s_website_form_label_content">Industry</span></label><div class="col-sm"><input class="form-control s_website_form_input" name="x_industry" aria-label="Kept"/></div></div></div>
+</div></form></section></t>"""
+
+
+@tagged("post_install", "-at_install")
+class TestApplicationFormCleanup(TransactionCase):
+
+    def test_saved_layout_is_taken_out_of_the_page(self):
+        from odoo.addons.int_crm_customizations.models.application_form_cleanup import clean_views
+
+        page = self.env["ir.ui.view"].create({
+            "name": "Saved application", "type": "qweb", "key": "int_test.saved_application", "arch": SAVED_LAYOUT,
+        })
+        portal = self.env["ir.ui.view"].create({
+            "name": "Addresses", "type": "qweb", "key": "int_test.addresses",
+            "arch": '<t t-name="int_test.addresses"><div class="o_int_addr_head">Addresses</div></t>',
+        })
+        portal_arch = portal.arch_db
+        clean_views(self.env)
+        arch = page.arch_db
+        for left in ("o_int_addr", "int-places-", "Street address", "Apt, suite", 'placeholder="City"',
+                     'placeholder="ZIP"', 'value=""', "Business Address", 'autocomplete="off"', "col-sm-3"):
+            self.assertNotIn(left, arch)
+        # Back to one field per row, in the order they were shown, with their own labels.
+        names = [name for name in ("street", "street2", "city", "int_state_id", "zip", "x_industry")]
+        positions = [arch.index('name="%s"' % name) for name in names]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(arch.count('class="s_website_form_field mb-3 col-12"'), 6)
+        self.assertIn(">Street<", arch)
+        self.assertIn('aria-label="Kept"', arch)
+        self.assertIn('<option value="52">Texas</option>', arch)
+        # Other templates with their own o_int_addr_* classes are left alone; a second run changes nothing.
+        self.assertEqual(portal.arch_db, portal_arch)
+        self.assertFalse(clean_views(self.env))
