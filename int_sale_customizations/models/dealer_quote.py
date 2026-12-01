@@ -266,10 +266,11 @@ class IntDealerQuote(models.Model):
         return self._int_customer_addresses(commercial).filtered(lambda partner: partner.id == address_id)[:1]
 
     @api.model
-    def _int_create(self, user, company, customer_name, email=None, phone=None, basis=None):
+    def _int_create(self, user, company, customer_name, email=None, phone=None, basis=None, discount=None):
         """A new quote at ``basis`` (MAP, MSRP, or Discount), else the company default.
 
-        Discount copies the percent from Quote Settings. The editor has no switch,
+        Discount uses ``discount`` (the percent typed on New Quote), else the percent
+        from Quote Settings. The editor has no switch,
         so a customer looking on doesn't see it.
         """
         self._int_check_editor(user)
@@ -279,7 +280,10 @@ class IntDealerQuote(models.Model):
         commercial = user.partner_id.commercial_partner_id
         if basis not in QUOTE_BASES:
             basis = commercial.int_quote_price_basis if commercial.int_quote_price_basis in QUOTE_BASES else "map"
-        percent = int_clean_percent(commercial.int_quote_discount) if basis == "discount" else 0.0
+        percent = 0.0
+        if basis == "discount":
+            typed = discount not in (None, "") and str(discount).strip() != ""
+            percent = int_clean_percent(discount if typed else commercial.int_quote_discount)
         return self.sudo().create({
             "name": self._int_next_name(commercial),
             "partner_id": commercial.id,

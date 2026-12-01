@@ -60,11 +60,6 @@ def int_clean_percent(value):
     return number
 
 
-def int_discount_option(percent):
-    """The New Quote choice, such as ``Discount (10% off MSRP)``."""
-    return "Discount (%s%% off MSRP)" % int_percent_text(percent)
-
-
 def int_readable_accent(hex_color):
     """The accent darkened until text in it reads on white (4.5:1), so a very light pick still prints legibly."""
     color = int_clean_accent(hex_color) or DEFAULT_ACCENT

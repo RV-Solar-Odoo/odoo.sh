@@ -53,11 +53,11 @@
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
                 <form action="/my/customer-quotes" method="post" class="row g-2 align-items-end mb-4">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <div class="col-md-3">
+                    <div class="col-md">
                         <label class="form-label" for="int_quote_customer">Customer</label>
                         <input class="form-control" id="int_quote_customer" type="text" name="customer_name" required="required" maxlength="120"/>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md">
                         <label class="form-label" for="int_quote_email">Email</label>
                         <input class="form-control" id="int_quote_email" type="email" name="customer_email" maxlength="120"/>
                     </div>
@@ -67,11 +67,19 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label" for="int_quote_basis">Customer price</label>
-                        <select class="form-select" id="int_quote_basis" name="price_basis">
+                        <select class="form-select js-int-quote-new-basis" id="int_quote_basis" name="price_basis">
                             <option value="map" t-att-selected="int_basis == 'map'">MAP</option>
                             <option value="msrp" t-att-selected="int_basis == 'msrp'">MSRP</option>
-                            <option value="discount" t-att-selected="int_basis == 'discount'" t-out="int_discount_option"/>
+                            <option value="discount" t-att-selected="int_basis == 'discount'">Discount off MSRP</option>
                         </select>
+                    </div>
+                    <!-- Shown while Discount is picked; starts at the Quote Settings percent. -->
+                    <div t-attf-class="col-md-auto js-int-quote-new-discount #{'' if int_basis == 'discount' else 'd-none'}">
+                        <label class="form-label" for="int_quote_discount">Discount</label>
+                        <div class="input-group o_int_quote_new_discount">
+                            <input class="form-control" type="number" min="0" max="100" step="0.01" id="int_quote_discount" name="quote_discount" t-att-value="int_discount" aria-label="Percent off MSRP"/>
+                            <span class="input-group-text">%</span>
+                        </div>
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary w-100">New Quote</button>

@@ -313,6 +313,20 @@ class TestDealerQuotes(TransactionCase):
         with self.assertRaises(UserError):
             Partner._int_set_quote_settings(self.owner, {"quote_discount": "150"})
 
+    def test_new_quote_takes_the_typed_discount(self):
+        Partner = self.env["res.partner"]
+        Partner._int_set_quote_settings(self.owner, {"price_basis": "discount", "quote_discount": "10"})
+        create = self.Quote.with_user(self.buyer)._int_create
+        typed = create(self.buyer, self.company, "Typed", basis="discount", discount="15")
+        self.assertEqual(typed.discount_percent, 15.0)
+        self.assertEqual(self.dealer.int_quote_discount, 10.0)
+        blank = create(self.buyer, self.company, "Blank", basis="discount", discount="")
+        self.assertEqual(blank.discount_percent, 10.0)
+        at_map = create(self.buyer, self.company, "Map", basis="map", discount="15")
+        self.assertEqual(at_map.discount_percent, 0.0)
+        with self.assertRaises(UserError):
+            create(self.buyer, self.company, "Bad", basis="discount", discount="150")
+
     def test_a_new_quote_can_start_at_msrp_without_changing_the_default(self):
         quote = self.Quote.with_user(self.buyer)._int_create(self.buyer, self.company, "Walk-in", basis="msrp")
         self.assertEqual(quote.price_basis, "msrp")
