@@ -11,7 +11,7 @@ from odoo.addons.int_crm_customizations.models.dealer_certificate import MAX_LOG
 
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
-from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, int_discount_option, int_percent_text
+from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, int_percent_text
 
 # Keep this in step with CUSTOMER_PRICE_KEYS. Wholesale is not in the list.
 PUBLIC_PRODUCT_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
@@ -63,7 +63,7 @@ class IntCustomerQuotePortal(CustomerPortal):
                 quote = Quote._int_create(
                     user, company, post.get("customer_name"),
                     email=post.get("customer_email"), phone=post.get("customer_phone"),
-                    basis=post.get("price_basis"),
+                    basis=post.get("price_basis"), discount=post.get("quote_discount"),
                 )
             except (UserError, AccessError) as exc:
                 return _int_redirect("/my/customer-quotes", exc.args[0])
@@ -75,7 +75,6 @@ class IntCustomerQuotePortal(CustomerPortal):
             "quotes": Quote._int_for_user(user, company),
             "int_basis": basis,
             "int_discount": int_percent_text(commercial.int_quote_discount),
-            "int_discount_option": int_discount_option(commercial.int_quote_discount),
             "int_can_set_basis": bool(self._int_quote_owner()),
             "int_quote_tab": "quotes",
             "int_show_tutorial": not user.int_quote_tutorial_done,

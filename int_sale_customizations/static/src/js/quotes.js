@@ -888,3 +888,14 @@ if (document.readyState === "loading") {
 } else {
     intQuoteBoot();
 }
+
+// New Quote: the percent box shows while "Discount off MSRP" is picked.
+document.addEventListener("change", (ev) => {
+    if (!ev.target.classList.contains("js-int-quote-new-basis")) {
+        return;
+    }
+    const box = ev.target.form && ev.target.form.querySelector(".js-int-quote-new-discount");
+    if (box) {
+        box.classList.toggle("d-none", ev.target.value !== "discount");
+    }
+});

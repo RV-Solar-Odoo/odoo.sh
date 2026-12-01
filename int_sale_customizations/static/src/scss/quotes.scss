@@ -421,7 +421,8 @@ $int-q-field: #c9d6ea;
     padding: 0.85rem 0;
     border-top: 1px solid $int-q-line;
     background: #fff;
-    box-shadow: 0 -6px 16px rgba(22, 27, 46, 0.06);
+    // Negative spread keeps the shadow above the bar, not at its sides.
+    box-shadow: 0 -10px 12px -10px rgba(22, 27, 46, 0.12);
 
     .btn {
         min-height: 44px;
@@ -440,7 +441,7 @@ $int-q-field: #c9d6ea;
     margin-right: auto;
     line-height: 1.2;
 
-    span {
+    > span {
         color: $int-q-body;
         font-size: 0.8rem;
     }
@@ -582,6 +583,14 @@ $int-q-field: #c9d6ea;
 
     .form-check-label {
         margin: 0;
+    }
+}
+
+.o_int_quote_new_discount {
+    width: 7.5rem;
+
+    .form-control {
+        text-align: right;
     }
 }
 
