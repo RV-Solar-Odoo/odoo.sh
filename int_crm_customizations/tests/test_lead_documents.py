@@ -103,17 +103,25 @@ class TestLeadDocuments(TransactionCase):
         self.assertFalse(document.reviewed_by_id)
         self.assertFalse(document.review_note)
 
-    def test_grant_needs_a_reviewed_certificate(self):
+    def test_grant_without_a_certificate_is_allowed_and_noted(self):
+        lead = self.env["crm.lead"].create({
+            "name": "Grant Without Certificate",
+            "x_is_tax_exempt": True,
+            "x_tax_exemption_reason": "resale",
+        })
+        self.assertEqual(lead.int_tax_certificate_status, "missing")
+        with patch.object(type(lead), "_int_apply_tax_exemption", autospec=True):
+            lead.action_grant_tax_exemption()
+        self.assertTrue(lead.x_tax_exemption_approved)
+        self.assertIn("no certificate on file", lead.message_ids[:1].body)
+
+    def test_grant_with_a_reviewed_certificate(self):
         lead = self.env["crm.lead"].create({
             "name": "Grant Application",
             "x_is_tax_exempt": True,
             "x_tax_exemption_reason": "resale",
         })
-        with self.assertRaisesRegex(UserError, "Upload the Tax Exemption Certificate"):
-            lead.action_grant_tax_exemption()
         certificate = self._upload(self.certificate, "resale.pdf", lead=lead)
-        with self.assertRaisesRegex(UserError, "Review the Tax Exemption Certificate"):
-            lead.action_grant_tax_exemption()
         certificate.reviewed = True
         self.assertEqual(lead.int_tax_certificate_status, "reviewed")
         partner = self.env["res.partner"].create({"name": "Grant Dealer", "is_company": True})

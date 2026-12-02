@@ -238,24 +238,21 @@ class CrmLead(models.Model):
                 raise UserError(self.env._("Tick Tax Exempt? before granting the exemption."))
             if not lead.x_tax_exemption_reason:
                 raise UserError(self.env._("Choose a Tax Exemption Reason before granting the exemption."))
-            if lead.int_tax_certificate_status == "missing":
-                raise UserError(self.env._(
-                    "Upload the Tax Exemption Certificate on the Documents tab before granting the exemption."
-                ))
-            if lead.int_tax_certificate_status != "reviewed":
-                raise UserError(self.env._(
-                    "Review the Tax Exemption Certificate on the Documents tab first."
-                ))
+            # The certificate isn't required: whoever grants it decides. The note says
+            # when it was granted without a reviewed one.
+            status = lead.int_tax_certificate_status
             lead.write({"x_tax_exemption_approved": True})
-            lead.message_post(
-                body=self.env._(
-                    "Tax exemption approved by %(user)s on %(date)s (%(reason)s)",
-                    user=self.env.user.name,
-                    date=format_date(self.env, fields.Date.context_today(lead)),
-                    reason=lead._int_tax_exemption_reason_label(),
-                ),
-                subtype_xmlid="mail.mt_note",
+            body = self.env._(
+                "Tax exemption approved by %(user)s on %(date)s (%(reason)s)",
+                user=self.env.user.name,
+                date=format_date(self.env, fields.Date.context_today(lead)),
+                reason=lead._int_tax_exemption_reason_label(),
             )
+            if status == "missing":
+                body += " " + self.env._("with no certificate on file.")
+            elif status != "reviewed":
+                body += " " + self.env._("before the certificate was reviewed.")
+            lead.message_post(body=body, subtype_xmlid="mail.mt_note")
         return True
 
     def _int_apply_tax_exemption(self):
@@ -278,13 +275,16 @@ class CrmLead(models.Model):
         # A form call can carry bin_size, which would copy the file's size in place of the file.
         lead = self.sudo().with_context(bin_size=False)
         certificate = lead.int_tax_certificate_id
-        target.with_company(company).write({
+        values = {
             "x_is_tax_exempt": True,
             "x_tax_exemption_reason": lead.x_tax_exemption_reason,
-            "x_tax_exemption_document": certificate._int_datas() if certificate else False,
-            "x_tax_exemption_document_filename": certificate.name if certificate else False,
             "property_account_position_id": position.id,
-        })
+        }
+        # Granted without a certificate: keep any certificate the contact already has.
+        if certificate:
+            values["x_tax_exemption_document"] = certificate._int_datas()
+            values["x_tax_exemption_document_filename"] = certificate.name
+        target.with_company(company).write(values)
         target.message_post(
             body=self.env._(
                 "Tax exemption applied from %(lead)s (%(reason)s). Fiscal position set to %(position)s.",

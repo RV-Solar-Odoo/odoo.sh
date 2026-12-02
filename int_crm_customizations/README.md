@@ -24,8 +24,10 @@ is moved from `x_tax_exemption_document` onto the tab when the lead is created.
 ## Tax exemption
 
 The Tax Exemption tab keeps Tax Exempt?, the reason, and Approved, plus a Certificate status
-(Missing / Not reviewed yet / Reviewed). **Grant Tax Exemption** needs a reviewed certificate,
-and copies it to the contact's Tax Exemption Certificate field.
+(Missing / Not reviewed yet / Reviewed). **Grant Tax Exemption** doesn't require a certificate:
+the person granting it decides. Granted without a reviewed one, the chatter note says so. A
+certificate on the lead is copied to the contact's Tax Exemption Certificate field; with none,
+the contact keeps whatever certificate it already has.
 
 On the dealer application, ticking Tax Exempt asks for a reason only. The certificate upload is
 optional there (an uploaded one must be a PDF, JPG, PNG or BMP); a lead sent without it shows
@@ -130,4 +132,4 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   (models/application_form_cleanup.py) strips the saved layout from website form pages. The layout follows the
   form's label position (beside or above the boxes). Classes are o_int_appaddr_*, apart from the portal's
   o_int_addr_*.
-- 2026-12-01: The exemption certificate is no longer required to send the dealer application with Tax Exempt ticked. It is collected before Grant Tax Exemption, which already requires it (SPEC decision 57).
+- 2026-12-01: The exemption certificate is no longer required to send the dealer application with Tax Exempt ticked. Staff collect it when they need it; Grant Tax Exemption doesn't require it either (SPEC decision 57).
