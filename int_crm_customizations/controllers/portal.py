@@ -61,6 +61,7 @@ class IntDealerDocuments(http.Controller):
                     lambda cert: (cert.state_id.name or "", cert.id)
                 ),
                 "number": numbers.get(cert_type, ""),
+                "tone": self._int_panel_tone(certificates.filtered(lambda cert, t=cert_type: cert.cert_type == t)),
             }
             for cert_type in PANEL_TYPES
         ]
@@ -82,6 +83,16 @@ class IntDealerDocuments(http.Controller):
             "int_error": kwargs.get("error") or "",
             "int_done": DONE_MESSAGES.get(kwargs.get("done"), ""),
         })
+
+    @staticmethod
+    def _int_panel_tone(certs):
+        """The colour of a certificate panel's top edge: whatever most needs attention."""
+        statuses = set(certs.mapped("status"))
+        for status, tone in (("expired", "danger"), ("needs_details", "warning"), ("expiring", "warning"),
+                             ("pending_review", "info"), ("valid", "success")):
+            if status in statuses:
+                return tone
+        return "empty"
 
     @route("/my/documents/file/<string:kind>/<int:record_id>", type="http", auth="user", website=True)
     def int_dealer_document_file(self, kind, record_id, download=None, thumb=None, **kwargs):
