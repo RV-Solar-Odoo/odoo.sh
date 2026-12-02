@@ -286,6 +286,77 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         })
         self.assertEqual((staff.status, staff.file_name), ("reviewed", "credit.pdf"))
 
+    def _request_from(self, lead, name="Certificate of Insurance"):
+        return self.env["int.dealer.document"].with_user(self.manager).create({
+            "name": name, "lead_id": lead.id, "request_note": "For net terms",
+        })
+
+    def test_request_from_a_dealer_lead_goes_to_my_portal(self):
+        request = self._request_from(self.lead)
+        self.assertEqual((request.channel, request.partner_id, request.status), ("portal", self.dealer, "requested"))
+        self.assertFalse(request.sudo().access_token)
+        self.assertIn(request, self.env["int.dealer.document"]._int_dealer_documents(self.dealer, self.company))
+        self.assertIn("Certificate of Insurance", self.lead.message_ids[0].body)
+        self.env["int.dealer.document"]._int_portal_upload(self.owner, self.company, "", "coi.pdf", PDF, request_id=request.id)
+        self.assertEqual(request.status, "received")
+        self.assertTrue(request.activity_ids.filtered(lambda act: act.user_id == self.manager))
+
+    def test_request_from_an_applicant_lead_sends_an_upload_link(self):
+        retail = self.env["res.partner"].create({"name": "Applicant Co", "is_company": True, "email": "applicant@example.com"})
+        retail.with_company(self.company).specific_property_product_pricelist = self.public_pl
+        self._login(retail, "applicant-login@example.com", "owner")
+        lead = self.env["crm.lead"].create({
+            "name": "Applicant", "partner_id": retail.id, "email_from": "applicant@example.com",
+            "company_id": self.company.id, "user_id": self.manager.id,
+        })
+        request = self._request_from(lead)
+        token = request.sudo().access_token
+        self.assertEqual((request.channel, request.partner_id, request.status), ("link", self.env["res.partner"], "requested"))
+        self.assertTrue(token)
+        self.assertEqual(request._int_link_state(), "open")
+        mail = self.env["mail.mail"].search([("model", "=", request._name), ("res_id", "=", request.id)])
+        self.assertIn("applicant@example.com", mail.email_to)
+        self.assertIn(f"/dealer-documents/upload/{request.id}/{token}", mail.body_html)
+        self.assertNotIn(request, self.env["int.dealer.document"]._int_dealer_documents(retail, self.company))
+
+        Document = self.env["int.dealer.document"]
+        self.assertFalse(Document._int_link_request(request.id, "wrong"))
+        self.assertFalse(Document._int_link_request(request.id, ""))
+        link = Document._int_link_request(request.id, token)
+        with self.assertRaises(UserError):
+            link._int_link_upload("coi.exe", PDF)
+        link._int_link_upload("coi.pdf", PDF)
+        self.assertEqual((request.status, request.file_name), ("received", "coi.pdf"))
+        self.assertEqual(request.lead_document_id.lead_id, lead)
+        self.assertEqual(request.lead_document_id.label_id.name, "Certificate of Insurance")
+        self.assertFalse(request.sudo().access_token)
+        self.assertTrue(request.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        with self.assertRaises(UserError):
+            link._int_link_upload("coi.pdf", PDF)
+        request.with_user(self.manager).action_mark_reviewed()
+        self.assertTrue(request.lead_document_id.reviewed)
+
+    def test_upload_links_expire_and_can_be_sent_again_or_cancelled(self):
+        lead = self.env["crm.lead"].create({"name": "Walk-in", "email_from": "walkin@example.com", "company_id": self.company.id})
+        request = self._request_from(lead, "W-9")
+        first = request.sudo().access_token
+        request.sudo().link_expires_on = fields.Datetime.now() - timedelta(days=1)
+        self.assertEqual(request._int_link_state(), "expired")
+        with self.assertRaises(UserError):
+            request._int_link_upload("w9.pdf", PDF)
+        request.with_user(self.manager).action_resend_request()
+        self.assertEqual(request._int_link_state(), "open")
+        self.assertNotEqual(request.sudo().access_token, first)
+        self.assertFalse(self.env["int.dealer.document"]._int_link_request(request.id, first))
+        request.with_user(self.manager).action_cancel_request()
+        self.assertEqual((request.status, request._int_link_state()), ("cancelled", "cancelled"))
+
+        no_email = self.env["crm.lead"].create({"name": "No email", "company_id": self.company.id})
+        with self.assertRaises(UserError):
+            no_email.with_user(self.manager).action_int_request_document()
+        with self.assertRaises(UserError):
+            self._request_from(no_email)
+
 
 @tagged("post_install", "-at_install")
 class TestDealerDocumentsPortal(DealerDocumentsCommon, HttpCase):
@@ -355,4 +426,20 @@ class TestDealerDocumentsPortal(DealerDocumentsCommon, HttpCase):
         self.assertIn(response.status_code, (302, 303))
         self.assertIn("done=document", response.headers["Location"])
         self.assertTrue(self.env["int.dealer.document"].search([("partner_id", "=", self.dealer.id), ("name", "=", "Insurance")]))
+
+    def test_upload_link_page(self):
+        lead = self.env["crm.lead"].create({"name": "Link page", "email_from": "linkpage@example.com", "company_id": self.company.id})
+        request = self.env["int.dealer.document"].with_user(self.manager).create({"name": "Site Photo", "lead_id": lead.id})
+        url = f"/dealer-documents/upload/{request.id}/{request.sudo().access_token}"
+        self.authenticate(None, None)
+        self.assertIn("isn't valid", self.url_open(f"/dealer-documents/upload/{request.id}/nope").text)
+        page = self.url_open(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Site Photo", page.text)
+        response = self.url_open(url, data={"csrf_token": http.Request.csrf_token(self)},
+                                 files={"file": ("site.png", PNG, "image/png")})
+        self.assertIn("Thanks, we", response.text)
+        self.env.invalidate_all()
+        self.assertEqual(request.status, "received")
+        self.assertIn("site.png", lead.int_document_ids.mapped("name"))
 

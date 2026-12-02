@@ -44,8 +44,10 @@
     <p>Hello,</p>
     <p>We need a document from you: <strong t-out="object.name"/>.</p>
     <p t-if="object.request_note" t-out="object.request_note"/>
-    <p>Please upload it in My Portal → Documents, under Other Documents.</p>
-    <p><a t-attf-href="{{ object.get_base_url() }}/my/documents#int_documents_other" style="display: inline-block; padding: 8px 16px; background-color: #0a57a6; color: #ffffff; text-decoration: none; border-radius: 4px;">Upload Document</a></p>
+    <p t-if="object.channel == 'link'">Use the button below to upload it. No sign-in needed; the link works until
+       <t t-out="format_date(object.link_expires_on)"/>.</p>
+    <p t-else="">Please upload it in My Portal → Documents, under Other Documents.</p>
+    <p><a t-att-href="object.upload_url" style="display: inline-block; padding: 8px 16px; background-color: #0a57a6; color: #ffffff; text-decoration: none; border-radius: 4px;">Upload Document</a></p>
     <p>Thank you,<br/><t t-out="object.company_id.name"/></p>
 </div>
             </field>

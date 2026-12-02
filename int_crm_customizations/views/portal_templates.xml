@@ -355,4 +355,46 @@
             </div>
         </t>
     </template>
+
+    <!-- The page a private upload link opens (controllers/document_request.py). -->
+    <template id="document_request_upload" name="Document Request Upload">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Upload a Document</t>
+            <div class="container py-5 o_int_documents" style="max-width: 640px;">
+                <h1 class="h3 mb-3">Upload a Document</h1>
+                <t t-if="int_state == 'invalid'">
+                    <p>This upload link isn't valid. Please use the link in our latest email, or contact us for a new one.</p>
+                </t>
+                <t t-elif="int_state == 'uploaded'">
+                    <div class="alert alert-success" role="status">
+                        Thanks, we've got your <strong t-out="int_request.name"/>. We'll be in touch if we need anything else.
+                    </div>
+                </t>
+                <t t-elif="int_state == 'done'">
+                    <p>We've already received your <strong t-out="int_request.name"/>. Thank you.</p>
+                </t>
+                <t t-elif="int_state == 'cancelled'">
+                    <p>We no longer need this document. Thank you.</p>
+                </t>
+                <t t-elif="int_state == 'expired'">
+                    <p>This upload link has expired. Please contact us and we'll send you a new one.</p>
+                </t>
+                <t t-else="">
+                    <div class="border rounded p-3 mb-3 o_int_doc_list">
+                        <div class="small text-muted"><t t-out="int_request.company_id.name"/> asked for:</div>
+                        <div class="fs-5 fw-semibold" t-out="int_request.name"/>
+                        <div t-if="int_request.request_note" class="mt-1" t-out="int_request.request_note"/>
+                    </div>
+                    <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
+                    <form method="post" enctype="multipart/form-data" class="d-flex flex-column gap-2">
+                        <t t-call="int_crm_customizations.portal_document_file_input"/>
+                        <div><button type="submit" class="btn btn-primary">Upload Document</button></div>
+                    </form>
+                    <p class="small text-muted mt-3 mb-0">
+                        This link works until <span t-field="int_request.link_expires_on" t-options="{'widget': 'date'}"/>.
+                    </p>
+                </t>
+            </div>
+        </t>
+    </template>
 </odoo>
