@@ -32,7 +32,7 @@ class TestTaxExemptionForm(TransactionCase):
         self.assertNotIn("Exemption Certificate[2][0]", params)
         self.assertIn(DOCUMENT_FIELD + "[2][0]", params)
 
-    def test_bound_field_still_works_and_a_missing_file_is_still_refused(self):
+    def test_bound_field_still_works_and_the_file_is_optional(self):
         params = {
             "x_is_tax_exempt": "Yes",
             "x_tax_exemption_reason": self._reason(),
@@ -40,7 +40,8 @@ class TestTaxExemptionForm(TransactionCase):
         }
         self.assertIsNone(int_tax_exemption_error(self.env, params))
         missing = {"x_is_tax_exempt": "Yes", "x_tax_exemption_reason": self._reason()}
-        self.assertIn("upload", int_tax_exemption_error(self.env, missing))
+        self.assertIsNone(int_tax_exemption_error(self.env, missing))
+        self.assertEqual(missing["x_tax_exemption_reason"], self._reason())
 
     def test_bmp_certificate_is_accepted(self):
         # A 1x1 BMP: 14-byte file header, 40-byte info header, one padded pixel.
@@ -82,4 +83,5 @@ class TestTaxExemptionForm(TransactionCase):
         self.assertIn(DOCUMENT_FIELD + "[1][0]", params)
         self.assertEqual(params["x_tax_exemption_reason"], self._reason())
         missing = {"x_studio_tax_exempt": "Yes", "x_tax_exemption_reason": self._reason()}
-        self.assertIn("upload", int_tax_exemption_error(self.env, missing))
+        self.assertIsNone(int_tax_exemption_error(self.env, missing))
+        self.assertEqual(missing["x_is_tax_exempt"], "Yes")

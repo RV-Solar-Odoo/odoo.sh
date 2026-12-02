@@ -44,7 +44,11 @@ def int_bind_tax_exemption_document(params):
 
 
 def int_tax_exemption_error(env, params):
-    """Check the claim, and drop what a dealer filled in before unticking the box."""
+    """Check the claim, and drop what a dealer filled in before unticking the box.
+
+    The certificate is optional here: an applicant can send the claim without it.
+    Grant Tax Exemption still needs it (the Tax Exemption tab shows it as Missing).
+    """
     int_bind_tax_exemption_document(params)
     # Either checkbox counts, and the lead gets the module's tick so the
     # Tax Exemption tab and Grant Tax Exemption see the claim.
@@ -63,8 +67,6 @@ def int_tax_exemption_error(env, params):
         return env._("Please choose a tax exemption reason.")
 
     documents = [params[key] for key in document_keys if getattr(params[key], "filename", "")]
-    if not documents:
-        return env._("Please upload your tax exemption certificate.")
     for document in documents:
         extension = "." + document.filename.rsplit(".", 1)[-1].lower()
         content = document.stream.read(1024)

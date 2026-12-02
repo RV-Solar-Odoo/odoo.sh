@@ -27,6 +27,10 @@ The Tax Exemption tab keeps Tax Exempt?, the reason, and Approved, plus a Certif
 (Missing / Not reviewed yet / Reviewed). **Grant Tax Exemption** needs a reviewed certificate,
 and copies it to the contact's Tax Exemption Certificate field.
 
+On the dealer application, ticking Tax Exempt asks for a reason only. The certificate upload is
+optional there (an uploaded one must be a PDF, JPG, PNG or BMP); a lead sent without it shows
+the certificate as Missing until staff add it.
+
 ## Create Dealer Account
 
 Copies reviewed documents to the dealer's company contact (its Files), named
@@ -126,3 +130,4 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   (models/application_form_cleanup.py) strips the saved layout from website form pages. The layout follows the
   form's label position (beside or above the boxes). Classes are o_int_appaddr_*, apart from the portal's
   o_int_addr_*.
+- 2026-12-01: The exemption certificate is no longer required to send the dealer application with Tax Exempt ticked. It is collected before Grant Tax Exemption, which already requires it (SPEC decision 57).
