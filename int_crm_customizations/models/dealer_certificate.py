@@ -14,6 +14,7 @@ CERT_TYPES = [
     ("other", "Other"),
 ]
 STATUSES = [
+    ("needs_details", "Needs Details"),
     ("pending_review", "Pending Review"),
     ("valid", "Valid"),
     ("expiring", "Expiring Soon"),
@@ -22,6 +23,12 @@ STATUSES = [
     ("rejected", "Rejected"),
 ]
 CURRENT = ("valid", "expiring")
+# Waiting on the dealer (details) or on staff (review): one of these per dealer, type and state.
+WAITING = ("needs_details", "pending_review")
+# My Portal → Documents shows one panel per type, in this order. Other is listed under Other Documents.
+PANEL_TYPES = ("business_license", "resale", "sales_tax_exemption")
+# Application upload labels (int.lead.document.label codes) that become certificates on approval.
+LABEL_CERT_TYPES = {"business_license": "business_license", "tax_certificate": "sales_tax_exemption"}
 # Statuses a dealer can replace from My Portal.
 REPLACEABLE = ("valid", "expiring", "expired")
 # Approving one of these also refreshes the contact's Tax Exemption Certificate file.
@@ -95,6 +102,10 @@ class IntDealerCertificate(models.Model):
     )
     replaces_id = fields.Many2one("int.dealer.certificate", string="Replaces", readonly=True, index=True, ondelete="set null")
     replaced_by_id = fields.Many2one("int.dealer.certificate", string="Replaced By", readonly=True, ondelete="set null")
+    lead_document_id = fields.Many2one(
+        "int.lead.document", string="From Application", readonly=True, index=True, ondelete="set null",
+        help="The application upload this certificate was made from when the dealer account was created.",
+    )
     submitted_by_id = fields.Many2one("res.users", string="Submitted By", readonly=True, default=lambda self: self.env.user)
     reviewed_by_id = fields.Many2one("res.users", string="Reviewed By", readonly=True)
     reviewed_on = fields.Datetime(readonly=True)
@@ -115,9 +126,9 @@ class IntDealerCertificate(models.Model):
 
     @api.constrains("status", "partner_id", "company_id", "cert_type", "state_id")
     def _check_one_current(self):
-        """One current and one pending certificate per dealer, type and state. Other is not limited."""
+        """One current and one waiting certificate per dealer, type and state. Other is not limited."""
         for cert in self.filtered(lambda item: item.cert_type != "other"):
-            for group in (CURRENT, ("pending_review",)):
+            for group in (CURRENT, WAITING):
                 if cert.status not in group:
                     continue
                 clash = self.search_count([
@@ -162,7 +173,9 @@ class IntDealerCertificate(models.Model):
 
     @api.model
     def _int_dealer_certificates(self, partner, company):
-        """What My Portal → Documents lists for the dealer: everything not replaced or rejected."""
+        """What My Portal → Documents lists for the dealer: everything not replaced or rejected.
+
+        Built from the dealer's own commercial partner and company before sudo."""
         commercial = partner.commercial_partner_id
         return self.sudo().search([
             ("partner_id", "=", commercial.id),
@@ -193,23 +206,19 @@ class IntDealerCertificate(models.Model):
             cert_type, state = replaces.cert_type, replaces.state_id
         else:
             cert_type = values.get("cert_type")
-            if cert_type not in dict(CERT_TYPES):
+            if cert_type not in PANEL_TYPES:
                 raise UserError(self.env._("Choose a certificate type."))
             state = self.env["res.country.state"]
             if str(values.get("state_id") or "").isdigit():
                 state = state.browse(int(values["state_id"])).exists()
-            if cert_type != "other":
-                current = self._int_dealer_certificates(commercial, company).filtered(
-                    lambda cert: cert.cert_type == cert_type and cert.state_id == state
-                )
-                if current:
-                    raise UserError(self.env._(
-                        "You already have this certificate for that state. Use Replace on it instead."
-                    ))
-        issue_date = self._int_parse_date(values.get("issue_date"))
-        expiration_date = self._int_parse_date(values.get("expiration_date"))
-        if issue_date and expiration_date and expiration_date < issue_date:
-            raise UserError(self.env._("The expiration date is before the issue date."))
+            current = self._int_dealer_certificates(commercial, company).filtered(
+                lambda cert: cert.cert_type == cert_type and cert.state_id == state
+            )
+            if current:
+                raise UserError(self.env._(
+                    "You already have this certificate for that state. Use Replace on it instead."
+                ))
+        issue_date, expiration_date = self._int_parse_dates(values)
         attachment = self.env["ir.attachment"].sudo().create({
             "name": filename,
             "raw": content,
@@ -231,6 +240,49 @@ class IntDealerCertificate(models.Model):
             replaces.replaced_by_id = cert
         cert._int_request_review(user)
         return cert
+
+    def _int_portal_details(self, user, values, filename=None, content=None):
+        """The dealer fills in a certificate made from their application (Needs Details):
+        issuing state, number and dates, and optionally a newer file. It then waits for review."""
+        self.ensure_one()
+        if not user.int_portal_can("manage_certificates"):
+            raise AccessError(self.env._("You can't change certificates for this account."))
+        cert = self.sudo()
+        if cert.partner_id != user.partner_id.commercial_partner_id:
+            raise AccessError(self.env._("That certificate isn't on your account."))
+        if cert.status != "needs_details":
+            raise UserError(self.env._("That certificate already has its details."))
+        state = self.env["res.country.state"]
+        if str(values.get("state_id") or "").isdigit():
+            state = state.browse(int(values["state_id"])).exists()
+        issue_date, expiration_date = self._int_parse_dates(values)
+        if filename or content:
+            int_check_document(self.env, filename, content)
+        vals = {
+            "state_id": state.id,
+            "cert_number": (values.get("cert_number") or "").strip()[:64] or False,
+            "issue_date": issue_date,
+            "expiration_date": expiration_date,
+            "status": "pending_review",
+            "submitted_by_id": user.id,
+        }
+        if content:
+            vals["attachment_id"] = self.env["ir.attachment"].sudo().create({
+                "name": filename,
+                "raw": content,
+                "res_model": self._name,
+                "res_id": cert.id,
+            }).id
+        cert.write(vals)
+        cert._int_request_review(user)
+        return cert
+
+    def _int_parse_dates(self, values):
+        issue_date = self._int_parse_date(values.get("issue_date"))
+        expiration_date = self._int_parse_date(values.get("expiration_date"))
+        if issue_date and expiration_date and expiration_date < issue_date:
+            raise UserError(self.env._("The expiration date is before the issue date."))
+        return issue_date, expiration_date
 
     def _int_parse_date(self, value):
         if not value:
@@ -290,7 +342,7 @@ class IntDealerCertificate(models.Model):
     def action_approve(self):
         self._int_check_reviewer()
         for cert in self:
-            if cert.status != "pending_review":
+            if cert.status not in WAITING:
                 raise UserError(self.env._("Only a certificate waiting for review can be approved."))
             old = cert.replaces_id
             if old and old.status in REPLACEABLE:
@@ -308,7 +360,7 @@ class IntDealerCertificate(models.Model):
     def action_reject(self):
         self._int_check_reviewer()
         for cert in self:
-            if cert.status != "pending_review":
+            if cert.status not in WAITING:
                 raise UserError(self.env._("Only a certificate waiting for review can be rejected."))
             if not (cert.review_note or "").strip():
                 raise UserError(self.env._("Write a rejection note first. It's emailed to the dealer."))
@@ -349,13 +401,8 @@ class IntDealerCertificate(models.Model):
     # Emails and reminders
 
     def _int_dealer_recipients(self):
-        """Owner and Accountant logins with an email, else the company contact's email."""
         self.ensure_one()
-        partner = self.partner_id
-        users = partner._int_portal_family_users().filtered(
-            lambda user: user.active and user.int_portal_role_value() in ("owner", "accountant")
-        )
-        return users.partner_id.filtered("email") or partner.filtered("email")
+        return self.partner_id._int_document_recipients()
 
     def _int_send(self, template_xmlid):
         template = self.env.ref(template_xmlid).sudo()

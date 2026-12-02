@@ -74,19 +74,35 @@ and download. Permissions come from the table in Contacts Customizations: `view_
 `/my/documents/file/<kind>/<id>` only when they belong to the logged-in dealer; anything else is a 404.
 Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
 
+- **Certificates** (`int.dealer.certificate`) show as three panels: Business License, Resale Certificate and
+  Sales Tax Exemption (`PANEL_TYPES`). Each lists one certificate per issuing state with its preview, status,
+  number and dates, and has its own upload form when empty ("+ Add Another State" once it has one). Added or
+  replaced from the portal, a certificate is Pending Review, with an activity for the dealer's salesperson (or the
+  Certificate Reviewer in Settings). A replaced certificate stays valid until staff **Approve** the new one, then
+  it becomes Replaced. **Reject** needs a note, which is emailed to the dealer's Owner and Accountant logins.
+  Staff find them under CRM → Sales → Dealer Certificates and on the contact's Certificates button. Approving a
+  tax or resale certificate for a tax-exempt contact also refreshes the contact's Tax Exemption Certificate file;
+  exemption itself stays a staff decision. Older certificates of type Other are listed under Other Documents.
+- **From the application:** Create Dealer Account (`crm.lead._int_documents_to_certificates`) copies the newest
+  Business License and Tax Exemption Certificate uploads into the panels as **Needs Details** (`lead_document_id`
+  points back at the upload), with the business address's state and the license number typed on the application
+  (Studio field `x_studio_business_license_number`, read only when it exists). The dealer adds the number and
+  dates with Save Details and it becomes Pending Review. Staff may approve or reject either status. Skipped when
+  the dealer already has that type. The empty Resale panel shows the application's resale number
+  (`x_studio_resale_certificate_number`) and fills it into the form.
+- **Other Documents** (`int.dealer.document`): the dealer uploads anything else with a short description; staff
+  get a to-do and a note on the contact, and find them under CRM → Sales → Dealer Documents and on the contact's
+  Documents button (Mark Reviewed). Saving a new one there **without a file** is a request: the Owner and
+  Accountant logins get an email (template "Dealer Document: Requested") and the request shows at the top of
+  Other Documents with an Upload button. A file staff upload themselves is Reviewed.
 - **Application Documents** are read live from the Documents tab of the dealer's leads (leads whose contact
-  belongs to the dealer, for the website's company), grouped by the same labels. Nothing is copied.
-  **Replace** adds a new, unreviewed document on the same lead under the same label (`int_replaces_id`),
-  with a chatter note and a review activity for the lead's salesperson. The dealer then sees the new file
-  with Pending Review; staff see both.
-- **Certificates** (`int.dealer.certificate`): type (Resale, Sales Tax Exemption, Business License, Other),
-  issuing state, number, issue and expiration dates, the file, and a status. Added or replaced from the
-  portal, a certificate is Pending Review, with an activity for the dealer's salesperson (or the
-  Certificate Reviewer in Settings). A replaced certificate stays valid until staff **Approve** the new
-  one, then it becomes Replaced. **Reject** needs a note, which is emailed to the dealer's Owner and
-  Accountant logins. Staff find them under CRM → Sales → Dealer Certificates and on the contact's
-  Certificates button. Approving a tax or resale certificate for a tax-exempt contact also refreshes the
-  contact's Tax Exemption Certificate file; exemption itself stays a staff decision.
+  belongs to the dealer, for the website's company), shown as tiles: a preview, the label it was uploaded under,
+  the file name, View, Download and Replace. Files that became certificates are left out. **Replace** adds a new,
+  unreviewed document on the same lead under the same label (`int_replaces_id`), with a chatter note and a review
+  activity for the lead's salesperson.
+- **Previews:** images are served small (`?thumb=1`, 480 px); PDFs are drawn by
+  `static/src/interactions/document_preview.js` with Odoo's own pdf.js (`/web/static/lib/pdfjs`); anything else,
+  or a PDF that can't be read, shows a file icon.
 - **Reminders** (daily job "Dealer Certificates: Reminders and Expiry"): an email at each threshold in
   Settings (60, 30 and 7 days by default), once each, then Expired the day after the expiration date,
   with an email to the dealer and an activity for staff. Ordering isn't blocked (SPEC decision 16).
@@ -113,7 +129,8 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
 - 2026-11-25: a pending replacement may sit beside the current certificate, so the limit is one current
   and one pending certificate per dealer, type and state (SPEC decision 40). Other is not limited.
 - 2026-11-25: no backfill of certificate records for existing dealers. Their application files already
-  show under Application Documents.
+  show under Application Documents. Superseded 2026-12-02: the 19.0.1.11.0 migration maps the business license
+  and exemption certificate of dealers who have a login (SPEC decision 58).
 - 2026-11-27: Create Dealer Account on a lead with no contact now creates the company and the person, as
   converting the lead does, instead of one bare contact with only a name and email.
 - 2026-11-27: State is a typed box, not Odoo's State field, which would list every state in the world.
@@ -133,3 +150,7 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   form's label position (beside or above the boxes). Classes are o_int_appaddr_*, apart from the portal's
   o_int_addr_*.
 - 2026-12-01: The exemption certificate is no longer required to send the dealer application with Tax Exempt ticked. Staff collect it when they need it; Grant Tax Exemption doesn't require it either (SPEC decision 57).
+- 2026-12-02: one panel per certificate type instead of the Add Certificate type dropdown (Ian). The
+  application's business license and exemption certificate are copied (not moved) into the panels so the lead
+  keeps its files, and they leave the Application Documents list so they don't show twice. "Other" moved to a
+  separate Other Documents area with staff requests (SPEC decision 58).

@@ -11,7 +11,7 @@
                 <field name="cert_number"/>
                 <field name="expiration_date"/>
                 <field name="status" widget="badge"
-                       decoration-warning="status in ('pending_review', 'expiring')"
+                       decoration-warning="status in ('needs_details', 'pending_review', 'expiring')"
                        decoration-success="status == 'valid'"
                        decoration-danger="status == 'expired'"/>
                 <field name="company_id" groups="base.group_multi_company"/>
@@ -26,12 +26,12 @@
             <form>
                 <header>
                     <button name="action_approve" type="object" string="Approve" class="btn-primary"
-                            invisible="status != 'pending_review'"
+                            invisible="status not in ('needs_details', 'pending_review')"
                             groups="sales_team.group_sale_manager,account.group_account_invoice"/>
                     <button name="action_reject" type="object" string="Reject"
-                            invisible="status != 'pending_review'"
+                            invisible="status not in ('needs_details', 'pending_review')"
                             groups="sales_team.group_sale_manager,account.group_account_invoice"/>
-                    <field name="status" widget="statusbar" statusbar_visible="pending_review,valid,expiring,expired"/>
+                    <field name="status" widget="statusbar" statusbar_visible="needs_details,pending_review,valid,expiring,expired"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -64,10 +64,11 @@
                         <group string="History">
                             <field name="replaces_id"/>
                             <field name="replaced_by_id"/>
+                            <field name="lead_document_id" invisible="not lead_document_id"/>
                         </group>
                     </group>
                     <field name="review_note" placeholder="Rejection note: why it can't be accepted. It's emailed to the dealer."
-                           readonly="status != 'pending_review'"/>
+                           readonly="status not in ('needs_details', 'pending_review')"/>
                 </sheet>
                 <chatter/>
             </form>
@@ -82,6 +83,7 @@
                 <field name="partner_id"/>
                 <field name="cert_number"/>
                 <field name="state_id"/>
+                <filter name="needs_details" string="Needs Details" domain="[('status', '=', 'needs_details')]"/>
                 <filter name="pending" string="Pending Review" domain="[('status', '=', 'pending_review')]"/>
                 <filter name="expiring" string="Expiring Soon" domain="[('status', '=', 'expiring')]"/>
                 <filter name="expired" string="Expired" domain="[('status', '=', 'expired')]"/>

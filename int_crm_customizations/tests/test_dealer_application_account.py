@@ -1,3 +1,5 @@
+import base64
+
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
@@ -172,3 +174,28 @@ class TestDealerApplicationAccount(TransactionCase):
         users = Users.search(Users._get_login_domain(email_normalize(partner.email)))
         self.assertEqual(users.partner_id, partner)
         self.assertEqual(len(users), 1)
+
+    def test_invite_puts_the_application_files_into_certificates(self):
+        company = self.env.company
+        pricelist = self._pricelist("Invite Files", company)
+        lead = self._lead("invite-files@example.com", company)
+        Label = self.env["int.lead.document.label"]
+        pdf = base64.b64encode(b"%PDF-1.4\n%%EOF\n")
+        for code, name in (("business_license", "license.pdf"), ("tax_certificate", "exempt.pdf"), ("storefront", "front.pdf")):
+            self.env["int.lead.document"].with_context(int_document_no_log=True).create({
+                "lead_id": lead.id, "label_id": Label._int_by_code(code).id, "upload": pdf, "upload_name": name,
+            })
+        self._invite(lead, pricelist, company)
+        commercial = lead.partner_id.commercial_partner_id
+        certs = self.env["int.dealer.certificate"].search([("partner_id", "=", commercial.id)])
+        self.assertEqual(sorted(certs.mapped("cert_type")), ["business_license", "sales_tax_exemption"])
+        self.assertEqual(set(certs.mapped("status")), {"needs_details"})
+        self.assertEqual(sorted(certs.mapped("file_name")), ["exempt.pdf", "license.pdf"])
+        # Copies: the lead keeps its own files.
+        self.assertFalse(certs.attachment_id & lead.int_document_ids.attachment_id)
+        shown = commercial._int_application_documents(company)
+        self.assertEqual(shown.mapped("name"), ["front.pdf"])
+
+        self._invite(lead, pricelist, company)
+        self.assertEqual(self.env["int.dealer.certificate"].search_count([("partner_id", "=", commercial.id)]), 2)
+

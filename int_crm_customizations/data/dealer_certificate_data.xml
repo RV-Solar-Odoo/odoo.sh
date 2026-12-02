@@ -33,6 +33,24 @@
             </field>
         </record>
 
+        <record id="mail_dealer_document_request" model="mail.template">
+            <field name="name">Dealer Document: Requested</field>
+            <field name="model_id" ref="model_int_dealer_document"/>
+            <field name="subject">Please upload: {{ object.name }}</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="auto_delete" eval="True"/>
+            <field name="body_html" type="html">
+<div>
+    <p>Hello,</p>
+    <p>We need a document from you: <strong t-out="object.name"/>.</p>
+    <p t-if="object.request_note" t-out="object.request_note"/>
+    <p>Please upload it in My Portal → Documents, under Other Documents.</p>
+    <p><a t-attf-href="{{ object.get_base_url() }}/my/documents#int_documents_other" style="display: inline-block; padding: 8px 16px; background-color: #0a57a6; color: #ffffff; text-decoration: none; border-radius: 4px;">Upload Document</a></p>
+    <p>Thank you,<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
         <record id="mail_cert_rejected" model="mail.template">
             <field name="name">Dealer Certificate: Not Accepted</field>
             <field name="model_id" ref="model_int_dealer_certificate"/>

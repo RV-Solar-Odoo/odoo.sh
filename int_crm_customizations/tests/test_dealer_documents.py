@@ -1,7 +1,8 @@
 import base64
 from datetime import timedelta
+from unittest.mock import patch
 
-from odoo import Command, fields
+from odoo import Command, fields, http
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, TransactionCase, tagged
 
@@ -192,11 +193,16 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
     def test_uploads_are_checked(self):
         with self.assertRaises(UserError):
             self.env["int.dealer.certificate"]._int_portal_submit(
-                self.owner, self.company, {"cert_type": "other"}, "cert.pdf", b"not a pdf at all",
+                self.owner, self.company, {"cert_type": "resale"}, "cert.pdf", b"not a pdf at all",
             )
         with self.assertRaises(UserError):
             self.env["int.dealer.certificate"]._int_portal_submit(
-                self.owner, self.company, {"cert_type": "other"}, "cert.exe", PDF,
+                self.owner, self.company, {"cert_type": "resale"}, "cert.exe", PDF,
+            )
+        # Other isn't a panel; those files go under Other Documents.
+        with self.assertRaises(UserError):
+            self.env["int.dealer.certificate"]._int_portal_submit(
+                self.owner, self.company, {"cert_type": "other"}, "cert.pdf", PDF,
             )
         with self.assertRaises(AccessError):
             self.dealer._int_portal_set_logo(self.accountant, "logo.png", PNG)
@@ -210,6 +216,75 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         cert = self._submit(self.owner, cert_type="sales_tax_exemption")
         cert.with_user(self.manager).action_approve()
         self.assertEqual(self.dealer.with_company(self.company).x_tax_exemption_document_filename, "cert.pdf")
+
+    def test_application_files_become_certificates_the_dealer_completes(self):
+        self.dealer.state_id = self.utah
+        exempt_label = self.env["int.lead.document.label"]._int_by_code("tax_certificate")
+        exempt_doc = self._lead_document(self.lead, exempt_label, "exempt.pdf")
+        Lead = self.registry["crm.lead"]
+        numbers = {"business_license": "BL-77"}
+        with patch.object(Lead, "_int_application_number", lambda lead, cert_type: numbers.get(cert_type, "")):
+            certs = self.lead._int_documents_to_certificates(self.dealer, self.company)
+        license_cert = certs.filtered(lambda cert: cert.cert_type == "business_license")
+        exempt_cert = certs.filtered(lambda cert: cert.cert_type == "sales_tax_exemption")
+        self.assertEqual((license_cert.lead_document_id, exempt_cert.lead_document_id), (self.license_doc, exempt_doc))
+        self.assertEqual((license_cert.cert_number, exempt_cert.cert_number), ("BL-77", False))
+        self.assertEqual(certs.state_id, self.utah)
+        self.assertEqual(set(certs.mapped("status")), {"needs_details"})
+        # Shown in Certificates, so no longer under Application Documents.
+        self.assertFalse(self.dealer._int_application_documents(self.company))
+        self.assertFalse(self.lead._int_documents_to_certificates(self.dealer, self.company))
+
+        values = {"state_id": str(self.utah.id), "cert_number": "EX-1", "issue_date": "2026-11-20"}
+        with self.assertRaises(AccessError):
+            exempt_cert._int_portal_details(self.buyer, values)
+        with self.assertRaises(AccessError):
+            exempt_cert._int_portal_details(self.other_owner, values)
+        exempt_cert._int_portal_details(self.accountant, values)
+        self.assertEqual((exempt_cert.status, exempt_cert.cert_number), ("pending_review", "EX-1"))
+        self.assertEqual(str(exempt_cert.issue_date), "2026-11-20")
+        self.assertTrue(exempt_cert.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        with self.assertRaises(UserError):
+            exempt_cert._int_portal_details(self.owner, values)
+        # Staff can still approve one the dealer hasn't completed.
+        license_cert.with_user(self.manager).action_approve()
+        self.assertEqual(license_cert.status, "valid")
+
+    def test_dealer_uploads_other_documents_and_answers_requests(self):
+        Document = self.env["int.dealer.document"]
+        with self.assertRaises(AccessError):
+            Document._int_portal_upload(self.buyer, self.company, "W-9", "w9.pdf", PDF)
+        with self.assertRaises(UserError):
+            Document._int_portal_upload(self.owner, self.company, "  ", "w9.pdf", PDF)
+        with self.assertRaises(UserError):
+            Document._int_portal_upload(self.owner, self.company, "W-9", "w9.exe", PDF)
+        w9 = Document._int_portal_upload(self.owner, self.company, "W-9", "w9.pdf", PDF)
+        self.assertEqual((w9.status, w9.partner_id, w9.file_name), ("received", self.dealer, "w9.pdf"))
+        self.assertTrue(w9.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        w9.with_user(self.manager).action_mark_reviewed()
+        self.assertEqual(w9.status, "reviewed")
+        self.assertFalse(w9.activity_ids)
+
+        request = Document.with_user(self.manager).create({
+            "name": "Certificate of Insurance", "partner_id": self.owner.partner_id.id, "request_note": "For net terms",
+        })
+        self.assertEqual((request.status, request.partner_id, request.requested_by_id), ("requested", self.dealer, self.manager))
+        mail = self.env["mail.mail"].search([("model", "=", request._name), ("res_id", "=", request.id)])
+        self.assertIn(self.owner.partner_id, mail.recipient_ids)
+        self.assertIn("/my/documents", mail.body_html)
+        with self.assertRaises(AccessError):
+            Document._int_portal_upload(self.other_owner, self.company, "", "coi.pdf", PDF, request_id=request.id)
+        Document._int_portal_upload(self.accountant, self.company, "", "coi.pdf", PDF, request_id=request.id)
+        self.assertEqual((request.status, request.file_name, request.submitted_by_id), ("received", "coi.pdf", self.accountant))
+        with self.assertRaises(UserError):
+            Document._int_portal_upload(self.owner, self.company, "", "coi.pdf", PDF, request_id=request.id)
+        self.assertEqual(Document._int_dealer_documents(self.dealer, self.company), request | w9)
+        self.assertEqual(self.dealer.int_dealer_document_count, 2)
+
+        staff = Document.with_user(self.manager).create({
+            "name": "Signed credit app", "partner_id": self.dealer.id, "upload": base64.b64encode(PDF), "upload_name": "credit.pdf",
+        })
+        self.assertEqual((staff.status, staff.file_name), ("reviewed", "credit.pdf"))
 
 
 @tagged("post_install", "-at_install")
@@ -258,3 +333,26 @@ class TestDealerDocumentsPortal(DealerDocumentsCommon, HttpCase):
         page = self.url_open("/my/documents", allow_redirects=False)
         self.assertIn(page.status_code, (302, 303))
         self.assertEqual(self.url_open(f"/my/documents/file/application/{self.license_doc.id}").status_code, 404)
+
+    def test_panels_previews_and_other_documents(self):
+        image = self.env["int.dealer.document"]._int_portal_upload(self.owner, self.company, "Logo sheet", "sheet.png", PNG)
+        other = self.env["int.dealer.document"]._int_portal_upload(self.other_owner, self.company, "W-9", "w9.pdf", PDF)
+        self.authenticate(self.owner.login, self.owner.login)
+        page = self.url_open("/my/documents")
+        for text in ("Business License", "Resale Certificate", "Sales Tax Exemption", "Other Documents", "Logo sheet"):
+            self.assertIn(text, page.text)
+        self.assertIn('action="/my/documents/other"', page.text)
+        self.assertIn(f'data-src="/my/documents/file/application/{self.license_doc.id}"', page.text)
+        thumb = self.url_open(f"/my/documents/file/other/{image.id}?thumb=1")
+        self.assertEqual(thumb.status_code, 200)
+        self.assertTrue(thumb.headers["Content-Type"].startswith("image/"))
+        self.assertEqual(self.url_open(f"/my/documents/file/other/{other.id}").status_code, 404)
+
+        response = self.url_open("/my/documents/other", data={
+            "csrf_token": http.Request.csrf_token(self),
+            "description": "Insurance",
+        }, files={"file": ("coi.pdf", PDF, "application/pdf")}, allow_redirects=False)
+        self.assertIn(response.status_code, (302, 303))
+        self.assertIn("done=document", response.headers["Location"])
+        self.assertTrue(self.env["int.dealer.document"].search([("partner_id", "=", self.dealer.id), ("name", "=", "Insurance")]))
+
