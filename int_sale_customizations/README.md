@@ -36,8 +36,9 @@ Depends on Victron Stock (backorder lines) and Shippo Customizations (shipping q
 
 Staff (Sales users and up) see what each dealer pricelist charges for a product, for quoting on the phone. Tick **Show on Products** on a pricelist (Sales → Products → Pricelists) and it shows:
 
-- on the product form, under MAP, as **Dealer Prices**: one line per ticked pricelist with its name and price;
-- in the product list, as the optional **Dealer Prices** column (off by default; turn it on from the column picker).
+- on every product form (Sales, Inventory, Purchase: they share `product.product_template_form_view`), under MAP, as **Dealer Prices**: one line per ticked pricelist with its name and price;
+- on the product variant form, with that variant's own price;
+- in the product and product variant lists, as the optional **Dealer Prices** column (off by default; turn it on from the column picker).
 
 Prices are calculated live by the pricelist for 1 unit, the same way checkout prices a dealer's cart, so changing a pricelist's percentage changes every product at once. Only pricelists for the current company or shared ones show. When a product's variants are priced differently, the form lists a price per variant and the list column shows the range. Nothing shows on the website.
 

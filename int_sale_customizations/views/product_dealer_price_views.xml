@@ -12,13 +12,15 @@
         </field>
     </record>
 
-    <!-- Product form: Dealer Prices under MAP (MAP comes from int_inventory_customizations). -->
+    <!-- Every product form (Sales, Inventory, Purchase, variants) is built on product_template_form_view.
+         Dealer Prices go after Taxes; on the template form MAP (int_inventory_customizations) lands
+         between them, so they show under MAP. -->
     <record id="product_template_form_dealer_prices" model="ir.ui.view">
         <field name="name">product.template.form.int.dealer.prices</field>
         <field name="model">product.template</field>
-        <field name="inherit_id" ref="int_inventory_customizations.product_template_form_customizations"/>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='map_price']" position="after">
+            <xpath expr="//div[@name='taxes_div']" position="after">
                 <field name="int_dealer_prices_html"
                        readonly="1"
                        groups="sales_team.group_sale_salesman"
@@ -34,6 +36,18 @@
         <field name="inherit_id" ref="product.product_template_tree_view"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='list_price']" position="after">
+                <field name="int_dealer_prices" optional="hide" groups="sales_team.group_sale_salesman"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Product variant list: the same optional column, priced for that variant. -->
+    <record id="product_product_list_dealer_prices" model="ir.ui.view">
+        <field name="name">product.product.list.int.dealer.prices</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_product_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='lst_price']" position="after">
                 <field name="int_dealer_prices" optional="hide" groups="sales_team.group_sale_salesman"/>
             </xpath>
         </field>
