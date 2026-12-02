@@ -1,4 +1,5 @@
 from odoo import Command
+from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -140,3 +141,36 @@ class TestDealerPrices(TransactionCase):
         ):
             arch = self.env[model].get_view(self.env.ref(view).id, "form")["arch"]
             self.assertIn("int_dealer_prices_html", arch, view)
+
+    def _set_columns(self):
+        """Dealer A in column 1, Dealer B in column 2; whatever the database had is cleared."""
+        self.env["product.pricelist"].with_context(active_test=False).search(
+            [("int_list_column", "!=", False)]
+        ).int_list_column = False
+        self.dealer_1.int_list_column = "1"
+        self.dealer_2.int_list_column = "2"
+
+    def test_each_pricelist_gets_its_own_list_column(self):
+        self._set_columns()
+        self.product.invalidate_recordset()
+        self.assertAlmostEqual(self.product.int_dealer_price_1, 70.0)
+        self.assertAlmostEqual(self.product.int_dealer_price_2, 60.0)
+        self.assertFalse(self.product.int_dealer_price_3)
+        variant = self.product.product_variant_id
+        variant.invalidate_recordset()
+        self.assertAlmostEqual(variant.int_dealer_price_1, 70.0)
+
+    def test_two_pricelists_cannot_share_a_column(self):
+        self._set_columns()
+        with self.assertRaises(ValidationError):
+            self.hidden.int_list_column = "1"
+        # Another company's pricelist may use the same column.
+        self.other.int_list_column = "1"
+
+    def test_list_columns_are_in_both_lists(self):
+        for model, view, field in (
+            ("product.template", "product.product_template_tree_view", "int_dealer_price_3"),
+            ("product.product", "product.product_product_tree_view", "int_dealer_price_3"),
+        ):
+            arch = self.env[model].get_view(self.env.ref(view).id, "list")["arch"]
+            self.assertIn(field, arch, view)
