@@ -1,8 +1,39 @@
 // My Portal → Documents: certificate panels, previews and the application file tiles.
 
+// The page and section cards stay white; the panels, rows and tiles inside are shaded so
+// they stand apart. A certificate panel's top edge shows what most needs attention.
+$o-int-doc-shade: #f6f8fa;
+$o-int-doc-line: #d3dade;
+
 .o_int_documents {
+    .o_int_cert_panel,
+    .o_int_doc_list,
+    .o_int_doc_tile {
+        background-color: $o-int-doc-shade;
+        border: 1px solid $o-int-doc-line;
+    }
+
+    .o_int_cert_panel {
+        border-top-width: 3px;
+    }
+
+    .o_int_tone_danger { border-top-color: $danger; }
+    .o_int_tone_warning { border-top-color: #e0a526; }
+    .o_int_tone_info { border-top-color: #6d8fd6; }
+    .o_int_tone_success { border-top-color: $success; }
+
     .o_int_cert_panel_empty {
-        border-style: dashed !important;
+        border-style: dashed;
+        border-top-style: solid;
+    }
+
+    .o_int_doc_list > li + li {
+        border-color: $o-int-doc-line !important;
+    }
+
+    .form-control,
+    .form-select {
+        background-color: #fff;
     }
 
     .o_int_cert_facts {
@@ -59,7 +90,7 @@
     .o_int_doc_preview_sm {
         width: 3rem;
         height: 3.75rem;
-        border: 1px solid $border-color;
+        border: 1px solid $o-int-doc-line;
         border-radius: 0.25rem;
 
         .fa {
@@ -82,7 +113,8 @@
 
     .o_int_doc_preview_tile {
         height: 8rem;
-        border-bottom: 1px solid $border-color;
+        border-bottom: 1px solid $o-int-doc-line;
+        background-color: #e4e9ec;
     }
 
     .o_int_doc_label {
