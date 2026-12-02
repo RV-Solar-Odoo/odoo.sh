@@ -107,9 +107,9 @@
                     <div class="card-body">
                         <h4 class="card-title">Certificates</h4>
                         <p class="text-muted">Our team checks every new or replacement file. A certificate you replace stays valid until we approve the new one.</p>
-                        <div class="row g-3">
+                        <div class="row g-3 align-items-start">
                             <div t-foreach="int_panels" t-as="int_panel" class="col-lg-4 col-md-6">
-                                <div t-attf-class="o_int_cert_panel o_int_tone_#{int_panel['tone']} h-100 rounded p-3 d-flex flex-column gap-3 #{'o_int_cert_panel_empty' if not int_panel['certs'] else ''}"
+                                <div t-attf-class="o_int_cert_panel o_int_tone_#{int_panel['tone']} rounded p-3 d-flex flex-column gap-3 #{'o_int_cert_panel_empty' if not int_panel['certs'] else ''}"
                                      t-attf-id="int_cert_panel_{{ int_panel['type'] }}">
                                     <div class="d-flex justify-content-between align-items-start gap-2">
                                         <h5 class="h6 mb-0" t-out="int_panel['title']"/>
@@ -196,7 +196,7 @@
                                         <t t-if="int_can_manage" t-call="int_crm_customizations.portal_certificate_add_form"/>
                                         <p t-else="" class="small text-muted mb-0">Not on file yet.</p>
                                     </t>
-                                    <details t-elif="int_can_manage" class="mt-auto">
+                                    <details t-elif="int_can_manage">
                                         <summary class="small">+ Add Another State</summary>
                                         <div class="mt-2"><t t-call="int_crm_customizations.portal_certificate_add_form"/></div>
                                     </details>
