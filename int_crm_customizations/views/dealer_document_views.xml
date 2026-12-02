@@ -6,13 +6,15 @@
         <field name="arch" type="xml">
             <list>
                 <field name="partner_id"/>
+                <field name="lead_id" optional="show"/>
                 <field name="name"/>
                 <field name="file_name"/>
                 <field name="submitted_on"/>
                 <field name="status" widget="badge"
                        decoration-info="status == 'received'"
                        decoration-warning="status == 'requested'"
-                       decoration-success="status == 'reviewed'"/>
+                       decoration-success="status == 'reviewed'"
+                       decoration-muted="status == 'cancelled'"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
         </field>
@@ -28,6 +30,8 @@
                             invisible="status != 'received'"/>
                     <button name="action_resend_request" type="object" string="Send Request Again"
                             invisible="status != 'requested' or not id"/>
+                    <button name="action_cancel_request" type="object" string="Cancel Request"
+                            invisible="status != 'requested' or not id"/>
                     <field name="status" widget="statusbar" invisible="not id"/>
                 </header>
                 <sheet>
@@ -42,13 +46,17 @@
                     </div>
                     <group>
                         <group>
-                            <field name="partner_id" readonly="id"/>
+                            <field name="partner_id" readonly="id" invisible="id and not partner_id"/>
+                            <field name="lead_id" readonly="1" invisible="not lead_id"/>
+                            <field name="channel" invisible="not id"/>
+                            <field name="link_expires_on" invisible="channel != 'link' or status != 'requested'"/>
                             <field name="name" placeholder="e.g. Certificate of Insurance"/>
                             <field name="request_note" placeholder="Optional: why you need it" invisible="id and status != 'requested'"/>
                         </group>
                         <group>
                             <field name="company_id" groups="base.group_multi_company" readonly="id"/>
                             <field name="attachment_id" invisible="not attachment_id" readonly="1"/>
+                            <field name="lead_document_id" invisible="not lead_document_id"/>
                             <field name="upload_name" invisible="1"/>
                             <field name="upload" filename="upload_name" string="File" invisible="attachment_id"/>
                         </group>
@@ -70,6 +78,31 @@
         </field>
     </record>
 
+    <!-- Request Document, opened from a lead or opportunity. Saving sends the request. -->
+    <record id="int_dealer_document_view_form_request" model="ir.ui.view">
+        <field name="name">int.dealer.document.form.request</field>
+        <field name="model">int.dealer.document</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <form>
+                <p class="text-muted">
+                    An approved dealer with a login gets it in My Portal → Documents. Anyone else gets an email
+                    with a private upload link that works for 30 days; the file lands on this lead's Documents tab.
+                </p>
+                <group>
+                    <field name="lead_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="name" string="What do you need?" placeholder="e.g. Certificate of Insurance"/>
+                    <field name="request_note" string="Note" placeholder="Optional: why you need it"/>
+                </group>
+                <footer>
+                    <button string="Send Request" special="save" class="btn-primary"/>
+                    <button string="Discard" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
     <record id="int_dealer_document_view_search" model="ir.ui.view">
         <field name="name">int.dealer.document.search</field>
         <field name="model">int.dealer.document</field>
@@ -79,6 +112,7 @@
                 <field name="name"/>
                 <filter name="new" string="New" domain="[('status', '=', 'received')]"/>
                 <filter name="requested" string="Requested" domain="[('status', '=', 'requested')]"/>
+                <filter name="not_cancelled" string="Not Cancelled" domain="[('status', '!=', 'cancelled')]"/>
                 <group>
                     <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
                     <filter name="group_partner" string="Dealer" context="{'group_by': 'partner_id'}"/>

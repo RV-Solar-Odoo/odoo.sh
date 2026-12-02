@@ -95,6 +95,14 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   Documents button (Mark Reviewed). Saving a new one there **without a file** is a request: the Owner and
   Accountant logins get an email (template "Dealer Document: Requested") and the request shows at the top of
   Other Documents with an Upload button. A file staff upload themselves is Reviewed.
+- **Request Document** (button on the lead/opportunity form, `crm.lead.action_int_request_document`): the
+  salesperson names what they need and adds an optional note. An approved dealer with an active portal login
+  (`int.dealer.document._int_is_portal_dealer`) gets it in Other Documents as above (channel My Portal). Anyone
+  else gets an emailed private link, `/dealer-documents/upload/<id>/<token>` (channel Upload Link): no sign-in,
+  one upload, valid 30 days (`LINK_DAYS`). The file is filed on the lead's Documents tab under a label named after
+  the request (`_int_for_form_field`, so "Business License" reuses that label). Send Request Again issues a new
+  link; Cancel Request closes it. Requests show under the lead's Documents tab, with Send Again, Cancel and Mark
+  Reviewed; marking a link upload reviewed also marks its lead document reviewed.
 - **Application Documents** are read live from the Documents tab of the dealer's leads (leads whose contact
   belongs to the dealer, for the website's company), shown as tiles: a preview, the label it was uploaded under,
   the file name, View, Download and Replace. Files that became certificates are left out. **Replace** adds a new,
@@ -154,3 +162,9 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   application's business license and exemption certificate are copied (not moved) into the panels so the lead
   keeps its files, and they leave the Application Documents list so they don't show twice. "Other" moved to a
   separate Other Documents area with staff requests (SPEC decision 58).
+- 2026-12-02: Request Document lives on the lead/opportunity, where staff review applications (Ian). The route is
+  decided by whether the contact can use My Portal → Documents (approved dealer with a login), not by whether they
+  have a login: a retail or pending login can't see that page. Everyone else gets a private 30-day link, and the
+  file goes on the lead so it is with the rest of the application (SPEC decision 59). The token is only readable
+  by administrators. The request email template is recreated by the 19.0.1.12.0 pre-migration because it sits in
+  a noupdate block.
