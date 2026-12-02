@@ -1,7 +1,12 @@
 from markupsafe import Markup
 
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 from odoo.tools.misc import format_amount
+
+
+# Optional product list columns a pricelist can fill. The label is the column title.
+LIST_COLUMNS = [("1", "Dealer 1"), ("2", "Dealer 2"), ("3", "Dealer 3")]
 
 
 class ProductPricelist(models.Model):
@@ -9,9 +14,38 @@ class ProductPricelist(models.Model):
 
     int_show_on_products = fields.Boolean(
         string="Show on Products",
-        help="Show what this pricelist charges (for 1 unit) under Dealer Prices on the product form, "
-             "and in the Dealer Prices column of the product list.",
+        help="Show what this pricelist charges (for 1 unit) under Dealer Prices on the product form.",
     )
+    int_list_column = fields.Selection(
+        LIST_COLUMNS,
+        string="Product List Column",
+        help="Gives this pricelist its own optional column in the product lists, under this name. "
+             "Turn it on from the list's column picker.",
+    )
+
+    @api.constrains("int_list_column", "company_id")
+    def _check_int_list_column(self):
+        for pricelist in self.filtered("int_list_column"):
+            domain = [("id", "!=", pricelist.id), ("int_list_column", "=", pricelist.int_list_column)]
+            if pricelist.company_id:
+                # A shared pricelist shows for every company, so it clashes too.
+                domain += ["|", ("company_id", "=", False), ("company_id", "=", pricelist.company_id.id)]
+            clash = self.search(domain, limit=1)
+            if clash:
+                raise ValidationError(self.env._(
+                    "%(other)s already uses the %(column)s column. Pick another column or clear it there first.",
+                    other=clash.display_name,
+                    column=dict(LIST_COLUMNS)[pricelist.int_list_column],
+                ))
+
+    @api.model
+    def _int_list_column_pricelists(self):
+        """{column key: pricelist} for the current company (or shared)."""
+        pricelists = self.search([
+            ("int_list_column", "!=", False),
+            ("company_id", "in", [self.env.company.id, False]),
+        ])
+        return {pl.int_list_column: pl for pl in pricelists}
 
 
 class ProductTemplate(models.Model):
@@ -28,6 +62,30 @@ class ProductTemplate(models.Model):
         sanitize=False,
         groups="sales_team.group_sale_salesman",
     )
+
+    int_dealer_price_1 = fields.Monetary(
+        string="Dealer 1", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+    int_dealer_price_2 = fields.Monetary(
+        string="Dealer 2", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+    int_dealer_price_3 = fields.Monetary(
+        string="Dealer 3", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+
+    def _compute_int_dealer_price_columns(self):
+        """The 1-unit price of the pricelist set on each list column; the lowest variant price
+        when a product's variants are priced differently."""
+        templates = self.filtered("id")
+        columns = self.env["product.pricelist"]._int_list_column_pricelists() if templates else {}
+        prices = {key: pl._get_products_price(templates.product_variant_ids, 1.0) for key, pl in columns.items()}
+        for template in self:
+            for key, _label in LIST_COLUMNS:
+                amounts = [prices[key][v.id] for v in template.product_variant_ids if key in prices and v.id in prices[key]]
+                template[f"int_dealer_price_{key}"] = min(amounts) if amounts else False
 
     def _int_dealer_pricelists(self):
         """Pricelists ticked Show on Products, for the current company or shared."""
@@ -89,6 +147,27 @@ class ProductProduct(models.Model):
         sanitize=False,
         groups="sales_team.group_sale_salesman",
     )
+
+    int_dealer_price_1 = fields.Monetary(
+        string="Dealer 1", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+    int_dealer_price_2 = fields.Monetary(
+        string="Dealer 2", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+    int_dealer_price_3 = fields.Monetary(
+        string="Dealer 3", currency_field="currency_id",
+        compute="_compute_int_dealer_price_columns", groups="sales_team.group_sale_salesman",
+    )
+
+    def _compute_int_dealer_price_columns(self):
+        variants = self.filtered("id")
+        columns = self.env["product.pricelist"]._int_list_column_pricelists() if variants else {}
+        prices = {key: pl._get_products_price(variants, 1.0) for key, pl in columns.items()}
+        for variant in self:
+            for key, _label in LIST_COLUMNS:
+                variant[f"int_dealer_price_{key}"] = prices[key].get(variant.id, False) if key in prices else False
 
     def _compute_int_dealer_prices(self):
         variants = self.filtered("id")
