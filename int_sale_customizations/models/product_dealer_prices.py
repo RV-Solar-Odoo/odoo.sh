@@ -69,29 +69,57 @@ class ProductTemplate(models.Model):
         templates = self.filtered("id")
         rows = templates._int_dealer_price_rows() if templates else {}
         for template in self:
-            template_rows = rows.get(template.id, [])
-            if not template_rows:
-                template.int_dealer_prices = False
-                template.int_dealer_prices_html = False
-                continue
-            texts = []
-            html = []
-            for pl, lines in template_rows:
-                amounts = [price for _label, price in lines]
-                low = format_amount(self.env, min(amounts), pl.currency_id)
-                high = format_amount(self.env, max(amounts), pl.currency_id)
-                texts.append(f"{pl.name} {low}" if low == high else f"{pl.name} {low}–{high}")
-                if len(lines) == 1:
-                    html.append(Markup(
-                        '<tr><td class="pe-4 text-muted">%s</td><td class="text-end fw-bold">%s</td></tr>'
-                    ) % (pl.name, low))
-                    continue
-                html.append(Markup('<tr><td class="pe-4 text-muted" colspan="2">%s</td></tr>') % pl.name)
-                for label, price in lines:
-                    html.append(Markup(
-                        '<tr><td class="ps-3 pe-4 text-muted">%s</td><td class="text-end fw-bold">%s</td></tr>'
-                    ) % (label, format_amount(self.env, price, pl.currency_id)))
-            template.int_dealer_prices = " · ".join(texts)
-            template.int_dealer_prices_html = (
-                Markup('<table class="o_int_dealer_prices"><tbody>%s</tbody></table>') % Markup("").join(html)
-            )
+            text, html = int_render_dealer_prices(self.env, rows.get(template.id, []))
+            template.int_dealer_prices = text
+            template.int_dealer_prices_html = html
+
+
+class ProductProduct(models.Model):
+    _inherit = "product.product"
+
+    # The variant's own price, not the template's (these replace the fields delegated from it).
+    int_dealer_prices = fields.Char(
+        string="Dealer Prices",
+        compute="_compute_int_dealer_prices",
+        groups="sales_team.group_sale_salesman",
+    )
+    int_dealer_prices_html = fields.Html(
+        string="Dealer Prices",
+        compute="_compute_int_dealer_prices",
+        sanitize=False,
+        groups="sales_team.group_sale_salesman",
+    )
+
+    def _compute_int_dealer_prices(self):
+        variants = self.filtered("id")
+        pricelists = self.env["product.template"]._int_dealer_pricelists() if variants else []
+        prices = {pl: pl._get_products_price(variants, 1.0) for pl in pricelists}
+        for variant in self:
+            rows = [(pl, [("", prices[pl][variant.id])]) for pl in pricelists if variant.id in prices[pl]]
+            text, html = int_render_dealer_prices(self.env, rows)
+            variant.int_dealer_prices = text
+            variant.int_dealer_prices_html = html
+
+
+def int_render_dealer_prices(env, rows):
+    """(list text, form table) for [(pricelist, [(label, price), ...]), ...]; (False, False) when empty."""
+    if not rows:
+        return False, False
+    texts = []
+    html = []
+    for pl, lines in rows:
+        amounts = [price for _label, price in lines]
+        low = format_amount(env, min(amounts), pl.currency_id)
+        high = format_amount(env, max(amounts), pl.currency_id)
+        texts.append(f"{pl.name} {low}" if low == high else f"{pl.name} {low}–{high}")
+        if len(lines) == 1:
+            html.append(Markup(
+                '<tr><td class="pe-4 text-muted">%s</td><td class="text-end fw-bold">%s</td></tr>'
+            ) % (pl.name, low))
+            continue
+        html.append(Markup('<tr><td class="pe-4 text-muted" colspan="2">%s</td></tr>') % pl.name)
+        for label, price in lines:
+            html.append(Markup(
+                '<tr><td class="ps-3 pe-4 text-muted">%s</td><td class="text-end fw-bold">%s</td></tr>'
+            ) % (label, format_amount(env, price, pl.currency_id)))
+    return " · ".join(texts), Markup('<table class="o_int_dealer_prices"><tbody>%s</tbody></table>') % Markup("").join(html)

@@ -110,3 +110,33 @@ class TestDealerPrices(TransactionCase):
             })],
         })
         self.assertEqual(dict(self._shown(template))["Test Dealer A"], [("", 70.0)])
+
+    def test_variant_shows_its_own_price(self):
+        size = self.env["product.attribute"].create({
+            "name": "Dealer price capacity",
+            "value_ids": [Command.create({"name": "100Ah"}), Command.create({"name": "200Ah"})],
+        })
+        template = self.env["product.template"].create({
+            "name": "Dealer price cell",
+            "list_price": 100.0,
+            "attribute_line_ids": [Command.create({
+                "attribute_id": size.id,
+                "value_ids": [Command.set(size.value_ids.ids)],
+            })],
+        })
+        big = template.attribute_line_ids.product_template_value_ids.filtered(lambda v: v.name == "200Ah")
+        big.price_extra = 100.0
+        variant = template.product_variant_ids.filtered(lambda p: big in p.product_template_attribute_value_ids)
+        variant.invalidate_recordset()
+        self.assertIn("Test Dealer A", variant.int_dealer_prices)
+        self.assertIn("140.00", variant.int_dealer_prices)
+        self.assertNotIn("70.00", variant.int_dealer_prices)
+
+    def test_on_every_product_form(self):
+        """Sales, Inventory and Purchase open the same template form; variants have their own."""
+        for model, view in (
+            ("product.template", "product.product_template_only_form_view"),
+            ("product.product", "product.product_normal_form_view"),
+        ):
+            arch = self.env[model].get_view(self.env.ref(view).id, "form")["arch"]
+            self.assertIn("int_dealer_prices_html", arch, view)
