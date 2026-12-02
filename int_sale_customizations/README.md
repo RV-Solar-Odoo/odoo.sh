@@ -42,7 +42,7 @@ Staff (Sales users and up) see what each dealer pricelist charges for a product,
 
 - on every product form (Sales, Inventory, Purchase: they share `product.product_template_form_view`), under MAP, as **Dealer Prices**: one line per ticked pricelist with its name and price;
 - on the product variant form, with that variant's own price;
-- in the product and product variant lists, one optional column per pricelist: set **Product List Column** (Dealer 1, Dealer 2 or Dealer 3) on the pricelist, then turn the column on from the list's column picker. One pricelist per column per company. A product whose variants are priced differently shows its lowest price there.
+- in the product and product variant lists, one optional column per pricelist: set **Product List Column** (Dealer 1, Dealer 2 or Dealer 3) on the pricelist, then turn the column on from the list's column picker. One pricelist per column per company. A column with no pricelist set is blank. A product whose variants are priced differently shows its lowest price there.
 
 Prices are calculated live by the pricelist for 1 unit, the same way checkout prices a dealer's cart, so changing a pricelist's percentage changes every product at once. Only pricelists for the current company or shared ones show. When a product's variants are priced differently, the form lists a price per variant and the list column shows the range. Nothing shows on the website.
 
