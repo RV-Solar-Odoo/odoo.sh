@@ -36,6 +36,19 @@ Depends on Victron Stock (backorder lines) and Shippo Customizations (shipping q
 
 Upload a PO reviews the lines before anything is added to the cart. With an Anthropic API key in Settings → Website (`int_sale.anthropic_api_key`), the file is read by Claude Haiku 5.5 (`claude-haiku-5-5`). The model returns a PO number and lines (`sku`, `qty`, `description`). Those lines are matched to the catalog the same way as a spreadsheet, and the dealer still confirms them. A PDF or a photo is sent as the file. A spreadsheet is sent as its cell text. If the key is empty, or Claude returns nothing, the built-in reader is used. A scanned PDF that neither can read still goes to the salesperson.
 
+## Dealer Prices on products
+
+Staff (Sales users and up) see what each dealer pricelist charges for a product, for quoting on the phone. Tick **Show on Products** on a pricelist (Sales → Products → Pricelists) and it shows:
+
+- on the product form, under MAP, as **Dealer Prices**: one line per ticked pricelist with its name and price;
+- in the product list, as the optional **Dealer Prices** column (off by default; turn it on from the column picker).
+
+Prices are calculated live by the pricelist for 1 unit, the same way checkout prices a dealer's cart, so changing a pricelist's percentage changes every product at once. Only pricelists for the current company or shared ones show. When a product's variants are priced differently, the form lists a price per variant and the list column shows the range. Nothing shows on the website.
+
+**Manual setup:** tick Show on Products on Dealer 1 and Dealer 2 (and any later dealer pricelist).
+
 ## Decisions
 
 Favorite orders (`int.favorite.order`) are saved product lists shared by every login of the dealer (the commercial partner) on that company's website, 25 per dealer by default (`int_max_favorites` in Settings). Starring an order on All Orders or the order page saves its product lines (no shipping, discounts, notes) under the order number, renamed in the same dialog. "Save Cart as a Favorite" on the cart saves a list that was never ordered. A favorite is a copy: editing it (name, quantities, remove, add a product by name or SKU) never touches the order. Owner and Buyer change favorites; everyone who sees orders sees them; adding to the cart follows the ordering role and uses today's prices. Removing one archives it so Undo can bring it back. The 19.0.1.4.0 update turned each starred order into a favorite named by its order number. Reorder explains unavailable products before adding anything. A spreadsheet PO goes into the cart. A PDF PO becomes a draft quotation with a private attachment. The ship-to dock, forklift, and location type are copied onto the delivery when it is created.
+
+Dealer Prices (SPEC decision 60): the pricelists shown are chosen by a **Show on Products** checkbox on the pricelist, not by name or ID, so a rename or a new dealer tier needs no code change. Prices are for 1 unit (there are no quantity breaks) and show no "% off".
