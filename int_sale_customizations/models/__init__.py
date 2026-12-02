@@ -8,3 +8,4 @@ from . import res_users
 from . import sale_order
 from . import backorder_checkout
 from . import stock_picking
+from . import product_dealer_prices
