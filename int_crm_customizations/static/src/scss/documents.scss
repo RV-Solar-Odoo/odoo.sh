@@ -1,0 +1,98 @@
+// My Portal → Documents: certificate panels, previews and the application file tiles.
+
+.o_int_documents {
+    .o_int_cert_panel_empty {
+        border-style: dashed !important;
+    }
+
+    .o_int_cert_facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.15rem 0.75rem;
+
+        dt {
+            font-weight: 400;
+            color: $text-muted;
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+
+    .o_int_doc_requested {
+        background-color: rgba($warning, 0.08);
+    }
+
+    .o_int_doc_preview {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background-color: $gray-100;
+        color: $gray-500;
+
+        img,
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: top center;
+        }
+
+        .o_int_doc_pdf {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff;
+        }
+
+        .fa {
+            font-size: 1.75rem;
+        }
+    }
+
+    .o_int_doc_preview_sm {
+        width: 3rem;
+        height: 3.75rem;
+        border: 1px solid $border-color;
+        border-radius: 0.25rem;
+
+        .fa {
+            font-size: 1.25rem;
+        }
+    }
+
+    .o_int_doc_tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: 0.75rem;
+    }
+
+    .o_int_doc_tile {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .o_int_doc_preview_tile {
+        height: 8rem;
+        border-bottom: 1px solid $border-color;
+    }
+
+    .o_int_doc_label {
+        align-self: flex-start;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.3;
+        padding: 0.1rem 0.4rem;
+        border-radius: 0.25rem;
+        color: $primary;
+        background-color: rgba($primary, 0.1);
+    }
+}

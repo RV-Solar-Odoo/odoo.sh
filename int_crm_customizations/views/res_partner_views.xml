@@ -30,6 +30,10 @@
                         groups="sales_team.group_sale_salesman" invisible="not is_company and parent_id">
                     <field name="int_certificate_count" widget="statinfo" string="Certificates"/>
                 </button>
+                <button name="action_int_view_dealer_documents" type="object" class="oe_stat_button" icon="fa-folder-open-o"
+                        groups="sales_team.group_sale_salesman" invisible="not is_company and parent_id">
+                    <field name="int_dealer_document_count" widget="statinfo" string="Documents"/>
+                </button>
             </div>
         </field>
     </record>

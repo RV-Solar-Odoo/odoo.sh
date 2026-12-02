@@ -130,6 +130,13 @@ class IntDealerInvite(models.TransientModel):
                 noted |= record
         lead.message_post(body=notice, subtype_xmlid="mail.mt_note")
         copied = lead._int_copy_documents_to_partner(commercial)
+        certificates = lead._int_documents_to_certificates(commercial, self.company_id)
+        if certificates:
+            notice = _(
+                "%(notice)s Added to their Certificates for them to complete: %(certs)s.",
+                notice=notice,
+                certs=", ".join(certificates.mapped("display_name")),
+            )
         if copied:
             notice = _(
                 "%(notice)s Copied %(count)s reviewed document(s) to %(name)s.",

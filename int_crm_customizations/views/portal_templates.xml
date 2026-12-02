@@ -34,34 +34,279 @@
         <div class="form-text" t-out="int_hint or 'PDF, JPG, PNG or BMP, up to 20 MB.'"/>
     </template>
 
+    <!-- A preview of one file: a small copy of an image, the first page of a PDF (drawn by
+         document_preview.js), or a file icon. -->
+    <template id="portal_document_preview" name="Document preview">
+        <t t-set="int_src" t-value="'/my/documents/file/%s/%s' % (int_kind, int_id)"/>
+        <t t-set="int_mime" t-value="int_mimetype or ''"/>
+        <div t-attf-class="o_int_doc_preview #{int_preview_class or ''}">
+            <img t-if="int_mime.startswith('image/')" t-att-src="int_src + '?thumb=1'" alt="" loading="lazy"/>
+            <div t-elif="int_mime == 'application/pdf'" class="o_int_doc_pdf" t-att-data-src="int_src">
+                <i class="fa fa-file-pdf-o" role="img" aria-label="PDF"/>
+            </div>
+            <i t-else="" class="fa fa-file-o" role="img" aria-label="File"/>
+        </div>
+    </template>
+
+    <!-- Issuing state, number and dates for a certificate form. ``int_uid`` keeps the ids unique. -->
+    <template id="portal_certificate_fields" name="Certificate fields">
+        <div class="col-sm-6">
+            <label class="form-label small" t-attf-for="int_state_{{ int_uid }}">Issuing State</label>
+            <select class="form-select" t-attf-id="int_state_{{ int_uid }}" name="state_id">
+                <option value="">—</option>
+                <option t-foreach="int_states" t-as="int_state" t-att-value="int_state.id"
+                        t-att-selected="int_state == int_state_default" t-out="int_state.name"/>
+            </select>
+        </div>
+        <div class="col-sm-6">
+            <label class="form-label small" t-attf-for="int_number_{{ int_uid }}">Number</label>
+            <input class="form-control" t-attf-id="int_number_{{ int_uid }}" name="cert_number" maxlength="64" t-att-value="int_number_default"/>
+        </div>
+        <div class="col-sm-6">
+            <label class="form-label small" t-attf-for="int_issue_{{ int_uid }}">Issued</label>
+            <input class="form-control" type="date" t-attf-id="int_issue_{{ int_uid }}" name="issue_date"
+                   t-att-value="int_issue_default and int_issue_default.isoformat()"/>
+        </div>
+        <div class="col-sm-6">
+            <label class="form-label small" t-attf-for="int_expires_{{ int_uid }}">Expires</label>
+            <input class="form-control" type="date" t-attf-id="int_expires_{{ int_uid }}" name="expiration_date"
+                   t-att-value="int_expires_default and int_expires_default.isoformat()"/>
+            <div class="form-text">Leave empty if it doesn't expire.</div>
+        </div>
+    </template>
+
+    <!-- The form that adds a certificate of one type (inside its panel). -->
+    <template id="portal_certificate_add_form" name="Add certificate form">
+        <form action="/my/documents/certificates" method="post" enctype="multipart/form-data" class="row g-2">
+            <input type="hidden" name="cert_type" t-att-value="int_panel['type']"/>
+            <t t-call="int_crm_customizations.portal_certificate_fields">
+                <t t-set="int_uid" t-value="'add_%s' % int_panel['type']"/>
+                <t t-set="int_state_default" t-value="int_dealer.state_id"/>
+                <t t-set="int_number_default" t-value="int_panel['number'] if not int_panel['certs'] else ''"/>
+                <t t-set="int_issue_default" t-value="False"/>
+                <t t-set="int_expires_default" t-value="False"/>
+            </t>
+            <div class="col-12">
+                <t t-call="int_crm_customizations.portal_document_file_input"/>
+            </div>
+            <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Upload Certificate</button></div>
+        </form>
+    </template>
+
     <template id="portal_dealer_documents" name="Dealer Documents">
         <t t-call="portal.portal_layout">
             <t t-set="additional_title">Documents</t>
+            <t t-set="int_pill" t-value="{'needs_details': 'text-bg-warning', 'pending_review': 'text-bg-info', 'valid': 'text-bg-success', 'expiring': 'text-bg-warning', 'expired': 'text-bg-danger'}"/>
             <div class="o_int_documents">
                 <h3>Documents</h3>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
                 <div t-if="int_done" class="alert alert-success" role="status" t-out="int_done"/>
 
-                <!-- Application documents: read live from the lead's Documents tab. -->
+                <!-- Certificates: one panel per type. -->
+                <section class="card mb-4" id="int_documents_certificates">
+                    <div class="card-body">
+                        <h4 class="card-title">Certificates</h4>
+                        <p class="text-muted">Our team checks every new or replacement file. A certificate you replace stays valid until we approve the new one.</p>
+                        <div class="row g-3">
+                            <div t-foreach="int_panels" t-as="int_panel" class="col-lg-4 col-md-6">
+                                <div t-attf-class="o_int_cert_panel h-100 border rounded p-3 d-flex flex-column gap-3 #{'o_int_cert_panel_empty' if not int_panel['certs'] else ''}"
+                                     t-attf-id="int_cert_panel_{{ int_panel['type'] }}">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <h5 class="h6 mb-0" t-out="int_panel['title']"/>
+                                        <span t-if="not int_panel['certs']" class="badge text-bg-light border">Not on File</span>
+                                    </div>
+
+                                    <div t-foreach="int_panel['certs']" t-as="int_cert" class="o_int_cert d-flex flex-column gap-2">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <span class="small text-muted">
+                                                <t t-out="int_cert.state_id.name or 'No state'"/>
+                                                <t t-if="int_cert.lead_document_id"> · From your application</t>
+                                            </span>
+                                            <span t-attf-class="badge #{int_pill.get(int_cert.status, 'text-bg-secondary')}" t-field="int_cert.status"/>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <t t-call="int_crm_customizations.portal_document_preview">
+                                                <t t-set="int_kind" t-value="'certificate'"/>
+                                                <t t-set="int_id" t-value="int_cert.id"/>
+                                                <t t-set="int_mimetype" t-value="int_cert.attachment_id.mimetype"/>
+                                                <t t-set="int_preview_class" t-value="'o_int_doc_preview_sm'"/>
+                                            </t>
+                                            <div class="small text-break">
+                                                <div t-out="int_cert.file_name"/>
+                                                <t t-call="int_crm_customizations.portal_document_links">
+                                                    <t t-set="int_kind" t-value="'certificate'"/>
+                                                    <t t-set="int_id" t-value="int_cert.id"/>
+                                                </t>
+                                            </div>
+                                        </div>
+
+                                        <t t-if="int_cert.status == 'needs_details'">
+                                            <p class="small alert alert-warning py-2 px-2 mb-0">Add the issuing state, number and dates so we can track when it expires.</p>
+                                            <form t-if="int_can_manage" t-attf-action="/my/documents/certificates/{{ int_cert.id }}/details" method="post"
+                                                  enctype="multipart/form-data" class="row g-2">
+                                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                                <t t-call="int_crm_customizations.portal_certificate_fields">
+                                                    <t t-set="int_uid" t-value="'details_%s' % int_cert.id"/>
+                                                    <t t-set="int_state_default" t-value="int_cert.state_id"/>
+                                                    <t t-set="int_number_default" t-value="int_cert.cert_number"/>
+                                                    <t t-set="int_issue_default" t-value="int_cert.issue_date"/>
+                                                    <t t-set="int_expires_default" t-value="int_cert.expiration_date"/>
+                                                </t>
+                                                <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Details</button></div>
+                                            </form>
+                                        </t>
+                                        <dl t-else="" class="o_int_cert_facts small mb-0">
+                                            <dt>Number</dt><dd class="text-break" t-out="int_cert.cert_number or '—'"/>
+                                            <dt>Issued</dt>
+                                            <dd><span t-if="int_cert.issue_date" t-field="int_cert.issue_date"/><t t-else="">—</t></dd>
+                                            <dt>Expires</dt>
+                                            <dd><span t-if="int_cert.expiration_date" t-field="int_cert.expiration_date"/><span t-else="" class="text-muted">Doesn't expire</span></dd>
+                                        </dl>
+
+                                        <p t-if="int_cert.replaced_by_id.status == 'pending_review'" class="small text-muted mb-0">A replacement is waiting for our review.</p>
+                                        <details t-elif="int_can_manage and int_cert.status in int_replaceable">
+                                            <summary class="small">Replace</summary>
+                                            <form t-attf-action="/my/documents/certificates/{{ int_cert.id }}/replace" method="post"
+                                                  enctype="multipart/form-data" class="row g-2 mt-1">
+                                                <div class="col-sm-6">
+                                                    <label class="form-label small" t-attf-for="int_number_{{ int_cert.id }}">Number</label>
+                                                    <input class="form-control" t-attf-id="int_number_{{ int_cert.id }}" name="cert_number" maxlength="64" t-att-value="int_cert.cert_number"/>
+                                                </div>
+                                                <div class="col-sm-6">
+                                                    <label class="form-label small" t-attf-for="int_issue_{{ int_cert.id }}">Issued</label>
+                                                    <input class="form-control" type="date" t-attf-id="int_issue_{{ int_cert.id }}" name="issue_date"/>
+                                                </div>
+                                                <div class="col-sm-6">
+                                                    <label class="form-label small" t-attf-for="int_expires_{{ int_cert.id }}">Expires</label>
+                                                    <input class="form-control" type="date" t-attf-id="int_expires_{{ int_cert.id }}" name="expiration_date"/>
+                                                </div>
+                                                <div class="col-12">
+                                                    <t t-call="int_crm_customizations.portal_document_file_input"/>
+                                                </div>
+                                                <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Upload Replacement</button></div>
+                                            </form>
+                                        </details>
+                                        <hr t-if="not int_cert_last" class="my-1"/>
+                                    </div>
+
+                                    <t t-if="not int_panel['certs']">
+                                        <p t-if="int_panel['number']" class="small text-muted mb-0">
+                                            Your application gave number <strong t-out="int_panel['number']"/>. Upload the certificate to keep it on file.
+                                        </p>
+                                        <t t-if="int_can_manage" t-call="int_crm_customizations.portal_certificate_add_form"/>
+                                        <p t-else="" class="small text-muted mb-0">Not on file yet.</p>
+                                    </t>
+                                    <details t-elif="int_can_manage" class="mt-auto">
+                                        <summary class="small">+ Add Another State</summary>
+                                        <div class="mt-2"><t t-call="int_crm_customizations.portal_certificate_add_form"/></div>
+                                    </details>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Other documents: requests from staff, then the dealer's own uploads. -->
+                <section class="card mb-4" id="int_documents_other">
+                    <div class="card-body">
+                        <h4 class="card-title">Other Documents</h4>
+                        <p class="text-muted">Anything else we've asked for, or that you'd like us to have.</p>
+                        <ul t-if="int_other_documents or int_other_certificates" class="list-unstyled border rounded mb-3">
+                            <li t-foreach="int_other_documents" t-as="int_odoc"
+                                t-attf-class="p-3 #{'border-top' if not int_odoc_first else ''} #{'o_int_doc_requested' if int_odoc.status == 'requested' else ''}">
+                                <t t-if="int_odoc.status == 'requested'">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <strong>Requested: <t t-out="int_odoc.name"/></strong>
+                                            <div class="small text-muted">
+                                                Asked<t t-if="int_odoc.requested_by_id"> by <t t-out="int_odoc.requested_by_id.name"/></t>
+                                                on <span t-field="int_odoc.requested_on" t-options="{'widget': 'date'}"/>
+                                                <t t-if="int_odoc.request_note"> · <t t-out="int_odoc.request_note"/></t>
+                                            </div>
+                                        </div>
+                                        <span class="badge text-bg-warning">Waiting for You</span>
+                                    </div>
+                                    <form t-if="int_can_manage" t-attf-action="/my/documents/other/{{ int_odoc.id }}" method="post"
+                                          enctype="multipart/form-data" class="d-flex flex-column gap-2 mt-2">
+                                        <t t-call="int_crm_customizations.portal_document_file_input"/>
+                                        <div><button type="submit" class="btn btn-primary btn-sm">Upload</button></div>
+                                    </form>
+                                </t>
+                                <div t-else="" class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <t t-call="int_crm_customizations.portal_document_preview">
+                                            <t t-set="int_kind" t-value="'other'"/>
+                                            <t t-set="int_id" t-value="int_odoc.id"/>
+                                            <t t-set="int_mimetype" t-value="int_odoc.mimetype"/>
+                                            <t t-set="int_preview_class" t-value="'o_int_doc_preview_sm'"/>
+                                        </t>
+                                        <div class="small text-break">
+                                            <strong t-out="int_odoc.name"/>
+                                            <div class="text-muted"><t t-out="int_odoc.file_name"/><t t-if="int_odoc.submitted_on"> · <span t-field="int_odoc.submitted_on" t-options="{'widget': 'date'}"/></t></div>
+                                        </div>
+                                    </div>
+                                    <t t-call="int_crm_customizations.portal_document_links">
+                                        <t t-set="int_kind" t-value="'other'"/>
+                                        <t t-set="int_id" t-value="int_odoc.id"/>
+                                    </t>
+                                </div>
+                            </li>
+                            <!-- Certificates of the Other type, from before the panels. -->
+                            <li t-foreach="int_other_certificates" t-as="int_cert"
+                                t-attf-class="p-3 #{'border-top' if int_other_documents or not int_cert_first else ''}">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div class="small text-break">
+                                        <strong t-out="int_cert.display_name"/>
+                                        <span t-attf-class="badge ms-1 #{int_pill.get(int_cert.status, 'text-bg-secondary')}" t-field="int_cert.status"/>
+                                        <div class="text-muted" t-out="int_cert.file_name"/>
+                                    </div>
+                                    <t t-call="int_crm_customizations.portal_document_links">
+                                        <t t-set="int_kind" t-value="'certificate'"/>
+                                        <t t-set="int_id" t-value="int_cert.id"/>
+                                    </t>
+                                </div>
+                            </li>
+                        </ul>
+                        <p t-else="" class="text-muted">No other documents yet.</p>
+                        <details t-if="int_can_manage">
+                            <summary class="btn btn-secondary btn-sm">Upload Document</summary>
+                            <form action="/my/documents/other" method="post" enctype="multipart/form-data" class="row g-2 mt-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small" for="int_other_description">What is it?</label>
+                                    <input class="form-control" id="int_other_description" name="description" maxlength="120"
+                                           required="required" placeholder="e.g. W-9, insurance certificate"/>
+                                </div>
+                                <div class="col-12">
+                                    <t t-call="int_crm_customizations.portal_document_file_input"/>
+                                </div>
+                                <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Upload Document</button></div>
+                            </form>
+                        </details>
+                    </div>
+                </section>
+
+                <!-- Application documents: read live from the lead's Documents tab, as preview tiles. -->
                 <section class="card mb-4" id="int_documents_application">
                     <div class="card-body">
                         <h4 class="card-title">Application Documents</h4>
-                        <p t-if="not int_groups" class="text-muted mb-0">No application documents yet.</p>
-                        <t t-foreach="int_groups" t-as="int_group">
-                            <h5 class="h6 mt-3 mb-2" t-out="int_group[0].name"/>
-                            <ul class="list-unstyled mb-0">
-                                <li t-foreach="int_group[1]" t-as="int_doc" class="py-2 border-bottom">
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                        <span class="text-break">
-                                            <t t-out="int_doc.name"/>
-                                            <span t-if="not int_doc.reviewed and int_doc.int_replaces_id" class="badge text-bg-warning ms-1">Pending Review</span>
-                                        </span>
-                                        <t t-call="int_crm_customizations.portal_document_links">
-                                            <t t-set="int_kind" t-value="'application'"/>
-                                            <t t-set="int_id" t-value="int_doc.id"/>
-                                        </t>
-                                    </div>
-                                    <details t-if="int_can_manage" class="mt-2">
+                        <p t-if="not int_documents" class="text-muted mb-0">No application documents yet.</p>
+                        <div t-else="" class="o_int_doc_tiles">
+                            <div t-foreach="int_documents" t-as="int_doc" class="o_int_doc_tile border rounded">
+                                <t t-call="int_crm_customizations.portal_document_preview">
+                                    <t t-set="int_kind" t-value="'application'"/>
+                                    <t t-set="int_id" t-value="int_doc.id"/>
+                                    <t t-set="int_mimetype" t-value="int_doc.mimetype"/>
+                                    <t t-set="int_preview_class" t-value="'o_int_doc_preview_tile'"/>
+                                </t>
+                                <div class="p-2 d-flex flex-column gap-1">
+                                    <span class="o_int_doc_label" t-out="int_doc.label_id.name"/>
+                                    <span class="small text-break" t-out="int_doc.name"/>
+                                    <span t-if="not int_doc.reviewed and int_doc.int_replaces_id" class="badge text-bg-warning align-self-start">Pending Review</span>
+                                    <t t-call="int_crm_customizations.portal_document_links">
+                                        <t t-set="int_kind" t-value="'application'"/>
+                                        <t t-set="int_id" t-value="int_doc.id"/>
+                                    </t>
+                                    <details t-if="int_can_manage">
                                         <summary class="small">Replace</summary>
                                         <form t-attf-action="/my/documents/application/{{ int_doc.id }}/replace" method="post"
                                               enctype="multipart/form-data" class="d-flex flex-column gap-2 mt-2">
@@ -69,116 +314,9 @@
                                             <div><button type="submit" class="btn btn-primary btn-sm">Upload Replacement</button></div>
                                         </form>
                                     </details>
-                                </li>
-                            </ul>
-                        </t>
-                    </div>
-                </section>
-
-                <!-- Certificates. -->
-                <section class="card mb-4" id="int_documents_certificates">
-                    <div class="card-body">
-                        <h4 class="card-title">Certificates</h4>
-                        <p class="text-muted">Tax, resale and business license certificates. New and replacement files are checked by our team; a replaced certificate stays valid until we approve the new one.</p>
-                        <p t-if="not int_certificates" class="text-muted">No certificates yet.</p>
-                        <div t-else="" class="table-responsive">
-                            <table class="table align-middle mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Type</th>
-                                        <th>State</th>
-                                        <th>Number</th>
-                                        <th>Expires</th>
-                                        <th>Status</th>
-                                        <th/>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <t t-foreach="int_certificates" t-as="int_cert">
-                                        <tr>
-                                            <td><span t-field="int_cert.cert_type"/></td>
-                                            <td t-out="int_cert.state_id.code or '—'"/>
-                                            <td class="text-break" t-out="int_cert.cert_number or '—'"/>
-                                            <td>
-                                                <span t-if="int_cert.expiration_date" t-field="int_cert.expiration_date"/>
-                                                <span t-else="" class="text-muted">Doesn't expire</span>
-                                            </td>
-                                            <td>
-                                                <t t-set="int_pill" t-value="{'pending_review': 'text-bg-warning', 'valid': 'text-bg-success', 'expiring': 'text-bg-warning', 'expired': 'text-bg-danger'}"/>
-                                                <span t-attf-class="badge #{int_pill.get(int_cert.status, 'text-bg-secondary')}" t-field="int_cert.status"/>
-                                            </td>
-                                            <td class="text-end">
-                                                <t t-call="int_crm_customizations.portal_document_links">
-                                                    <t t-set="int_kind" t-value="'certificate'"/>
-                                                    <t t-set="int_id" t-value="int_cert.id"/>
-                                                </t>
-                                            </td>
-                                        </tr>
-                                        <tr t-if="int_can_manage and int_cert.status in int_replaceable and int_cert.replaced_by_id.status != 'pending_review'">
-                                            <td colspan="6" class="border-top-0 pt-0">
-                                                <details>
-                                                    <summary class="small">Replace</summary>
-                                                    <form t-attf-action="/my/documents/certificates/{{ int_cert.id }}/replace" method="post"
-                                                          enctype="multipart/form-data" class="row g-2 mt-1">
-                                                        <div class="col-md-4">
-                                                            <label class="form-label small" t-attf-for="int_number_{{ int_cert.id }}">Number</label>
-                                                            <input class="form-control" t-attf-id="int_number_{{ int_cert.id }}" name="cert_number" maxlength="64" t-att-value="int_cert.cert_number"/>
-                                                        </div>
-                                                        <div class="col-md-4">
-                                                            <label class="form-label small" t-attf-for="int_issue_{{ int_cert.id }}">Issued</label>
-                                                            <input class="form-control" type="date" t-attf-id="int_issue_{{ int_cert.id }}" name="issue_date"/>
-                                                        </div>
-                                                        <div class="col-md-4">
-                                                            <label class="form-label small" t-attf-for="int_expires_{{ int_cert.id }}">Expires</label>
-                                                            <input class="form-control" type="date" t-attf-id="int_expires_{{ int_cert.id }}" name="expiration_date"/>
-                                                        </div>
-                                                        <div class="col-12">
-                                                            <t t-call="int_crm_customizations.portal_document_file_input"/>
-                                                        </div>
-                                                        <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Upload Replacement</button></div>
-                                                    </form>
-                                                </details>
-                                            </td>
-                                        </tr>
-                                    </t>
-                                </tbody>
-                            </table>
+                                </div>
+                            </div>
                         </div>
-                        <details t-if="int_can_manage" class="mt-3">
-                            <summary class="btn btn-secondary btn-sm">Add Certificate</summary>
-                            <form action="/my/documents/certificates" method="post" enctype="multipart/form-data" class="row g-2 mt-2">
-                                <div class="col-md-6">
-                                    <label class="form-label small" for="int_cert_type">Type</label>
-                                    <select class="form-select" id="int_cert_type" name="cert_type" required="required">
-                                        <option t-foreach="int_cert_types" t-as="int_type" t-att-value="int_type[0]" t-out="int_type[1]"/>
-                                    </select>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small" for="int_cert_state">Issuing State</label>
-                                    <select class="form-select" id="int_cert_state" name="state_id">
-                                        <option value="">—</option>
-                                        <option t-foreach="int_states" t-as="int_state" t-att-value="int_state.id" t-att-selected="int_state == int_dealer.state_id" t-out="int_state.name"/>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small" for="int_cert_number">Number</label>
-                                    <input class="form-control" id="int_cert_number" name="cert_number" maxlength="64"/>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small" for="int_cert_issue">Issued</label>
-                                    <input class="form-control" type="date" id="int_cert_issue" name="issue_date"/>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small" for="int_cert_expires">Expires</label>
-                                    <input class="form-control" type="date" id="int_cert_expires" name="expiration_date"/>
-                                    <div class="form-text">Leave empty if it doesn't expire.</div>
-                                </div>
-                                <div class="col-12">
-                                    <t t-call="int_crm_customizations.portal_document_file_input"/>
-                                </div>
-                                <div class="col-12"><button type="submit" class="btn btn-primary">Add Certificate</button></div>
-                            </form>
-                        </details>
                     </div>
                 </section>
 

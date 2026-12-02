@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="int_dealer_document_view_list" model="ir.ui.view">
+        <field name="name">int.dealer.document.list</field>
+        <field name="model">int.dealer.document</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="partner_id"/>
+                <field name="name"/>
+                <field name="file_name"/>
+                <field name="submitted_on"/>
+                <field name="status" widget="badge"
+                       decoration-info="status == 'received'"
+                       decoration-warning="status == 'requested'"
+                       decoration-success="status == 'reviewed'"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="int_dealer_document_view_form" model="ir.ui.view">
+        <field name="name">int.dealer.document.form</field>
+        <field name="model">int.dealer.document</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_mark_reviewed" type="object" string="Mark Reviewed" class="btn-primary"
+                            invisible="status != 'received'"/>
+                    <button name="action_resend_request" type="object" string="Send Request Again"
+                            invisible="status != 'requested' or not id"/>
+                    <field name="status" widget="statusbar" invisible="not id"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_file" type="object" class="oe_stat_button" icon="fa-file-o"
+                                invisible="not attachment_id" string="View File"/>
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="id">
+                        To ask the dealer for a document, name it and leave the file empty. When you save,
+                        the dealer's Owner and Accountant logins get an email, and the request shows in
+                        My Portal → Documents with an upload button.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="id"/>
+                            <field name="name" placeholder="e.g. Certificate of Insurance"/>
+                            <field name="request_note" placeholder="Optional: why you need it" invisible="id and status != 'requested'"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company" readonly="id"/>
+                            <field name="attachment_id" invisible="not attachment_id" readonly="1"/>
+                            <field name="upload_name" invisible="1"/>
+                            <field name="upload" filename="upload_name" string="File" invisible="attachment_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group>
+                            <field name="requested_by_id" invisible="not requested_by_id"/>
+                            <field name="requested_on" invisible="not requested_on"/>
+                        </group>
+                        <group>
+                            <field name="submitted_by_id" invisible="not submitted_by_id"/>
+                            <field name="submitted_on" invisible="not submitted_on"/>
+                            <field name="reviewed_by_id" invisible="not reviewed_by_id"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="int_dealer_document_view_search" model="ir.ui.view">
+        <field name="name">int.dealer.document.search</field>
+        <field name="model">int.dealer.document</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="partner_id"/>
+                <field name="name"/>
+                <filter name="new" string="New" domain="[('status', '=', 'received')]"/>
+                <filter name="requested" string="Requested" domain="[('status', '=', 'requested')]"/>
+                <group>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_partner" string="Dealer" context="{'group_by': 'partner_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="int_dealer_document_action" model="ir.actions.act_window">
+        <field name="name">Dealer Documents</field>
+        <field name="res_model">int.dealer.document</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No dealer documents yet</p>
+            <p>Dealers upload other documents (a W-9, an insurance certificate) from My Portal → Documents.
+               Click New to ask a dealer for one.</p>
+        </field>
+    </record>
+
+    <menuitem id="int_dealer_document_menu"
+              name="Dealer Documents"
+              parent="crm.crm_menu_sales"
+              action="int_dealer_document_action"
+              sequence="7"/>
+</odoo>

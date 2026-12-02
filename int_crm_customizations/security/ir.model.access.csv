@@ -10,3 +10,7 @@ access_int_dealer_certificate_salesman,access.int.dealer.certificate.salesman,mo
 access_int_dealer_certificate_invoice,access.int.dealer.certificate.invoice,model_int_dealer_certificate,account.group_account_invoice,1,1,1,0
 access_int_dealer_certificate_manager,access.int.dealer.certificate.manager,model_int_dealer_certificate,sales_team.group_sale_manager,1,1,1,1
 access_int_dealer_certificate_system,access.int.dealer.certificate.system,model_int_dealer_certificate,base.group_system,1,1,1,1
+access_int_dealer_document_salesman,access.int.dealer.document.salesman,model_int_dealer_document,sales_team.group_sale_salesman,1,1,1,0
+access_int_dealer_document_invoice,access.int.dealer.document.invoice,model_int_dealer_document,account.group_account_invoice,1,1,1,0
+access_int_dealer_document_manager,access.int.dealer.document.manager,model_int_dealer_document,sales_team.group_sale_manager,1,1,1,1
+access_int_dealer_document_system,access.int.dealer.document.system,model_int_dealer_document,base.group_system,1,1,1,1
