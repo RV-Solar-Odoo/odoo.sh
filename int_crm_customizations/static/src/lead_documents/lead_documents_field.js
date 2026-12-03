@@ -9,6 +9,7 @@ import { useService } from "@web/core/utils/hooks";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { LeadDocumentDialog } from "./lead_document_dialog";
 
+const TAX_CERTIFICATE_CODE = "tax_certificate";
 const DOCUMENT_FIELDS = [
     "label_id",
     "attachment_id",
@@ -57,9 +58,14 @@ export class LeadDocumentsField extends Component {
             this.state.loading = false;
             return;
         }
+        // The tax exemption certificate is on the Tax Exemption tab, with its approval.
         const [documents, labels] = await Promise.all([
-            this.orm.searchRead("int.lead.document", [["lead_id", "=", leadId]], DOCUMENT_FIELDS),
-            this.orm.searchRead("int.lead.document.label", [], ["name"]),
+            this.orm.searchRead(
+                "int.lead.document",
+                [["lead_id", "=", leadId], ["label_id.code", "!=", TAX_CERTIFICATE_CODE]],
+                DOCUMENT_FIELDS
+            ),
+            this.orm.searchRead("int.lead.document.label", [["code", "!=", TAX_CERTIFICATE_CODE]], ["name"]),
         ]);
         this.state.documents = documents;
         this.state.labels = labels;

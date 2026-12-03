@@ -8,14 +8,23 @@
             <xpath expr="//header/field[@name='stage_id']" position="before">
                 <button name="action_int_open_dealer_invite" string="Create Dealer Account" type="object"
                         class="btn-primary"
-                        groups="sales_team.group_sale_salesman"/>
+                        groups="sales_team.group_sale_salesman"
+                        invisible="int_dealer_account_on"/>
+                <button name="action_int_send_dealer_account_email" string="Send Account Email Again" type="object"
+                        groups="sales_team.group_sale_salesman"
+                        invisible="not int_dealer_account_on"/>
                 <button name="action_int_request_document" string="Request Document" type="object"
                         groups="sales_team.group_sale_salesman"/>
-                <button name="action_grant_tax_exemption" string="Grant Tax Exemption" type="object"
-                        groups="sales_team.group_sale_manager,account.group_account_invoice"
-                        invisible="not x_is_tax_exempt or x_tax_exemption_approved"/>
+            </xpath>
+            <!-- A dealer application is converted by Create Dealer Account. Older approved
+                 applications (no conversion then) keep Odoo's button. -->
+            <xpath expr="//header/button[@name='%(crm.action_crm_lead2opportunity_partner)d']" position="attributes">
+                <attribute name="invisible">type == 'opportunity' or not active or (int_is_dealer_application and not int_dealer_account_on)</attribute>
             </xpath>
             <xpath expr="//div[hasclass('oe_title')]/div[1]" position="before">
+                <field name="int_is_dealer_application" invisible="1"/>
+                <field name="int_dealer_account_on" invisible="1"/>
+                <span class="badge text-bg-primary mb-2 me-1" invisible="not int_dealer_account_on">Dealer Account Created</span>
                 <span class="badge text-bg-success mb-2" invisible="not x_tax_exemption_approved">Exemption Approved</span>
             </xpath>
             <xpath expr="//page[@name='internal_notes']" position="after">
@@ -44,14 +53,54 @@
                     </field>
                 </page>
                 <page string="Tax Exemption" name="tax_exemption">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3" invisible="not x_is_tax_exempt">
+                        <button name="action_grant_tax_exemption" string="Approve Exemption" type="object"
+                                class="btn-primary"
+                                groups="sales_team.group_sale_manager,account.group_account_invoice"
+                                invisible="x_tax_exemption_approved"/>
+                        <button name="action_int_revoke_tax_exemption" string="Revoke Exemption" type="object"
+                                class="btn-secondary"
+                                groups="sales_team.group_sale_manager,account.group_account_invoice"
+                                confirm="Revoke this tax exemption? The contact goes back to being charged tax."
+                                invisible="not x_tax_exemption_approved"/>
+                        <span class="badge text-bg-success" invisible="not x_tax_exemption_approved">Exemption Approved</span>
+                        <span class="text-muted" invisible="x_tax_exemption_approved">
+                            Approving marks the certificate reviewed, sets the contact tax exempt, and approves the dealer's Sales Tax Exemption certificate in My Portal.
+                        </span>
+                    </div>
                     <group>
-                        <group>
+                        <group string="Claim">
                             <field name="x_is_tax_exempt"/>
                             <field name="x_tax_exemption_reason" invisible="not x_is_tax_exempt"/>
                             <field name="int_tax_certificate_status" invisible="not x_is_tax_exempt" readonly="1"/>
-                            <field name="x_tax_exemption_approved" invisible="not x_is_tax_exempt"/>
+                            <field name="x_tax_exemption_approved" invisible="1"/>
+                        </group>
+                        <group string="Certificate Details" invisible="not x_is_tax_exempt">
+                            <div class="text-muted o_td_label" colspan="2">
+                                Optional. Filled in here, they show on the dealer's certificate in My Portal, so the dealer doesn't have to enter them.
+                            </div>
+                            <field name="int_tax_cert_state_id" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="int_tax_cert_number"/>
+                            <field name="int_tax_cert_issue_date"/>
+                            <field name="int_tax_cert_expiration_date"/>
                         </group>
                     </group>
+                    <group string="Certificate" invisible="not x_is_tax_exempt">
+                        <field name="int_tax_certificate_filename" invisible="1"/>
+                        <field name="int_tax_certificate_file" string="File" readonly="1"
+                               filename="int_tax_certificate_filename" widget="binary"
+                               invisible="not int_tax_certificate_file"/>
+                        <field name="x_tax_exemption_document" string="Upload a Certificate"
+                               filename="x_tax_exemption_document_filename" widget="binary"/>
+                        <field name="x_tax_exemption_document_filename" invisible="1"/>
+                    </group>
+                    <div invisible="not x_is_tax_exempt">
+                        <field name="int_tax_certificate_pdf" widget="pdf_viewer" readonly="1" nolabel="1"
+                               invisible="not int_tax_certificate_pdf"/>
+                        <field name="int_tax_certificate_image" widget="image" readonly="1" nolabel="1"
+                               class="o_int_tax_certificate_image"
+                               invisible="not int_tax_certificate_image"/>
+                    </div>
                 </page>
                 <page string="Application" name="int_application">
                     <group>
