@@ -3,3 +3,4 @@ from . import test_tax_exemption_form
 from . import test_lead_documents
 from . import test_dealer_documents
 from . import test_lead_application
+from . import test_dealer_onboarding

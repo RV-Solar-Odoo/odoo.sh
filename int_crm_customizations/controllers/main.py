@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlencode
 
 from odoo import http
 from odoo.http import request
@@ -19,6 +20,25 @@ ALLOWED_DOCUMENTS = {
     ".png": {"image/png"},
     ".bmp": {"image/bmp", "image/x-ms-bmp"},
 }
+
+
+# Only the dealer application has this field (the State dropdown); the contact form makes leads too.
+APPLICATION_MARKER = "int_state_id"
+APPLICATION_SESSION_KEY = "int_dealer_application_lead_id"
+THANKS_PAGE = "/dealer-application/thank-you"
+
+
+def int_form_record_id(response):
+    """The record id in the website form's JSON answer, or None."""
+    body = getattr(response, "data", response)
+    if isinstance(body, bytes):
+        body = body.decode()
+    try:
+        data = json.loads(body)
+    except (TypeError, ValueError):
+        return None
+    record_id = data.get("id") if isinstance(data, dict) else None
+    return record_id if isinstance(record_id, int) else None
 
 
 # Labels the website editor gives the upload when it is added as a custom field
@@ -80,11 +100,18 @@ class IntTaxExemptionForm(WebsiteForm):
 
     @http.route()
     def website_form(self, model_name, **kwargs):
+        application = model_name == "crm.lead" and APPLICATION_MARKER in request.params
         if model_name == "crm.lead":
             error = int_tax_exemption_error(request.env, request.params)
             if error:
                 return json.dumps({"error": error})
-        return super().website_form(model_name, **kwargs)
+        res = super().website_form(model_name, **kwargs)
+        if application:
+            lead_id = int_form_record_id(res)
+            if lead_id:
+                # The thank-you page offers this applicant an account, filled in from the lead.
+                request.session[APPLICATION_SESSION_KEY] = lead_id
+        return res
 
     def insert_attachment(self, model_sudo, id_record, files):
         """Put each form upload on the lead's Documents tab, labelled by its form field."""
@@ -118,4 +145,35 @@ def int_documents_from_form(env, lead_id, field_labels):
             "lead_id": lead.id,
             "label_id": Label._int_for_form_field(field_label).id,
             "attachment_id": attachment.id,
+        })
+
+
+class IntDealerApplication(http.Controller):
+
+    @http.route(THANKS_PAGE, type="http", auth="public", website=True, sitemap=False)
+    def int_dealer_application_thanks(self, **kwargs):
+        """After the dealer application: thanks, and an account for anyone not signed in.
+
+        The account is a normal retail login; Create Dealer Account finds it by email and
+        turns on dealer pricing when the application is approved.
+        """
+        user = request.env.user
+        lead = request.env["crm.lead"].sudo().browse(request.session.get(APPLICATION_SESSION_KEY) or 0).exists()
+        email = (lead.email_from or "").strip() if lead else ""
+        name = (lead.contact_name or lead.partner_name or "").strip() if lead else ""
+        Users = request.env["res.users"].sudo()
+        has_login = bool(email) and bool(Users.with_context(active_test=False).search_count(
+            Users._get_login_domain(email), limit=1,
+        ))
+        query = {"redirect": "/my"}
+        if email:
+            query["login"] = email
+        if name:
+            query["name"] = name
+        return request.render("int_crm_customizations.dealer_application_thanks", {
+            "int_public": user._is_public(),
+            "int_has_login": has_login,
+            "int_signup_enabled": Users._get_signup_invitation_scope() == "b2c",
+            "int_signup_url": "/web/signup?" + urlencode(query),
+            "int_login_url": "/web/login?" + urlencode({k: v for k, v in query.items() if k != "name"}),
         })

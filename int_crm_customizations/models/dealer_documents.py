@@ -101,7 +101,7 @@ class CrmLead(models.Model):
                 "raw": source.raw,
                 "res_model": Cert._name,
             })
-            cert = Cert.create({
+            values = {
                 "partner_id": commercial.id,
                 "company_id": company.id,
                 "cert_type": cert_type,
@@ -110,7 +110,11 @@ class CrmLead(models.Model):
                 "attachment_id": attachment.id,
                 "status": "needs_details",
                 "lead_document_id": document.id,
-            })
+            }
+            if code == "tax_certificate":
+                # Details staff entered on the Tax Exemption tab win over the application's.
+                values.update(self._int_tax_certificate_details())
+            cert = Cert.create(values)
             cert.message_post(
                 body=self.env._("Made from %(file)s on the application %(lead)s. The dealer adds the details in My Portal.",
                                 file=document.name, lead=self.name),
@@ -123,6 +127,8 @@ class CrmLead(models.Model):
                 name=commercial.display_name,
                 certs=", ".join(made.mapped("display_name")),
             ))
+            # An exemption approved before the account existed approves its certificate now.
+            self._int_sync_tax_certificate()
         return made
 
 

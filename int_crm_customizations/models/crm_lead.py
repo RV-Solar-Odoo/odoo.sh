@@ -2,9 +2,17 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import email_normalize, format_date
 
+from .lead_application import US_STATE_DOMAIN
 from .res_partner import TAX_EXEMPTION_REASONS
 
 EXEMPT_FISCAL_POSITION = "Wholesale — tax exempt"
+# Lead field -> dealer certificate field, for the details entered on the Tax Exemption tab.
+TAX_CERT_DETAIL_FIELDS = {
+    "int_tax_cert_state_id": "state_id",
+    "int_tax_cert_number": "cert_number",
+    "int_tax_cert_issue_date": "issue_date",
+    "int_tax_cert_expiration_date": "expiration_date",
+}
 GRANT_GROUPS = ("sales_team.group_sale_manager", "account.group_account_invoice")
 
 
@@ -29,13 +37,31 @@ class CrmLead(models.Model):
     )
     int_tax_certificate_status = fields.Selection(
         [
-            ("missing", "Missing: upload it on the Documents tab"),
-            ("pending", "Not reviewed yet: see the Documents tab"),
+            ("missing", "Missing"),
+            ("pending", "Not reviewed yet"),
             ("reviewed", "Reviewed ✓"),
         ],
         string="Certificate",
         compute="_compute_int_tax_certificate",
     )
+    # The certificate itself, shown on the Tax Exemption tab: a PDF, an image, or a file to download.
+    int_tax_certificate_file = fields.Binary(string="Certificate File", compute="_compute_int_tax_certificate_file", attachment=False)
+    int_tax_certificate_filename = fields.Char(compute="_compute_int_tax_certificate_file")
+    int_tax_certificate_pdf = fields.Binary(string="Certificate", compute="_compute_int_tax_certificate_file", attachment=False)
+    int_tax_certificate_image = fields.Binary(string="Certificate", compute="_compute_int_tax_certificate_file", attachment=False)
+    # Optional, entered by staff on the Tax Exemption tab. They fill in the dealer's
+    # Sales Tax Exemption certificate in My Portal, so the dealer needn't.
+    int_tax_cert_state_id = fields.Many2one("res.country.state", string="Issuing State", domain=US_STATE_DOMAIN)
+    int_tax_cert_number = fields.Char(string="Certificate Number")
+    int_tax_cert_issue_date = fields.Date(string="Issued")
+    int_tax_cert_expiration_date = fields.Date(string="Expires", help="Leave empty when the certificate doesn't expire.")
+    int_is_dealer_application = fields.Boolean(
+        string="Dealer Application",
+        readonly=True,
+        copy=False,
+        help="Sent from the dealer application on the website. Create Dealer Account converts it.",
+    )
+    int_dealer_account_on = fields.Datetime(string="Dealer Account Created", readonly=True, copy=False)
     x_tax_exemption_approved = fields.Boolean(
         string="Exemption Approved",
         compute="_compute_x_tax_exemption_approved",
@@ -62,6 +88,17 @@ class CrmLead(models.Model):
                 lead.int_tax_certificate_status = "missing"
             else:
                 lead.int_tax_certificate_status = "reviewed" if certificate.reviewed else "pending"
+
+    @api.depends("int_tax_certificate_id")
+    def _compute_int_tax_certificate_file(self):
+        for lead in self:
+            attachment = lead.int_tax_certificate_id.sudo().attachment_id.with_context(bin_size=False)
+            data = attachment.datas if attachment else False
+            mimetype = attachment.mimetype or ""
+            lead.int_tax_certificate_file = data
+            lead.int_tax_certificate_filename = attachment.name or False
+            lead.int_tax_certificate_pdf = data if mimetype == "application/pdf" else False
+            lead.int_tax_certificate_image = data if mimetype.startswith("image/") else False
 
     def _int_document_log(self, body):
         self.ensure_one()
@@ -144,8 +181,11 @@ class CrmLead(models.Model):
         if vals.get("x_tax_exemption_document"):
             res = self._int_write_approval(vals)
             self._int_certificate_to_document()
-            return res
-        return self._int_write_approval(vals)
+        else:
+            res = self._int_write_approval(vals)
+        if any(name in vals for name in TAX_CERT_DETAIL_FIELDS):
+            self._int_sync_tax_certificate()
+        return res
 
     def _int_write_approval(self, vals):
         if "partner_id" not in vals and "x_tax_exemption_approved" not in vals:
@@ -232,15 +272,20 @@ class CrmLead(models.Model):
         return self.partner_id
 
     def action_grant_tax_exemption(self):
+        """Approve Exemption on the Tax Exemption tab: mark the certificate reviewed, grant the
+        exemption (copied to the contact once there is one) and approve the dealer's Sales Tax
+        Exemption certificate in My Portal, with any details entered on the tab."""
         self._int_check_can_approve({"x_tax_exemption_approved": True})
         for lead in self:
             if not lead.x_is_tax_exempt:
-                raise UserError(self.env._("Tick Tax Exempt? before granting the exemption."))
+                raise UserError(self.env._("Tick Tax Exempt? before approving the exemption."))
             if not lead.x_tax_exemption_reason:
-                raise UserError(self.env._("Choose a Tax Exemption Reason before granting the exemption."))
-            # The certificate isn't required: whoever grants it decides. The note says
-            # when it was granted without a reviewed one.
-            status = lead.int_tax_certificate_status
+                raise UserError(self.env._("Choose a Tax Exemption Reason before approving the exemption."))
+            # The certificate isn't required: whoever approves decides. The note says
+            # when it was approved without one.
+            certificate = lead.int_tax_certificate_id
+            if certificate and not certificate.reviewed:
+                certificate.sudo().write({"reviewed": True})
             lead.write({"x_tax_exemption_approved": True})
             body = self.env._(
                 "Tax exemption approved by %(user)s on %(date)s (%(reason)s)",
@@ -248,12 +293,94 @@ class CrmLead(models.Model):
                 date=format_date(self.env, fields.Date.context_today(lead)),
                 reason=lead._int_tax_exemption_reason_label(),
             )
-            if status == "missing":
+            if not certificate:
                 body += " " + self.env._("with no certificate on file.")
-            elif status != "reviewed":
-                body += " " + self.env._("before the certificate was reviewed.")
             lead.message_post(body=body, subtype_xmlid="mail.mt_note")
+            lead._int_sync_tax_certificate()
         return True
+
+    def action_int_revoke_tax_exemption(self):
+        """Undo an approval: the contact loses the exemption and the tax-exempt fiscal position."""
+        self._int_check_can_approve({"x_tax_exemption_approved": True})
+        for lead in self.filtered("x_tax_exemption_approved"):
+            lead.write({"x_tax_exemption_approved": False})
+            lead._int_unapply_tax_exemption()
+            lead.message_post(
+                body=self.env._("Tax exemption revoked by %(user)s.", user=self.env.user.name),
+                subtype_xmlid="mail.mt_note",
+            )
+        return True
+
+    def _int_unapply_tax_exemption(self):
+        self.ensure_one()
+        target = self.sudo().partner_id.commercial_partner_id
+        if not target:
+            return
+        company = self.company_id or self.env.company
+        target = target.with_company(company)
+        values = {"x_is_tax_exempt": False}
+        if target.property_account_position_id.name == EXEMPT_FISCAL_POSITION:
+            values["property_account_position_id"] = False
+        target.write(values)
+        target.message_post(
+            body=self.env._("Tax exemption revoked on %(lead)s.", lead=self.name),
+            subtype_xmlid="mail.mt_note",
+        )
+
+    def _int_tax_certificates(self):
+        """The dealer certificates made from this lead's tax exemption certificate."""
+        self.ensure_one()
+        label = self.env["int.lead.document.label"]._int_by_code("tax_certificate")
+        documents = self.sudo().int_document_ids.filtered(lambda doc: doc.label_id == label)
+        if not documents:
+            return self.env["int.dealer.certificate"].sudo()
+        return self.env["int.dealer.certificate"].sudo().search([
+            ("lead_document_id", "in", documents.ids),
+            ("status", "not in", ("superseded", "rejected")),
+        ])
+
+    def _int_tax_certificate_details(self):
+        """{certificate field: value} for the details entered on the Tax Exemption tab."""
+        self.ensure_one()
+        details = {}
+        for lead_field, cert_field in TAX_CERT_DETAIL_FIELDS.items():
+            value = self[lead_field]
+            if value:
+                details[cert_field] = value.id if lead_field == "int_tax_cert_state_id" else value
+        return details
+
+    def _int_sync_tax_certificate(self):
+        """Copy the Tax Exemption tab's details onto the dealer's Sales Tax Exemption certificate,
+        and approve it when the exemption is approved, so the dealer has nothing left to fill in."""
+        from .dealer_certificate import WAITING  # dealer_certificate imports this module
+        for lead in self:
+            for cert in lead._int_tax_certificates():
+                details = lead._int_tax_certificate_details()
+                if details:
+                    cert.write(details)
+                if lead.x_tax_exemption_approved and cert.status in WAITING:
+                    cert.action_approve()
+                    cert.message_post(
+                        body=self.env._("Approved with the tax exemption on %(lead)s.", lead=lead.name),
+                        subtype_xmlid="mail.mt_note",
+                    )
+
+    def _int_dealer_account_created(self, partner):
+        """After Create Dealer Account: remember it, and turn the lead into an opportunity in
+        the first stage. Returns the stage when it was converted."""
+        self.ensure_one()
+        self.write({"int_dealer_account_on": fields.Datetime.now()})
+        if self.type != "lead" or not self.active:
+            return self.env["crm.stage"]
+        self.convert_opportunity(self.partner_id or partner)
+        stage = self._stage_find(team_id=self.team_id.id, domain=[("fold", "=", False)])
+        if stage:
+            self.stage_id = stage
+        self.message_post(
+            body=self.env._("Converted to an opportunity in %(stage)s.", stage=self.stage_id.name),
+            subtype_xmlid="mail.mt_note",
+        )
+        return self.stage_id
 
     def _int_apply_tax_exemption(self):
         """Copy an approved exemption to the customer's company, which syncs its child contacts."""

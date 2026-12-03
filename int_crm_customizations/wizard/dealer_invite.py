@@ -144,6 +144,9 @@ class IntDealerInvite(models.TransientModel):
                 count=len(copied),
                 name=commercial.display_name,
             )
+        stage = lead._int_dealer_account_created(partner)
+        if stage:
+            notice = _("%(notice)s Converted to an opportunity in %(stage)s.", notice=notice, stage=stage.name)
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

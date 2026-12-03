@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Where the dealer application form goes after sending (set by dealer_application_account.js). -->
+    <template id="dealer_application_thanks" name="Dealer Application: Thank You">
+        <t t-call="website.layout">
+            <div id="wrap" class="oe_structure">
+                <section class="container py-5 o_int_application_thanks">
+                    <div class="row justify-content-center">
+                        <div class="col-lg-7">
+                            <h1 class="h2 mb-3">Thanks for applying</h1>
+                            <p class="lead">We've got your dealer application. We'll review it and email you once you're approved.</p>
+                            <div t-if="int_public and int_has_login" class="card mt-4">
+                                <div class="card-body">
+                                    <h2 class="h5">You already have an account with us</h2>
+                                    <p class="mb-3">Sign in with it. Dealer pricing turns on as soon as your application is approved.</p>
+                                    <a t-att-href="int_login_url" class="btn btn-primary">Sign In</a>
+                                </div>
+                            </div>
+                            <div t-elif="int_public and int_signup_enabled" class="card mt-4">
+                                <div class="card-body">
+                                    <h2 class="h5">Create your account now</h2>
+                                    <p class="mb-3">
+                                        It only takes a minute. Use the email on your application, and you'll be ready to order
+                                        the moment we approve you: dealer pricing turns on then.
+                                    </p>
+                                    <a t-att-href="int_signup_url" class="btn btn-primary">Create Your Account</a>
+                                </div>
+                            </div>
+                            <p t-elif="not int_public" class="mt-4">
+                                Your application is linked to the account you're signed in with.
+                                <a href="/my">Go to My Portal</a>
+                            </p>
+                            <a href="/" class="btn btn-link px-0 mt-4">Back to the Homepage</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+</odoo>

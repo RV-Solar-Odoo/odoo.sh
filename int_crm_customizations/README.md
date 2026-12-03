@@ -5,8 +5,8 @@ and Create Dealer Account.
 
 ## Documents tab (leads and opportunities)
 
-- Files are grouped by label: Copy of Business License, Tax Exemption Certificate,
-  Business Storefront + Interior, any labels staff add, then Other Attachments.
+- Files are grouped by label: Copy of Business License, Business Storefront + Interior, any labels
+  staff add, then Other Attachments. The Tax Exemption Certificate is on the Tax Exemption tab instead.
 - Each file: **View** (Odoo's built-in viewer, the same one the chatter uses), **Download**,
   **Change Label**, **Copy to Contact** (reviewed files, once the lead has a contact), and
   **Delete** (sales managers and administrators, after a confirmation).
@@ -19,15 +19,21 @@ and Create Dealer Account.
 Website form uploads are filed under the label that matches the form field's name
 (`LABEL_ALIASES` in `models/lead_document.py`). A field with no matching label gets a new label of its own name.
 The Tax Exemption Certificate, from the bound field or the custom "Exemption Certificate" upload,
-is moved from `x_tax_exemption_document` onto the tab when the lead is created.
+is moved from `x_tax_exemption_document` into a lead document when the lead is created, and shown on the Tax Exemption tab.
 
 ## Tax exemption
 
-The Tax Exemption tab keeps Tax Exempt?, the reason, and Approved, plus a Certificate status
-(Missing / Not reviewed yet / Reviewed). **Grant Tax Exemption** doesn't require a certificate:
-the person granting it decides. Granted without a reviewed one, the chatter note says so. A
-certificate on the lead is copied to the contact's Tax Exemption Certificate field; with none,
-the contact keeps whatever certificate it already has.
+Everything about the exemption is on the **Tax Exemption** tab:
+
+- **Claim:** Tax Exempt? (ticked by the applicant), the reason, and the certificate status (Missing / Not reviewed yet / Reviewed).
+- **Certificate:** the file itself (a PDF or image preview, and a download), and **Upload a Certificate** to add or replace it.
+- **Certificate Details** (optional): issuing state, number, issued and expires. They are copied onto the dealer's
+  Sales Tax Exemption certificate in My Portal → Documents, so the dealer doesn't have to enter them.
+- **Approve Exemption** (sales administrators and invoicing users) marks the certificate reviewed, grants the exemption
+  (Tax Exempt and the "Wholesale — tax exempt" fiscal position on the contact, now or as soon as there is one), and
+  approves the dealer's Sales Tax Exemption certificate, now or when Create Dealer Account makes it. It doesn't require
+  a certificate: approved without one, the chatter note says so. With none, the contact keeps any certificate it has.
+- **Revoke Exemption** takes Tax Exempt and that fiscal position off the contact.
 
 On the dealer application, ticking Tax Exempt asks for a reason only. The certificate upload is
 optional there (an uploaded one must be a PDF, JPG, PNG or BMP); a lead sent without it shows
@@ -35,12 +41,28 @@ the certificate as Missing until staff add it.
 
 ## Create Dealer Account
 
+Shown on leads and opportunities until it has been used, then replaced by a **Dealer Account Created** badge and
+**Send Account Email Again**. On a lead it also converts it to an opportunity in the first (unfolded) stage, so a dealer
+application has one button forward: Odoo's Convert to Opportunity is hidden on applications until the account exists
+(older applications approved before this keep it). Applications are marked `int_is_dealer_application` by the website
+form (it is the only lead form with the State dropdown); the 19.0.1.13.0 migration marked existing ones.
+
 Copies reviewed documents to the dealer's company contact (its Files), named
 "Label – file name", once each. Unreviewed files are listed in the chatter note as skipped.
 
 Sets the company contact's payment terms, Net 10th by default (`int_account_customizations.payment_term_net_10th`,
 due the 10th of the month after the invoice). Clearing the field leaves the contact's terms as they are. With terms
 and a credit limit, the dealer can use Place Order on Account at checkout (SPEC decision 37).
+
+## Dealer application: accounts
+
+- Visitors who aren't signed in see "Already have an account with us? Sign in first" above the application form,
+  with a Sign In button that comes back to the form (`dealer_application_account.js`).
+- The application form goes to `/dealer-application/thank-you` instead of the editor's success page (set by the same
+  script and undone before the editor opens). It thanks them and, for someone not signed in, offers **Create Your Account**
+  (Odoo's sign-up, with the application's name and email filled in) or **Sign In** when that email already has a login.
+  The account is a normal retail login. Create Dealer Account finds it by email and turns on dealer pricing.
+  The lead comes from the session, set when the form is sent. Needs Free sign up (Settings → Website → Customer Account).
 
 ## Dealer application: address and social links
 
@@ -126,7 +148,7 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
 
 - CRM → Configuration → **Document Labels** (sales managers): rename, reorder, or hide labels.
   The four starting labels keep working after a rename because the code finds them by `code`.
-- The fiscal position "Wholesale — tax exempt" must exist for Grant Tax Exemption.
+- The fiscal position "Wholesale — tax exempt" must exist for Approve Exemption.
 
 ## Decisions made during build
 
@@ -168,3 +190,8 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   file goes on the lead so it is with the rest of the application (SPEC decision 59). The token is only readable
   by administrators. The request email template is recreated by the 19.0.1.12.0 pre-migration because it sits in
   a noupdate block.
+- 2026-12-03: Dealer onboarding in one pass (SPEC decision 61). Create Dealer Account converts the lead to an opportunity
+  in the first stage, rather than a separate step. The tax exemption, its certificate and its approval are all on the Tax
+  Exemption tab; approving it there also approves the dealer's My Portal certificate with any details staff entered,
+  so the dealer has nothing to fill in. The application's thank-you page offers an account; the account isn't created
+  automatically on submit, so spam applications don't make logins.

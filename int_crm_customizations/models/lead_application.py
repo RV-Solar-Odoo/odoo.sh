@@ -80,6 +80,9 @@ class CrmLead(models.Model):
         """Tidy the dealer application before the lead is created: drop billing fields left
         filled after unticking the box, put the State dropdown on the lead's State, and set
         the country to the US (the only states offered)."""
+        # Only the dealer application has the State dropdown; the contact form makes leads too.
+        if "int_state_id" in values:
+            values["int_is_dealer_application"] = True
         if not values.get("int_billing_different"):
             for name in BILLING_FIELDS + ("int_billing_different",):
                 values.pop(name, None)

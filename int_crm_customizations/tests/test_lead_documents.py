@@ -188,5 +188,6 @@ class TestLeadDocuments(TransactionCase):
         arch = self.env.ref("int_crm_customizations.crm_lead_view_form_tax_exemption").arch
         self.assertIn('widget="int_lead_documents"', arch)
         self.assertIn('name="int_documents"', arch)
-        self.assertNotIn('name="x_tax_exemption_document"', arch)
+        # The certificate upload is on the Tax Exemption tab, and moves to a document on save.
+        self.assertIn('name="x_tax_exemption_document"', arch)
         self.assertTrue(self.env.ref("int_crm_customizations.int_lead_document_label_menu"))
