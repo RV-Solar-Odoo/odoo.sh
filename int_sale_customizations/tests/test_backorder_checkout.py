@@ -270,6 +270,15 @@ class TestBackorderCheckout(TransactionCase):
         confirmation = self.env.ref("website_sale.confirmation").get_combined_arch()
         self.assertIn("Placed on your account", confirmation)
 
+    def test_dealer_checkout_splits_delivery_addresses_into_tabs(self):
+        arch = self.env.ref("website_sale.delivery_address_list").get_combined_arch()
+        for text in ("My Business Locations", "Customer Addresses", "int_address_category=customer",
+                     "js-int-checkout-addr-search", "int_checkout_tabs"):
+            self.assertIn(text, arch)
+        # Retail keeps Odoo's single list, and every page using it still compiles.
+        self.assertIn("delivery_addresses", arch)
+        self.env["ir.qweb"]._compile("website_sale.checkout")
+
     def test_all_backorder_cart_ships_later_and_needs_no_parcel_quote(self):
         product = self._product("Checkout Later")
         cart = self._cart(self.owner, (product, 2))

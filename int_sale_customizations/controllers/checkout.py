@@ -56,6 +56,26 @@ class BackorderCheckout(WebsiteSale):
         })
         return values
 
+    def _prepare_checkout_page_values(self, order_sudo, **kwargs):
+        """Dealers pick a delivery address from two tabs, like My Portal → Addresses:
+        My Business Locations and Customer Addresses. The tab holding the order's
+        current delivery address opens first. Retail customers keep Odoo's one list."""
+        values = super()._prepare_checkout_page_values(order_sudo, **kwargs)
+        user = request.env.user
+        delivery = values.get("delivery_addresses") or request.env["res.partner"]
+        company = order_sudo.company_id or request.website.company_id
+        if user._is_public() or not delivery or not user._int_portal_is_dealer(company):
+            return values
+        business = delivery.filtered(lambda partner: partner.int_address_category != "customer")
+        customers = delivery - business
+        values.update({
+            "int_checkout_tabs": True,
+            "int_checkout_business": business,
+            "int_checkout_customers": customers,
+            "int_checkout_tab": "customer" if order_sudo.partner_shipping_id in customers else "business",
+        })
+        return values
+
     @route("/shop/payment/validate", type="http", auth="public", website=True, sitemap=False)
     def shop_payment_validate(self, sale_order_id=None, **post):
         """A cart that is all backorder has nothing to pay. Confirm it here."""

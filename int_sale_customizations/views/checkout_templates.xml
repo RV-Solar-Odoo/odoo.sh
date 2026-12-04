@@ -173,6 +173,65 @@
         </xpath>
     </template>
 
+    <!-- Checkout, dealers only: the delivery addresses in two tabs, as on My Portal → Addresses.
+         Each tab has a search box and its own Add Address; Customer Addresses presets the new
+         address as a customer (drop-ship) one. The cards stay inside #delivery_address_list,
+         so Odoo's checkout script still selects them. Billing stays as it is. -->
+    <template id="checkout_delivery_address_tabs" inherit_id="website_sale.delivery_address_list" name="Delivery Address Tabs for Dealers">
+        <xpath expr="//a[hasclass('o_address_card_add_new')]" position="attributes">
+            <attribute name="t-if">not order.website_id.is_public_user() and not int_checkout_tabs</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='website_sale.address_list']" position="replace">
+            <div t-if="int_checkout_tabs" class="o_int_addresses o_int_checkout_addresses">
+                <t t-set="int_panes" t-value="[('business', 'My Business Locations', int_checkout_business, 'Search business locations', 'No business locations yet.'), ('customer', 'Customer Addresses', int_checkout_customers, 'Search customer addresses', 'No customer addresses yet.')]"/>
+                <ul class="nav o_int_addr_tabs" role="tablist">
+                    <li t-foreach="int_panes" t-as="int_pane" class="nav-item" role="presentation">
+                        <button type="button" role="tab" data-bs-toggle="tab"
+                                t-attf-id="int_checkout_tab_#{int_pane[0]}"
+                                t-attf-data-bs-target="#int_checkout_pane_#{int_pane[0]}"
+                                t-attf-aria-controls="int_checkout_pane_#{int_pane[0]}"
+                                t-att-aria-selected="'true' if int_checkout_tab == int_pane[0] else 'false'"
+                                t-attf-class="nav-link #{'active' if int_checkout_tab == int_pane[0] else ''}">
+                            <t t-out="int_pane[1]"/>
+                            <span class="o_int_addr_count" t-out="len(int_pane[2])"/>
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div t-foreach="int_panes" t-as="int_pane"
+                         t-attf-id="int_checkout_pane_#{int_pane[0]}" role="tabpanel"
+                         t-attf-aria-labelledby="int_checkout_tab_#{int_pane[0]}"
+                         t-attf-class="tab-pane fade #{'show active' if int_checkout_tab == int_pane[0] else ''}">
+                        <div class="o_int_addr_toolbar">
+                            <div class="o_int_addr_search" role="search">
+                                <i class="fa fa-search" aria-hidden="true"/>
+                                <input class="form-control js-int-checkout-addr-search" type="search" autocomplete="off"
+                                       t-att-placeholder="int_pane[3]" t-att-aria-label="int_pane[3]"/>
+                            </div>
+                            <a role="button"
+                               t-att-href="new_address_url + ('&amp;int_address_category=customer' if int_pane[0] == 'customer' else '')"
+                               data-address-type="delivery"
+                               class="o_address_card_add_new btn btn-primary btn-sm"
+                               title="Add an address" aria-label="Add an address">
+                                <i class="oi oi-plus me-2"/>Add Address
+                            </a>
+                        </div>
+                        <t t-if="int_pane[2]" t-call="website_sale.address_list">
+                            <t t-set="addresses" t-value="int_pane[2]"/>
+                            <t t-set="selected_address" t-value="order.partner_shipping_id"/>
+                        </t>
+                        <div t-else="" class="o_int_addr_empty" t-out="int_pane[4]"/>
+                        <div class="o_int_addr_empty js-int-checkout-addr-nomatch d-none">No addresses match your search.</div>
+                    </div>
+                </div>
+            </div>
+            <t t-else="" t-call="website_sale.address_list">
+                <t t-set="addresses" t-value="delivery_addresses"/>
+                <t t-set="selected_address" t-value="order.partner_shipping_id"/>
+            </t>
+        </xpath>
+    </template>
+
     <template id="confirmation_backorder_and_terms" inherit_id="website_sale.confirmation" name="Backorder and Account Notes">
         <xpath expr="//div[@id='order_name']/preceding-sibling::div[1]" position="attributes">
             <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.state == 'sale' and not tx_sudo)</attribute>
