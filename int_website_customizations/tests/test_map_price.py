@@ -86,8 +86,10 @@ class TestMapWebsitePrice(TransactionCase):
         with MockRequest(self.env, website=self.website, website_sale_current_pl=self.dealer_pl.id):
             prices = tmpl._get_sales_prices(self.website)[self.template.id]
         self.assertAlmostEqual(prices["price_reduce"], 680.0)
-        # No crossed-out MSRP on the shop cards for dealers.
+        # No crossed-out MSRP on the shop cards for dealers, nor on featured product cards.
         self.assertNotIn("base_price", prices)
+        snippet = self.env.ref("website_sale.price_dynamic_filter_template_product_product").get_combined_arch()
+        self.assertIn("not data.get('int_is_dealer')", snippet)
 
     def test_session_pricelist_does_not_make_a_retail_contact_a_dealer(self):
         info = self._info(self.retail_partner, session_pricelist=self.dealer_pl)
