@@ -161,6 +161,7 @@ class PortalAccount(PortalAccount):
             return request.render("int_account_customizations.portal_batch_pay_changed", {
                 **self._prepare_portal_layout_values(),
                 "page_name": "invoice",
+                "overdue_invoice_count": 0,
             })
         currency = invoices.currency_id
         total = currency.round(sum(invoices.mapped("amount_residual")))
@@ -168,6 +169,8 @@ class PortalAccount(PortalAccount):
         values = self._prepare_portal_layout_values()
         values.update({
             "page_name": "invoice",
+            # Odoo's invoice breadcrumb compares this with 0 to offer "Pay overdue"; it must be set.
+            "overdue_invoice_count": 0,
             "int_invoices": invoices,
             "int_today": today,
             "int_statuses": dict(INT_PORTAL_STATUSES),
