@@ -25,7 +25,7 @@
 
     <template id="portal_customer_quote_quickstart" inherit_id="portal.portal_layout">
         <xpath expr="//div[hasclass('o_portal') and hasclass('container')]/div[hasclass('d-flex')]/t[@t-call='portal.portal_breadcrumbs']" position="after">
-            <button t-if="page_name in ('int_customer_quote', 'int_customer_quotes')" type="button" class="btn btn-link py-0 js-int-quote-tutorial-open">Quick start</button>
+            <button t-if="page_name in ('int_customer_quote', 'int_customer_quotes')" type="button" class="btn btn-link py-0 js-int-quote-tutorial-open">Quote User Guide</button>
         </xpath>
     </template>
 
@@ -82,7 +82,7 @@
                         </div>
                     </div>
                     <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary w-100">New Quote</button>
+                        <button type="submit" class="btn btn-primary w-100">Start Quote</button>
                     </div>
                 </form>
                 <p t-if="not quotes">No customer quotes yet.</p>
@@ -174,6 +174,20 @@
                             <div class="form-text">The short line under your company name.</div>
                         </div>
 
+                        <fieldset class="o_int_qs_show">
+                            <legend class="form-label">What to show on your quotes</legend>
+                            <input type="hidden" name="quote_show_form" value="1"/>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div t-foreach="int_show_options" t-as="int_opt" class="form-check form-switch">
+                                    <input class="form-check-input js-int-qs-show" type="checkbox" role="switch"
+                                           t-attf-id="int_qs_show_#{int_opt[0]}" t-attf-name="quote_show_#{int_opt[0]}" value="1"
+                                           t-att-data-show="int_opt[0]" t-att-checked="commercial[int_opt[1]]"/>
+                                    <label class="form-check-label" t-attf-for="int_qs_show_#{int_opt[0]}" t-out="int_opt[2]"/>
+                                </div>
+                            </div>
+                            <div class="form-text">From your company details. Turn off anything you don't want your customer to see.</div>
+                        </fieldset>
+
                         <fieldset>
                             <legend class="form-label">Quote accent colour</legend>
                             <div class="o_int_qs_swatches">
@@ -229,6 +243,13 @@
                                         <div>
                                             <strong t-out="commercial.name"/>
                                             <small class="js-int-qs-preview-sub" t-out="commercial.int_quote_subheading or ''"/>
+                                            <small t-attf-class="o_int_qs_detail #{'' if commercial.int_quote_show_address else 'd-none'}" data-int-show="address">
+                                                <t t-out="commercial.city or 'City'"/>, <t t-out="commercial.state_id.code or 'ST'"/>
+                                            </small>
+                                            <small t-attf-class="o_int_qs_detail #{'' if commercial.int_quote_show_phone else 'd-none'}" data-int-show="phone" t-out="commercial.phone or '(555) 555-0100'"/>
+                                            <small t-attf-class="o_int_qs_detail #{'' if commercial.int_quote_show_email else 'd-none'}" data-int-show="email" t-out="commercial.email or 'you@example.com'"/>
+                                            <small t-attf-class="o_int_qs_detail #{'' if commercial.int_quote_show_website else 'd-none'}" data-int-show="website" t-out="commercial.website or 'example.com'"/>
+                                            <small t-attf-class="o_int_qs_detail #{'' if commercial.int_quote_show_author else 'd-none'}" data-int-show="author">Prepared by <t t-out="request.env.user.name"/></small>
                                         </div>
                                     </div>
                                     <div class="text-end">
@@ -254,11 +275,11 @@
             <form action="/my/customer-quotes/tutorial" method="post" class="js-int-quote-tutorial-form">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="next" t-att-value="request.httprequest.path"/>
-                <p class="o_int_quote_tutorial_kicker">Quick start</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">This quote is for your customer. The prices are what they pay you. Wholesale and your margin stay on this screen.</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Search by name or SKU. MSRP and your price are separate columns. Your price is hidden when every product is at MSRP. A typed price below MAP warns you and still saves.</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Labor and other charges sit in their own section under the products. Mark a fee Taxable and enter the percent when that fee has sales tax.</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step">Download or print. The PDF uses your logo and details. You send it yourself.</p>
+                <p class="o_int_quote_tutorial_kicker">Quote User Guide</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Who this quote is for.</strong> Build a quote for your customer at the prices they'll pay you. Your wholesale cost and margin only show on this screen, never on the quote.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Add products.</strong> Click the search box to browse, or type a name or SKU to filter. MSRP and your price show side by side. If you enter a price below MAP, you'll see a warning, but it still saves.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Add labor and other charges.</strong> Use Add labor and other charges for installation, freight or trip fees. If a charge is taxable, click Taxable and enter the tax rate.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Share it with your customer.</strong> This quote isn't sent to your customer, and they won't receive anything from RV Solar &amp; Battery. Download it and email it yourself, or print it and hand it to them. It uses your logo and business details.</p>
                 <div class="o_int_quote_tutorial_actions">
                     <button type="button" class="btn btn-link js-int-quote-tutorial-back d-none">Back</button>
                     <button type="button" class="btn btn-primary js-int-quote-tutorial-next d-none">Next</button>
@@ -397,7 +418,7 @@
                         <i class="fa fa-search" aria-hidden="true"/>
                         <input id="int_quote_search" class="js-int-quote-search" type="search" placeholder="Add a product by name or SKU" autocomplete="off" aria-label="Add a product by name or SKU"/>
                     </label>
-                    <ul class="o_int_fav_results js-int-quote-results d-none"/>
+                    <ul class="o_int_fav_results o_int_quote_results js-int-quote-results d-none"/>
 
                     <p t-if="not quote.line_ids" class="text-muted js-int-quote-empty">No lines yet. Search above to add a product.</p>
                     <!-- Each product line carries its MAP and MSRP customer prices and the dealer's
@@ -441,7 +462,7 @@
                                 <input class="form-control js-int-quote-tax-rate" type="number" min="0" max="100" step="0.01" name="custom_tax_percent" value="0" aria-label="Tax percent" disabled="disabled"/>
                                 <span>%</span>
                             </div>
-                            <div><button type="submit" class="btn btn-primary w-100 js-int-quote-fee-add" name="intent" value="custom" disabled="disabled">Add fee</button></div>
+                            <div class="o_int_quote_fee_add_wrap"><button type="submit" class="btn btn-primary js-int-quote-fee-add" name="intent" value="custom" disabled="disabled">Add to Quote</button></div>
                         </div>
                     </details>
 

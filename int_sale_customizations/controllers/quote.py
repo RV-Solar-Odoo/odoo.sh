@@ -11,7 +11,7 @@ from odoo.addons.int_crm_customizations.models.dealer_certificate import MAX_LOG
 
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
-from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, int_percent_text
+from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, QUOTE_SHOW_OPTIONS, int_percent_text
 
 # Keep this in step with CUSTOMER_PRICE_KEYS. Wholesale is not in the list.
 PUBLIC_PRODUCT_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
@@ -124,6 +124,7 @@ class IntCustomerQuotePortal(CustomerPortal):
             "int_accent": accent,
             "int_accent_text": commercial._int_quote_accent_text(),
             "int_accents": QUOTE_ACCENTS,
+            "int_show_options": QUOTE_SHOW_OPTIONS,
             "int_accent_custom": accent not in dict(QUOTE_ACCENTS),
             "int_quote_tab": "settings",
             "int_saved": bool(post.get("saved")),

@@ -28,7 +28,7 @@
                             </div>
                             <p t-elif="not int_public" class="mt-4">
                                 Your application is linked to the account you're signed in with.
-                                <a href="/my">Go to My Portal</a>
+                                <a href="/my-portal">Go to My Portal</a>
                             </p>
                             <a href="/" class="btn btn-link px-0 mt-4">Back to the Homepage</a>
                         </div>

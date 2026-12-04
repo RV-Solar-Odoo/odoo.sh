@@ -359,18 +359,22 @@ class IntDealerQuote(models.Model):
 
     @api.model
     def _int_find_products(self, company, term, website=None):
+        """Products the quote search lists. With no search term, the first products by name,
+        so the list opens as soon as the search box is clicked; typing filters it."""
         term = " ".join(str(term or "").split())[:60]
-        if len(term) < 2 or not company:
+        if not company:
             return self.env["product.product"]
-        candidates = self.env["product.product"].sudo().search([
-            ("sale_ok", "=", True),
-            ("company_id", "in", [company.id, False]),
-            "|", ("name", "ilike", term), ("default_code", "ilike", term),
-        ], limit=30)
+        domain = [("sale_ok", "=", True), ("company_id", "in", [company.id, False])]
+        if term:
+            domain += ["|", ("name", "ilike", term), ("default_code", "ilike", term)]
+            limit, shown = 30, 8
+        else:
+            limit, shown = 60, 20
+        candidates = self.env["product.product"].sudo().search(domain, limit=limit, order="name, id")
         SaleOrder = self.env["sale.order"]
         return candidates.filtered(
             lambda product: SaleOrder._int_product_on_website(product, website)
-        )[:8]
+        )[:shown]
 
     def _int_sellable_product(self, product_id, website):
         self.ensure_one()

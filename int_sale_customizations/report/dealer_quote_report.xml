@@ -87,16 +87,22 @@
                         <td style="width: 50%; vertical-align: top; padding: 0 24px 0 0;">
                             <div t-att-style="label + ' margin-bottom: 4px;'">FROM</div>
                             <div style="font-size: 13px; font-weight: bold;" t-out="dealer.name"/>
-                            <div t-if="dealer.street" t-out="dealer.street"/>
-                            <div t-if="dealer.street2" t-out="dealer.street2"/>
-                            <div t-if="dealer.city or dealer.state_id or dealer.zip">
-                                <t t-out="dealer.city or ''"/><t t-if="dealer.city and (dealer.state_id or dealer.zip)">, </t><t t-out="dealer.state_id.code or ''"/> <t t-out="dealer.zip or ''"/>
+                            <!-- Quote Settings → What to show on your quotes. -->
+                            <t t-set="show" t-value="dealer.commercial_partner_id"/>
+                            <t t-set="phone" t-value="show.int_quote_show_phone and dealer.phone"/>
+                            <t t-set="email" t-value="show.int_quote_show_email and dealer.email"/>
+                            <t t-if="show.int_quote_show_address">
+                                <div t-if="dealer.street" t-out="dealer.street"/>
+                                <div t-if="dealer.street2" t-out="dealer.street2"/>
+                                <div t-if="dealer.city or dealer.state_id or dealer.zip">
+                                    <t t-out="dealer.city or ''"/><t t-if="dealer.city and (dealer.state_id or dealer.zip)">, </t><t t-out="dealer.state_id.code or ''"/> <t t-out="dealer.zip or ''"/>
+                                </div>
+                            </t>
+                            <div t-if="phone or email">
+                                <t t-out="phone or ''"/><t t-if="phone and email"> · </t><t t-out="email or ''"/>
                             </div>
-                            <div t-if="dealer.phone or dealer.email">
-                                <t t-out="dealer.phone or ''"/><t t-if="dealer.phone and dealer.email"> · </t><t t-out="dealer.email or ''"/>
-                            </div>
-                            <div t-if="dealer.website" t-out="dealer.website"/>
-                            <div t-if="author" t-att-style="muted + ' margin-top: 6px;'">
+                            <div t-if="show.int_quote_show_website and dealer.website" t-out="dealer.website"/>
+                            <div t-if="author and show.int_quote_show_author" t-att-style="muted + ' margin-top: 6px;'">
                                 Prepared by <t t-out="author.name"/><t t-if="author.email"> · <t t-out="author.email"/></t>
                             </div>
                         </td>

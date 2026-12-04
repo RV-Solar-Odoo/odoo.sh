@@ -17,9 +17,18 @@ HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_SUBHEADING = 80
 MAX_FOOTER = 200
 # Fields only the account owner changes, through _int_set_quote_settings.
+# What the quote PDF's From block shows, as (form key, field, label). All on by default.
+QUOTE_SHOW_OPTIONS = [
+    ("address", "int_quote_show_address", "Address"),
+    ("phone", "int_quote_show_phone", "Phone"),
+    ("email", "int_quote_show_email", "Email"),
+    ("website", "int_quote_show_website", "Website"),
+    ("author", "int_quote_show_author", "Prepared by (name and email)"),
+]
 QUOTE_SETTING_FIELDS = (
     "int_quote_price_basis", "int_quote_discount", "int_quote_accent",
     "int_quote_subheading", "int_quote_footer",
+    *(field for _key, field, _label in QUOTE_SHOW_OPTIONS),
 )
 QUOTE_BASES = ("map", "msrp", "discount")
 
@@ -96,6 +105,15 @@ class ResPartner(models.Model):
         string="Quote footer line",
         help="One line at the bottom of the dealer's customer quote PDF: terms, licence number or a thank-you.",
     )
+    int_quote_show_address = fields.Boolean(string="Quote shows address", default=True)
+    int_quote_show_phone = fields.Boolean(string="Quote shows phone", default=True)
+    int_quote_show_email = fields.Boolean(string="Quote shows email", default=True)
+    int_quote_show_website = fields.Boolean(string="Quote shows website", default=True)
+    int_quote_show_author = fields.Boolean(
+        string="Quote shows Prepared by",
+        default=True,
+        help="The name and email of the login who made the quote.",
+    )
 
     def write(self, vals):
         if any(name in vals for name in QUOTE_SETTING_FIELDS) and not self.env.su and not self.env.user.has_group("base.group_user"):
@@ -151,6 +169,10 @@ class ResPartner(models.Model):
             values["int_quote_subheading"] = " ".join((post.get("quote_subheading") or "").split())[:MAX_SUBHEADING] or False
         if "quote_footer" in post:
             values["int_quote_footer"] = " ".join((post.get("quote_footer") or "").split())[:MAX_FOOTER] or False
+        if post.get("quote_show_form"):
+            # Unticked boxes aren't posted, so the form marks that it carried them.
+            for key, field, _label in QUOTE_SHOW_OPTIONS:
+                values[field] = bool(post.get(f"quote_show_{key}"))
         commercial = user.partner_id.commercial_partner_id
         if logo and logo[0]:
             # The logo is the company contact's image, the same one Documents shows.

@@ -49,7 +49,17 @@ class TestDealerLogin(HttpCase):
 
     def test_dealer_lands_on_my_portal(self):
         for redirect in ("", "/"):
-            self.assertLandsOn(self._sign_in("dealer", redirect), "/my")
+            self.assertLandsOn(self._sign_in("dealer", redirect), "/my-portal")
+
+    def test_my_portal_has_its_own_address_and_old_links_forward(self):
+        self.authenticate("login-dealer", "login-dealer-pass")
+        for old in ("/my", "/my/home", "/my/home?foo=1"):
+            response = self.url_open(old, allow_redirects=False)
+            self.assertIn(response.status_code, (301, 302, 303), old)
+            self.assertLandsOn(response.headers["Location"], "/my-portal")
+        page = self.url_open("/my-portal")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(urlsplit(page.url).path, "/my-portal")
 
     def test_dealer_sign_in_from_another_page_goes_back_there(self):
         self.assertLandsOn(self._sign_in("dealer", "/shop/cart"), "/shop/cart")

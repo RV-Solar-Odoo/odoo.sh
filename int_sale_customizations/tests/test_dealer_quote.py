@@ -116,6 +116,10 @@ class TestDealerQuotes(TransactionCase):
         found = self.Quote._int_find_products(self.company, "INT-QTE-BAT")
         self.assertIn(self.battery, found)
         self.assertFalse(self.Quote._int_find_products(self.company, "INT-QTE-HIDDEN"))
+        # Clicking into an empty search box lists products straight away.
+        browse = self.Quote._int_find_products(self.company, "")
+        self.assertTrue(browse)
+        self.assertLessEqual(len(browse), 20)
 
     def test_a_product_without_map_uses_msrp(self):
         quote = self._quote()
@@ -386,6 +390,50 @@ class TestDealerQuotes(TransactionCase):
         self.assertEqual(html.count("<table"), html.count('<table class="table-borderless"'))
         self.assertNotIn("Wholesale", html)
         self.assertNotIn(self.company.name, html)
+
+    def test_quote_pages_use_the_new_labels_and_guide(self):
+        arch = "".join(
+            self.env.ref(xmlid).get_combined_arch() for xmlid in (
+                "int_sale_customizations.portal_customer_quote_tutorial",
+                "portal.portal_layout",
+                "int_sale_customizations.portal_customer_quotes",
+                "int_sale_customizations.portal_customer_quote",
+                "int_sale_customizations.portal_customer_quote_settings",
+            )
+        )
+        for text in ("Quote User Guide", "Start Quote", "Add to Quote", "What to show on your quotes",
+                     "they won't receive anything from RV Solar"):
+            self.assertIn(text, arch)
+        for text in ("Quick start", "New Quote", "Add fee"):
+            self.assertNotIn(text, arch)
+
+    def test_the_pdf_shows_only_the_details_the_owner_picked(self):
+        self.dealer.write({
+            "street": "12 Dealer Way", "phone": "555-0142", "email": "dealer-show@example.com",
+            "website": "https://dealer-show.example.com",
+        })
+        Partner = self.env["res.partner"]
+        quote = self._quote()
+
+        def html():
+            return self.env["ir.actions.report"]._render_qweb_html(
+                "int_sale_customizations.action_report_int_dealer_quote", quote.ids,
+            )[0].decode()
+
+        shown = html()
+        for text in ("12 Dealer Way", "555-0142", "dealer-show@example.com", "dealer-show.example.com", "Prepared by"):
+            self.assertIn(text, shown)
+        # Only the ticked boxes are posted; the form marks that it carried them.
+        Partner._int_set_quote_settings(self.owner, {"quote_show_form": "1", "quote_show_phone": "1"})
+        self.assertFalse(self.dealer.int_quote_show_email)
+        hidden = html()
+        self.assertIn("555-0142", hidden)
+        for text in ("12 Dealer Way", "dealer-show@example.com", "dealer-show.example.com", "Prepared by"):
+            self.assertNotIn(text, hidden)
+        # A save from elsewhere (no marker) leaves them as they are.
+        Partner._int_set_quote_settings(self.owner, {"quote_footer": "Thanks"})
+        self.assertTrue(self.dealer.int_quote_show_phone)
+        self.assertFalse(self.dealer.int_quote_show_address)
 
     def test_a_sales_order_quote_uses_the_quote_layout(self):
         ship = self.env["res.partner"].create({

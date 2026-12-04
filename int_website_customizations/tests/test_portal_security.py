@@ -71,6 +71,8 @@ class TestPortalSecurity(TransactionCase):
         self.assertIsNone(deactivate.get("autocomplete"))
         self.assertIsNone(deactivate.get("readonly"))
 
+        self.assertIn("/int_website_customizations/static/src/img/portal-lock.svg", self._arch("portal.portal_my_home"))
+
         crumbs = etree.fromstring(self._arch("portal.portal_breadcrumbs"))
         crumb = crumbs.xpath("//li[@t-if=\"page_name == 'my_security'\"]")[0]
         self.assertEqual(crumb.get("class"), "breadcrumb-item")

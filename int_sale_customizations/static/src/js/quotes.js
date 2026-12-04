@@ -67,18 +67,14 @@ function intQuoteShowResults(form, products) {
 let intQuoteTimer = 0;
 let intQuoteSeq = 0;
 
-document.addEventListener("input", (ev) => {
-    const search = ev.target.closest(".js-int-quote-search");
-    if (!search) {
+// Clicking into the search box opens a list of products straight away; typing filters it.
+function intQuoteSearch(search, delay) {
+    const form = search.closest(".js-int-quote-edit");
+    if (!form) {
         return;
     }
-    const form = search.closest(".js-int-quote-edit");
     const term = search.value.trim();
     window.clearTimeout(intQuoteTimer);
-    if (term.length < 2) {
-        form.querySelector(".js-int-quote-results").classList.add("d-none");
-        return;
-    }
     intQuoteTimer = window.setTimeout(async () => {
         const seq = ++intQuoteSeq;
         const quoteId = form.dataset.quoteId || "";
@@ -94,12 +90,47 @@ document.addEventListener("input", (ev) => {
         } catch {
             // Leave the list as it was; the person can type again.
         }
-    }, 250);
+    }, delay);
+}
+
+function intQuoteHideResults(except) {
+    for (const list of document.querySelectorAll(".js-int-quote-results")) {
+        if (list !== except) {
+            list.classList.add("d-none");
+        }
+    }
+}
+
+document.addEventListener("input", (ev) => {
+    const search = ev.target.closest(".js-int-quote-search");
+    if (search) {
+        intQuoteSearch(search, 250);
+    }
+});
+
+document.addEventListener("focusin", (ev) => {
+    const search = ev.target.closest(".js-int-quote-search");
+    if (search) {
+        intQuoteSearch(search, 0);
+    }
+});
+
+// Clicking anywhere else, or Escape, closes the list.
+document.addEventListener("click", (ev) => {
+    if (ev.target.closest(".js-int-quote-search, .js-int-quote-results")) {
+        return;
+    }
+    intQuoteHideResults(null);
 });
 
 document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.closest(".js-int-quote-search")) {
+    if (!ev.target.closest(".js-int-quote-search")) {
+        return;
+    }
+    if (ev.key === "Enter") {
         ev.preventDefault();
+    } else if (ev.key === "Escape") {
+        intQuoteHideResults(null);
     }
 });
 
@@ -412,6 +443,11 @@ function intQsRefresh(form) {
     const footer = form.querySelector(".js-int-qs-footer");
     preview.querySelector(".js-int-qs-preview-sub").textContent = sub ? sub.value : "";
     preview.querySelector(".js-int-qs-preview-footer").textContent = footer ? footer.value : "";
+    for (const toggle of form.querySelectorAll(".js-int-qs-show")) {
+        for (const line of preview.querySelectorAll(`[data-int-show="${toggle.dataset.show}"]`)) {
+            line.classList.toggle("d-none", !toggle.checked);
+        }
+    }
 }
 
 document.addEventListener("focusin", (ev) => {
@@ -509,7 +545,7 @@ document.addEventListener("change", (ev) => {
     intQsRefresh(form);
 });
 
-// Keep the page where it was after Add, and reopen the fee panel after Add fee.
+// Keep the page where it was after Add, and reopen the fee panel after Add to Quote.
 
 const INT_QUOTE_SCROLL = "int-quote-scroll";
 const INT_QUOTE_FEES = "int-quote-fees-open";
@@ -791,7 +827,7 @@ document.addEventListener("click", (ev) => {
     }
 });
 
-// First-visit quick start. Without JavaScript every step and Got it / Skip still show.
+// First-visit Quote User Guide. Without JavaScript every step and Got it / Skip still show.
 
 const INT_QUOTE_TUTORIAL_STEP = "int-quote-tutorial-step";
 
@@ -889,7 +925,7 @@ if (document.readyState === "loading") {
     intQuoteBoot();
 }
 
-// New Quote: the percent box shows while "Discount off MSRP" is picked.
+// Start Quote: the percent box shows while "Discount off MSRP" is picked.
 document.addEventListener("change", (ev) => {
     if (!ev.target.classList.contains("js-int-quote-new-basis")) {
         return;

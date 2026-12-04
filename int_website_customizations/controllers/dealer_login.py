@@ -4,6 +4,8 @@ from odoo.http import request
 
 from odoo.addons.website.controllers.main import Website
 
+from .my_portal import MY_PORTAL_URL
+
 
 class DealerLoginRedirect(Website):
     """Approved dealers land on My Portal after signing in, not on the home page.
@@ -16,7 +18,7 @@ class DealerLoginRedirect(Website):
         if request.params.get("login_success") and self._int_is_home_url(redirect):
             user = request.env["res.users"].sudo().browse(uid)
             if user._int_lands_on_portal(request.website):
-                redirect = "/my"
+                redirect = MY_PORTAL_URL
         return super()._login_redirect(uid, redirect=redirect)
 
     def _int_is_home_url(self, redirect):
