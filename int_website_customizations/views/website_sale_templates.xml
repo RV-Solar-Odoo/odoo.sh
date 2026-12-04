@@ -71,4 +71,12 @@
     <record id="product_price_breakdown" model="ir.ui.view">
         <field name="active" eval="True"/>
     </record>
+    <!-- Featured product cards (product snippets on the home page and other pages): like the shop
+         grid, a signed-in dealer sees only their price, no crossed-out MSRP. -->
+    <template id="dynamic_filter_price_no_msrp_for_dealers" inherit_id="website_sale.price_dynamic_filter_template_product_product"
+              name="No crossed-out MSRP for dealers">
+        <xpath expr="//del[@aria-label='Original price']" position="attributes">
+            <attribute name="t-if">data.get('has_discounted_price') and not data.get('int_is_dealer')</attribute>
+        </xpath>
+    </template>
 </odoo>
