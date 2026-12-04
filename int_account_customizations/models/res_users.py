@@ -19,7 +19,7 @@ class ResUsers(models.Model):
 
         Internal users always can, so staff can check the card. Portal users must
         belong to an approved dealer company and have the view_credit permission
-        (Owner or Accountant).
+        (Owner, Buyer or Accountant).
         """
         self.ensure_one()
         if self._is_public():

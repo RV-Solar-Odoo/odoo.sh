@@ -1,4 +1,5 @@
 from . import account_fiscal_position
+from . import account_move
 from . import account_tax
 from . import nexus_threshold
 from . import res_config_settings

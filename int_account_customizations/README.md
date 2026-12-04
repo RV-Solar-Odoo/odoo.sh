@@ -1,6 +1,6 @@
 # Accounting Customizations
 
-Sales tax threshold emails, the credit card on My Portal, and dealer payment terms.
+Sales tax threshold emails, the credit card on My Portal, dealer payment terms, and the My Portal invoice list (statuses and Pay Selected).
 
 ## Dealer payment terms
 
@@ -9,6 +9,14 @@ Sales tax threshold emails, the credit card on My Portal, and dealer payment ter
 
 - **Contact warning.** A contact with its own credit limit and no customer payment terms for the current company shows a warning at the top of its form (`int_terms_warning`), because checkout won't offer Pay on Account. The Purchase "Payment Terms" field has the same label but is for vendor bills.
 
+## My Portal invoices
+
+- **Statuses** (`account.move._int_portal_status`, `_int_portal_status_domain`): Overdue after the due date; Due Now when the due date is this calendar month (Net 10th: the 1st to the 10th); Unpaid when it's due later; Credit for an open credit note; Paid when fully paid or In Payment. The list sorts in that order, oldest due date first (Paid newest first), and the Filter By dropdown has All plus each status. Odoo's own `?filterby=overdue_invoices` link from the My Portal tile lands on Overdue.
+- **Pay Selected.** Users who can pay (Owner, Buyer, Accountant) get a tick box on each open invoice and a Pay Selected button with the running total (`static/src/interactions/batch_pay.js`). `/my/invoices/pay` shows the invoices, their balances and the total, then Odoo's card form. `/my/invoices/pay/transaction/<ids>` rechecks the selection and the amount before charging and creates one transaction linked to every invoice; Odoo's `account_payment` reconciles the payment against each invoice in full. Only the dealer's own (commercial partner) posted, open invoices on the website's company are accepted. No partial or custom amounts.
+- **Roles.** Buyers see and pay invoices and see credit and store credit (SPEC decision 62); the invoice record rules allow Owner, Buyer and Accountant.
+
 ## Decisions made during build
 
+- Due Now is "due this calendar month" rather than a fixed number of days, so Net 10th invoices turn Due Now on the 1st and Overdue on the 11th, matching the planned 1st-of-month statement (SPEC decision 62).
+- Pay Selected uses Odoo's multi-invoice transaction (the same one as its own Pay Overdue page) instead of custom reconciliation. The amount is always the sum of the balances, recomputed on the server.
 - An order over the available credit is paid by card. A temporary override is parked until after go-live (SPEC Section 11).

@@ -1,5 +1,7 @@
 import logging
 
+from markupsafe import Markup
+
 from odoo import _, fields, models
 from odoo.exceptions import UserError
 
@@ -162,7 +164,8 @@ class SaleOrder(models.Model):
             self.write(values)
             body = _(
                 "Placed on account at checkout by %(user)s (%(term)s). Nothing was charged. "
-                "Invoice it as usual.",
+                "What ships now is invoiced and emailed automatically; backordered items are "
+                "invoiced when their delivery is validated.",
                 user=user.name,
                 term=status["term"].display_name if status["term"] else _("payment terms"),
             )
@@ -174,7 +177,83 @@ class SaleOrder(models.Model):
             raise UserError(_("Choose how to place the order."))
         self._validate_order()
         self.message_post(body=body, subtype_xmlid="mail.mt_note")
+        if mode == "account":
+            self.sudo()._int_invoice_on_account()
         return True
+
+    # Invoicing orders placed on account
+
+    def _int_invoice_on_account(self):
+        """Invoice what can be billed now on orders placed on account, post it and email it.
+
+        Like a card order's invoice, but sent: the dealer pays it later, on their terms.
+        Open backorder lines are left off (``_force_lines_to_invoice_policy_order`` keeps
+        them at 0) and invoiced when their delivery is validated. A failure never blocks
+        the order or the delivery: it is logged on the order for staff to invoice by hand.
+        """
+        invoices = self.env["account.move"]
+        for order in self.filtered(lambda so: so.int_on_account and so.state == "sale"):
+            order = order.with_company(order.company_id)
+            try:
+                with self.env.cr.savepoint():
+                    order._force_lines_to_invoice_policy_order()
+                    to_invoice = order.order_line.filtered(
+                        lambda line: not line.display_type
+                        and line.qty_to_invoice > 0
+                        and not line.product_id.uom_id.is_zero(line.qty_to_invoice)
+                    )
+                    if not to_invoice:
+                        continue
+                    new = order.with_context(raise_if_nothing_to_invoice=False)._create_invoices(final=True)
+                    new.filtered(lambda move: move.state == "draft").action_post()
+                    for invoice in new:
+                        invoice._portal_ensure_token()
+            except Exception as error:  # noqa: BLE001 - reported on the order, never blocks it
+                _logger.exception("On-account invoice failed for %s", order.name)
+                order.message_post(body=_(
+                    "The invoice for this on-account order could not be created automatically (%(error)s). "
+                    "Create and send it by hand.",
+                    error=str(error),
+                ), subtype_xmlid="mail.mt_note")
+                continue
+            if new:
+                order.message_post(body=_(
+                    "Invoiced on account: %(invoices)s. Emailed to the customer.",
+                    invoices=Markup(", ").join(invoice._get_html_link() for invoice in new),
+                ), subtype_xmlid="mail.mt_note")
+                invoices |= new
+        if invoices:
+            self._int_send_on_account_invoices(invoices)
+        return invoices
+
+    def _int_send_on_account_invoices(self, invoices):
+        """Email the invoices once the transaction commits, as Odoo's automatic invoicing does."""
+        invoices = invoices.filtered(lambda move: move.state == "posted" and not move.is_move_sent)
+        if not invoices:
+            return
+        options = {"allow_raising": False, "allow_fallback_pdf": True}
+        template_id = self.env["ir.config_parameter"].sudo().get_param("sale.default_invoice_email_template")
+        template = self.env["mail.template"].sudo().browse(int(template_id)).exists() if template_id and template_id.isdigit() else False
+        if template:
+            options["mail_template"] = template
+        for company, company_invoices in invoices.grouped("company_id").items():
+            self.env["account.move.send"].sudo().with_company(company)._generate_and_send_invoices_post_commit(
+                company_invoices, **options,
+            )
+
+    def action_int_release_backorder(self):
+        """A released backorder that has already shipped is invoiced now, for on-account orders."""
+        result = super().action_int_release_backorder()
+        for order in self.filtered("int_on_account"):
+            moves = order.order_line.filtered("int_backorder").move_ids.filtered(lambda move: move.state != "cancel")
+            if moves and all(move.state == "done" for move in moves):
+                order.sudo()._int_invoice_on_account()
+            else:
+                order.message_post(body=_(
+                    "This order is on account: the backorder is invoiced and emailed automatically when "
+                    "its delivery is validated. Add any backorder shipping before then."
+                ), subtype_xmlid="mail.mt_note")
+        return result
 
     # Cancelling backordered items
 

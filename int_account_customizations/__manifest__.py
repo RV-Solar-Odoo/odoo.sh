@@ -1,7 +1,7 @@
 {
     "name": "Accounting Customizations",
-    "summary": "Sales tax threshold emails, the credit card on My Portal, and dealer payment terms",
-    "version": "19.0.1.5.0",
+    "summary": "Sales tax threshold emails, the credit card on My Portal, dealer payment terms, invoice statuses and Pay Selected",
+    "version": "19.0.1.6.0",
     "category": "Accounting/Accounting",
     "author": "Internal",
     "license": "LGPL-3",
@@ -24,11 +24,13 @@
         "views/nexus_sale_views.xml",
         "views/res_config_settings_views.xml",
         "views/portal_templates.xml",
+        "views/portal_invoice_templates.xml",
         "views/res_partner_views.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "int_account_customizations/static/src/scss/portal_credit.scss",
+            "int_account_customizations/static/src/interactions/batch_pay.js",
         ],
     },
     "post_init_hook": "post_init_hook",

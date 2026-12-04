@@ -156,6 +156,50 @@ class TestBackorderCheckout(TransactionCase):
         })
         self.assertFalse(other_cart._int_terms_for(self.owner)["on_terms"])
 
+    def test_on_account_order_is_invoiced_and_emailed_and_the_backorder_when_it_ships(self):
+        product = self._product("Checkout Invoice On Account", on_hand=2)
+        cart = self._cart(self.buyer, (product, 5))
+        cart._int_backorder_split()
+        cart._int_place_without_payment("account", self.buyer)
+        invoice = cart.invoice_ids
+        self.assertEqual(len(invoice), 1)
+        self.assertEqual(invoice.state, "posted")
+        self.assertEqual(invoice.invoice_payment_term_id, self.net_10th)
+        self.assertEqual(
+            sum(invoice.invoice_line_ids.filtered(lambda line: line.product_id == product).mapped("quantity")), 2.0,
+        )
+        # Queued for sending once the transaction commits.
+        self.assertTrue(invoice.sending_data)
+        self.assertTrue(invoice.access_token)
+
+        # Release the backorder, receive the stock and ship it: that delivery invoices the rest.
+        cart.action_int_release_backorder()
+        self.assertEqual(len(cart.invoice_ids), 1)
+        self.env["stock.quant"]._update_available_quantity(product, self.warehouse.lot_stock_id, 3)
+        later = cart.order_line.filtered("int_backorder").move_ids.picking_id.filtered(
+            lambda picking: picking.state not in ("done", "cancel")
+        )
+        self.assertTrue(later)
+        later.action_assign()
+        for move in later.move_ids:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        later._action_done()
+        second = cart.invoice_ids - invoice
+        self.assertEqual(len(second), 1)
+        self.assertEqual(second.state, "posted")
+        self.assertEqual(
+            sum(second.invoice_line_ids.filtered(lambda line: line.product_id == product).mapped("quantity")), 3.0,
+        )
+
+    def test_card_and_backorder_only_orders_are_not_invoiced_on_account(self):
+        product = self._product("Checkout No Account Invoice")
+        cart = self._cart(self.owner, (product, 2))
+        cart._int_backorder_split()
+        cart._int_place_without_payment("backorder", self.owner)
+        self.assertFalse(cart.invoice_ids)
+        self.assertFalse(cart._int_invoice_on_account())
+
     def test_backorder_does_not_use_credit(self):
         product = self._product("Checkout Credit")
         order = self._cart(self.owner, (product, 8))
@@ -211,12 +255,16 @@ class TestBackorderCheckout(TransactionCase):
 
     def test_checkout_pages_have_the_new_buttons(self):
         payment = etree.fromstring(self.env.ref("website_sale.payment").get_combined_arch())
-        self.assertIn("Place Order on Account", etree.tostring(payment, encoding="unicode"))
+        # Pay on Account sits under Pay Now in the order summary, not above the cards.
+        self.assertNotIn("Place Order on Account", etree.tostring(payment, encoding="unicode"))
         non_free = payment.xpath("//div[@name='website_sale_non_free_cart']")[0]
         self.assertIn("_int_pay_now_amount", non_free.get("t-if"))
         self.assertEqual(non_free.getnext().get("t-else"), "")
         buttons = self.env.ref("website_sale.navigation_buttons").get_combined_arch()
         self.assertIn("Place Backorder", buttons)
+        self.assertIn("Place Order on Account", buttons)
+        self.assertIn("/shop/int_on_account", buttons)
+        self.assertIn("Pay on Account Not Available", buttons)
         order_page = self.env.ref("sale.sale_order_portal_content").get_combined_arch()
         self.assertIn("Cancel Backordered Items", order_page)
         confirmation = self.env.ref("website_sale.confirmation").get_combined_arch()
