@@ -2,11 +2,11 @@
 <odoo>
     <!-- One badge per My Portal status: Overdue, Due Now, Unpaid, Credit, Paid. -->
     <template id="portal_invoice_status_badge" name="Invoice status badge">
+        <!-- No dict literal inside #{...}: QWeb ends the expression at the first "}". -->
         <t t-set="int_status" t-value="invoice._int_portal_status(int_today)"/>
-        <span t-if="int_status" t-attf-class="badge rounded-pill o_int_invoice_status o_int_invoice_status_#{int_status} #{
-                {'overdue': 'text-bg-danger', 'due_now': 'text-bg-warning', 'unpaid': 'text-bg-secondary',
-                 'credit': 'text-bg-info', 'paid': 'text-bg-success'}[int_status]}"
-              t-out="int_statuses[int_status]"/>
+        <t t-set="int_badge" t-value="{'overdue': 'text-bg-danger', 'due_now': 'text-bg-warning', 'unpaid': 'text-bg-secondary', 'credit': 'text-bg-info', 'paid': 'text-bg-success'}.get(int_status, 'text-bg-light')"/>
+        <span t-if="int_status" t-attf-class="badge rounded-pill o_int_invoice_status o_int_invoice_status_#{int_status} #{int_badge}"
+              t-out="(int_statuses or {}).get(int_status, int_status)"/>
         <span t-elif="invoice.state == 'cancel'" class="badge rounded-pill text-bg-light">Cancelled</span>
     </template>
 
