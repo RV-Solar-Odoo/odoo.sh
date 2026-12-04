@@ -1,10 +1,6 @@
 {
     "name": "Sales Customizations",
-<<<<<<< HEAD
-    "version": "19.0.1.14.10",
-=======
-    "version": "19.0.1.19.0",
->>>>>>> c34289b (Dealer checkout: delivery addresses in My Business Locations and Customer Addresses tabs, as on My Portal, each with a search box and its own Add Address (Customer presets a drop-ship address). The tab with the current delivery address opens first; billing and retail checkout are unchanged.)
+    "version": "19.0.1.14.11",
     "category": "Sales/Sales",
     "summary": "Dealer orders, checkout, and customer quotes priced at MAP or MSRP",
     "author": "Internal",
@@ -46,11 +42,7 @@
             "int_sale_customizations/static/src/scss/quotes.scss",
             "int_sale_customizations/static/src/js/favorites.js",
             "int_sale_customizations/static/src/js/quotes.js",
-<<<<<<< HEAD
-=======
-            "int_sale_customizations/static/src/js/po_upload.js",
             "int_sale_customizations/static/src/js/checkout_addresses.js",
->>>>>>> c34289b (Dealer checkout: delivery addresses in My Business Locations and Customer Addresses tabs, as on My Portal, each with a search box and its own Add Address (Customer presets a drop-ship address). The tab with the current delivery address opens first; billing and retail checkout are unchanged.)
         ],
     },
 }
