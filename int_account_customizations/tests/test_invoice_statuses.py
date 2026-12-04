@@ -150,6 +150,18 @@ class TestBatchPayRoutes(InvoiceMixin, HttpCase):
         self.assertIn("200.00", response.text)
         self.assertIn("/my/invoices/pay/transaction/", response.text)
 
+    def test_buyer_opens_the_invoice_list_in_every_sort_and_filter(self):
+        """Portal users can't read payment transactions; the list must still render."""
+        self.authenticate("batch-buyer@example.com", "batch-buyer@example.com")
+        for query in ("", "?sortby=date", "?sortby=duedate", "?filterby=overdue_invoices",
+                      "?filterby=due_now", "?filterby=unpaid", "?filterby=paid"):
+            response = self.url_open(f"/my/invoices{query}")
+            self.assertEqual(response.status_code, 200, query)
+        response = self.url_open("/my/invoices")
+        self.assertIn(self.first.name, response.text)
+        self.assertIn("Pay Selected", response.text)
+        self.assertNotIn(self.foreign.name, response.text)
+
     def test_paid_or_foreign_invoices_charge_nothing(self):
         self.authenticate("batch-buyer@example.com", "batch-buyer@example.com")
         for invoices in ((self.first, self.paid), (self.first, self.foreign)):

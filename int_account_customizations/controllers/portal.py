@@ -118,17 +118,25 @@ class PortalAccount(PortalAccount):
         values["searchbar_filters"] = OrderedDict((key, filters[key]) for key in order)
         Move = request.env["account.move"]
         today = fields.Date.context_today(request.env.user)
-        if sortby == "status" and Move.has_access("read"):
+        if Move.has_access("read"):
             full_domain = Domain(domain or Domain.TRUE) & self._get_invoices_domain() & Domain(filters[filterby]["domain"])
             if date_begin and date_end:
                 full_domain &= Domain("create_date", ">", date_begin) & Domain("create_date", "<=", date_end)
             step = self._items_per_page
+            order = sortings[sortby]["order"]
 
-            def status_page(offset):
-                moves = Move.search(full_domain).sorted(lambda move: move._int_portal_sort_key(today))
-                return [move._get_invoice_portal_extra_values() for move in moves[offset:offset + step]]
+            def invoice_page(offset):
+                # Searched as the user, so record rules decide which invoices are listed. Each row is
+                # then read in sudo, like Odoo's invoice page: the Pay Now check (_has_to_be_paid)
+                # reads the invoice's payment transactions, which portal users can't read.
+                if sortby == "status":
+                    moves = Move.search(full_domain).sorted(lambda move: move._int_portal_sort_key(today))
+                    moves = moves[offset:offset + step]
+                else:
+                    moves = Move.search(full_domain, order=order, limit=step, offset=offset)
+                return [move.sudo()._get_invoice_portal_extra_values() for move in moves]
 
-            values["invoices"] = status_page
+            values["invoices"] = invoice_page
         values.update({
             "int_today": today,
             "int_statuses": dict(INT_PORTAL_STATUSES),
