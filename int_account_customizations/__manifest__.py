@@ -1,7 +1,7 @@
 {
     "name": "Accounting Customizations",
     "summary": "Sales tax threshold emails, the credit card on My Portal, dealer payment terms, invoice statuses and Pay Selected",
-    "version": "19.0.1.6.1",
+    "version": "19.0.1.6.2",
     "category": "Accounting/Accounting",
     "author": "Internal",
     "license": "LGPL-3",
