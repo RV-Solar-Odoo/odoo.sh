@@ -57,7 +57,9 @@ class TestPortalUsers(TransactionCase):
         })
         buyer = self._portal(buyer_partner, "role-buyer@example.com")
         self.assertTrue(buyer.int_portal_can("place_orders"))
-        self.assertFalse(buyer.int_portal_can("view_invoices"))
+        self.assertTrue(buyer.int_portal_can("view_invoices"))
+        self.assertTrue(buyer.int_portal_can("make_payments"))
+        self.assertTrue(buyer.int_portal_can("view_credit"))
         self.assertTrue(buyer.int_portal_ordering_blocked() is False)
         viewer_partner = self.env["res.partner"].create({
             "name": "Viewer",

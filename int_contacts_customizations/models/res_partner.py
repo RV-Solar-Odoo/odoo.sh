@@ -19,8 +19,8 @@ class ResPartner(models.Model):
         string="Portal role",
         default="owner",
         help="What this contact can do in My Portal. Set it from My Portal → Users, or here. "
-             "Owner can do everything. Buyer can order but not see invoices, payments, or credit. "
-             "Accountant can see the money but not order. Viewer can see orders and tracking.",
+             "Owner can do everything. Buyer can order, see and pay invoices, and see credit. "
+             "Accountant can see and pay invoices and see credit, but not order. Viewer can see orders and tracking.",
     )
     int_address_category = fields.Selection(
         [

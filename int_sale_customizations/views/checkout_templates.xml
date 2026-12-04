@@ -1,27 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Payment step: pay now for what ships now, on account for dealers on terms. -->
+    <!-- Payment step: pay now for what ships now. Pay on Account is in the order summary,
+         under Pay Now (navigation_buttons_on_account). -->
     <template id="payment_backorder_and_terms" inherit_id="website_sale.payment" name="Pay Now and Pay on Account">
         <xpath expr="//div[@name='website_sale_non_free_cart']" position="before">
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-            <t t-set="int_currency" t-value="website_sale_order.currency_id"/>
-            <div t-if="not errors and int_terms and int_terms['on_terms'] and int_pay_now" class="card mb-3 o_int_on_account">
-                <div class="card-body">
-                    <h5 class="card-title">Pay on Account</h5>
-                    <t t-if="int_terms['eligible']">
-                        <p class="mb-2">
-                            Place this order on your account. We'll invoice it on your
-                            <strong t-out="int_terms['term'].display_name"/> terms.
-                        </p>
-                        <form action="/shop/int_on_account" method="post" class="o_int_on_account_form">
-                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                            <button type="submit" class="btn btn-primary w-100">Place Order on Account</button>
-                        </form>
-                        <p class="small text-muted mb-0 mt-2">Or pay by card below.</p>
-                    </t>
-                    <p t-else="" class="mb-0 text-muted" t-out="int_terms['reason']"/>
-                </div>
-            </div>
         </xpath>
         <xpath expr="//div[@name='website_sale_non_free_cart']" position="attributes">
             <attribute name="t-if">not errors and website_sale_order._int_pay_now_amount()</attribute>
@@ -156,14 +139,49 @@
         </xpath>
     </template>
 
+    <!-- Pay on Account (option A, "Two Buttons"): Pay Now, "or", then an outlined Place Order on
+         Account with the terms and, for roles that see credit, what's available. When the dealer
+         is on terms but can't use them for this order, the reason takes the button's place. -->
+    <template id="navigation_buttons_on_account" inherit_id="website_sale.navigation_buttons" name="Place Order on Account">
+        <xpath expr="//t[@t-if='website_sale_order and website_sale_order.website_order_line']" position="before">
+            <t t-set="int_account_shown" t-value="bool(current_website_checkout_step_href == '/shop/payment' and not errors and int_terms and int_terms['on_terms'] and int_pay_now)"/>
+        </xpath>
+        <xpath expr="//t[@t-elif='not hide_payment_button'][@t-call='payment.submit_button']" position="after">
+            <div t-if="int_account_shown" class="o_int_on_account d-flex flex-column gap-2">
+                <div t-if="not hide_payment_button" class="position-relative d-flex w-100 justify-content-center align-items-center opacity-75">
+                    <hr class="w-100"/>
+                    <span class="px-3">or</span>
+                    <hr class="w-100"/>
+                </div>
+                <t t-if="int_terms['eligible']">
+                    <form action="/shop/int_on_account" method="post" class="o_int_on_account_form d-flex flex-column">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <button type="submit" class="btn btn-outline-primary w-100">Place Order on Account</button>
+                    </form>
+                    <p class="o_int_on_account_terms small text-muted text-center mb-0">
+                        Invoiced on <t t-out="int_terms['term'].display_name or 'your'"/> terms<t t-if="int_terms.get('show_figures')"> ·
+                        <t t-out="int_terms['available']" t-options="{'widget': 'monetary', 'display_currency': website_sale_order.company_id.currency_id}"/> available</t>
+                    </p>
+                </t>
+                <div t-else="" class="o_int_on_account_unavailable small text-muted bg-body-tertiary rounded px-3 py-2 mb-0">
+                    <strong>Pay on Account Not Available.</strong> <t t-out="int_terms['reason']"/>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//div[@t-if='not hide_payment_button'][hasclass('position-relative')]" position="attributes">
+            <attribute name="t-if">not hide_payment_button and not int_account_shown</attribute>
+        </xpath>
+    </template>
+
     <template id="confirmation_backorder_and_terms" inherit_id="website_sale.confirmation" name="Backorder and Account Notes">
         <xpath expr="//div[@id='order_name']/preceding-sibling::div[1]" position="attributes">
             <attribute name="t-if">tx_sudo.state in ['pending', 'done'] or not order.amount_total or (order.state == 'sale' and not tx_sudo)</attribute>
         </xpath>
         <xpath expr="//div[@id='order_name']" position="after">
             <div t-if="order.int_on_account" class="alert alert-info" role="status">
-                Placed on your account. We'll invoice you on your
-                <t t-out="order.payment_term_id.display_name or 'payment'"/> terms.
+                Placed on your account. Your invoice, on your
+                <t t-out="order.payment_term_id.display_name or 'payment'"/> terms, has been emailed to you
+                and is under Invoices in My Portal.
             </div>
             <div t-if="order.order_line.filtered('int_backorder')" class="alert alert-warning" role="status">
                 Some items are on backorder, with no ETA yet. You haven't been charged for them.

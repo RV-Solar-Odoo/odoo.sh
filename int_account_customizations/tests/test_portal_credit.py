@@ -70,7 +70,7 @@ class TestPortalCredit(TransactionCase):
         self.assertTrue(accountant_user._int_portal_credit())
         buyer = self._partner("Credit Buyer", parent_id=dealer.id, email="buyer-credit-portal@example.com")
         buyer_user = self._portal_user(buyer, "buyer-credit-portal@example.com", "buyer")
-        self.assertFalse(buyer_user._int_portal_credit())
+        self.assertTrue(buyer_user._int_portal_credit())
         viewer = self._partner("Credit Viewer", parent_id=dealer.id, email="viewer-credit-portal@example.com")
         viewer_user = self._portal_user(viewer, "viewer-credit-portal@example.com", "viewer")
         self.assertFalse(viewer_user._int_portal_credit())

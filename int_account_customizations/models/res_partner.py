@@ -74,6 +74,7 @@ class ResPartner(models.Model):
         - ``reason``: why not, for the checkout page. False when not on terms at all.
         - ``term``: the payment terms.
         - ``available``: credit left, in the company currency.
+        - ``show_figures``: whether the page may show ``available``.
 
         Credit used is the same figure as the credit card on My Portal: open
         receivables plus confirmed orders not yet invoiced. Open backorders are not in
@@ -88,6 +89,7 @@ class ResPartner(models.Model):
             "reason": False,
             "term": commercial.property_payment_term_id,
             "available": 0.0,
+            "show_figures": show_figures,
         }
         if not self._int_on_terms(company):
             return result
@@ -96,14 +98,14 @@ class ResPartner(models.Model):
         limit = commercial.credit_limit or 0.0
         if not company.sudo().account_use_credit_limit or limit <= 0:
             result["reason"] = self.env._(
-                "Your account doesn't have a credit limit set up yet. Please choose a payment "
-                "method below to complete your order. Contact your sales representative to set up terms."
+                "Your account doesn't have a credit limit set up yet. Please pay by card to complete "
+                "your order. Contact your sales representative to set up terms."
             )
             return result
         if self._int_has_overdue_invoice(company):
             result["reason"] = self.env._(
-                "Your account has an overdue invoice. Please choose a payment method below to "
-                "complete your order. Once it's paid under Invoices, you can order on terms again."
+                "Your account has an overdue invoice. Please pay by card to complete your order. "
+                "Once it's paid under Invoices, you can order on terms again."
             )
             return result
         used = max(commercial.credit, 0.0) + max(commercial.credit_to_invoice or 0.0, 0.0)
@@ -112,16 +114,16 @@ class ResPartner(models.Model):
         if currency.compare_amounts(amount, available) > 0:
             if show_figures:
                 result["reason"] = self.env._(
-                    "This order is more than your available credit (%(available)s). Please choose a "
-                    "payment method below to complete your order. If you'd like to apply for more "
-                    "credit, contact your sales representative.",
+                    "This order is more than your available credit (%(available)s). Please pay by card "
+                    "to complete your order. If you'd like to apply for more credit, contact your "
+                    "sales representative.",
                     available=currency.format(available),
                 )
             else:
                 result["reason"] = self.env._(
-                    "This order is more than your available credit. Please choose a payment method "
-                    "below to complete your order. If you'd like to apply for more credit, contact "
-                    "your sales representative."
+                    "This order is more than your available credit. Please pay by card to complete "
+                    "your order. If you'd like to apply for more credit, contact your sales "
+                    "representative."
                 )
             return result
         result["eligible"] = True

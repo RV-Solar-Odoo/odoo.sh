@@ -41,6 +41,19 @@ class StockPicking(models.Model):
             self.filtered(lambda picking: not picking.int_ship_details_set)._int_snapshot_shipping()
         return result
 
+    def _action_done(self):
+        """A validated delivery of backordered items on an on-account order invoices them."""
+        result = super()._action_done()
+        shipped = self.filtered(
+            lambda picking: picking.state == "done"
+            and picking.picking_type_code == "outgoing"
+            and picking.sale_id.int_on_account
+            and picking.move_ids.filtered(lambda move: move.state == "done").sale_line_id.filtered("int_backorder")
+        )
+        if shipped:
+            shipped.sale_id.sudo()._int_invoice_on_account()
+        return result
+
     def _int_snapshot_shipping(self):
         """Copy the ship-to details once. Later address edits do not change the slip."""
         for picking in self:
