@@ -5,6 +5,9 @@
         <xpath expr="//t[@t-call='portal.portal_docs_entry'][t[@t-set='url' and @t-value=&quot;'/my/security'&quot;]]/t[@t-set='title']" position="replace">
             <t t-set="title">Password &amp; Security</t>
         </xpath>
+        <xpath expr="//t[@t-call='portal.portal_docs_entry'][t[@t-set='url' and @t-value=&quot;'/my/security'&quot;]]/t[@t-set='icon']" position="attributes">
+            <attribute name="t-value">'/int_website_customizations/static/src/img/portal-lock.svg'</attribute>
+        </xpath>
     </template>
 
     <template id="portal_my_security_password" inherit_id="portal.portal_my_security"

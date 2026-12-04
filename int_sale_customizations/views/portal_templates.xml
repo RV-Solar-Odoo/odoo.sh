@@ -61,7 +61,7 @@
     <template id="portal_my_home_orders_extra" name="PO upload" inherit_id="portal.portal_my_home" priority="40">
         <xpath expr="//div[@id='portal_client_category']" position="inside">
             <t t-if="request.env.user.int_portal_can('upload_po')" t-call="portal.portal_docs_entry">
-                <t t-set="icon" t-value="'/portal/static/src/img/portal-connection.svg'"/>
+                <t t-set="icon" t-value="'/int_sale_customizations/static/src/img/portal-upload.svg'"/>
                 <t t-set="title">Upload a PO</t>
                 <t t-set="text">Add a spreadsheet to your cart, or send a PDF</t>
                 <t t-set="url" t-value="'/my/po-upload'"/>
@@ -117,9 +117,16 @@
                         <option value="amount" t-att-selected="sortby == 'amount'">Total</option>
                     </select>
                 </div>
+                <!-- Nothing listed, nothing to export: the buttons are greyed out and have no link. -->
                 <div class="col-md-4 d-flex gap-2 align-items-center" t-if="request.env.user.int_portal_can('export_orders')">
-                    <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=xlsx&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">Export XLSX</a>
-                    <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=csv&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">CSV</a>
+                    <t t-if="orders">
+                        <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=xlsx&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">Export XLSX</a>
+                        <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=csv&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">CSV</a>
+                    </t>
+                    <t t-else="">
+                        <span class="btn btn-light disabled o_int_export_disabled" aria-disabled="true" title="No orders to export">Export XLSX</span>
+                        <span class="btn btn-light disabled o_int_export_disabled" aria-disabled="true" title="No orders to export">CSV</span>
+                    </t>
                 </div>
             </form>
         </xpath>

@@ -849,6 +849,13 @@ $int-q-field: #c9d6ea;
         letter-spacing: 0.04em;
         text-transform: uppercase;
     }
+
+    // Contact lines toggled under What to show on your quotes.
+    small.o_int_qs_detail {
+        font-size: 0.55rem;
+        letter-spacing: 0;
+        text-transform: none;
+    }
 }
 
 .o_int_qs_quote {
@@ -998,4 +1005,10 @@ $int-q-field: #c9d6ea;
     align-items: center;
     gap: 0.35rem;
     margin-top: 0.75rem;
+}
+
+// The product list opens on click with up to 20 products, so it scrolls.
+.o_int_fav_results.o_int_quote_results {
+    max-height: 22rem;
+    overflow-y: auto;
 }

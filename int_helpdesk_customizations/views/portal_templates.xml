@@ -233,7 +233,8 @@
 
                     <div t-if="kind == 'warranty' and not orders" class="mb-3">
                         <label class="form-label" for="int_help_order_ref">Order number</label>
-                        <input id="int_help_order_ref" type="text" name="order_ref" class="form-control" t-att-value="values.get('order_ref') or ''"/>
+                        <input id="int_help_order_ref" type="text" name="order_ref" class="form-control" aria-describedby="int_help_order_ref_note" t-att-value="values.get('order_ref') or ''"/>
+                        <div id="int_help_order_ref_note" class="form-text">Enter your order number if purchased from RVSB. If ordered elsewhere, leave blank.</div>
                     </div>
                     <t t-if="kind == 'warranty' and orders">
                         <div class="mb-3">
@@ -244,6 +245,7 @@
                                     <option t-att-value="order.id" t-att-selected="(values.get('order_id') or '') == str(order.id) and 'selected' or None" t-out="order.name"/>
                                 </t>
                             </select>
+                            <div class="form-text">Choose your order if purchased from RVSB. If ordered elsewhere, leave blank.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="int_help_product">Product from this order</label>

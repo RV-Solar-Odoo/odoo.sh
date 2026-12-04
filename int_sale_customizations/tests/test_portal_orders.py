@@ -107,6 +107,13 @@ class TestPortalOrders(TransactionCase):
         order.int_portal_request_cancel(user, "delay", "", "")
         self.assertEqual(order.int_cancel_state, "requested")
 
+    def test_export_buttons_do_nothing_without_orders(self):
+        arch = self.env.ref("sale.portal_my_orders").get_combined_arch()
+        self.assertIn("No orders to export", arch)
+        home = self.env.ref("portal.portal_my_home").get_combined_arch()
+        self.assertIn("/int_sale_customizations/static/src/img/portal-upload.svg", home)
+        self.assertIn("/int_contacts_customizations/static/src/img/portal-users.svg", home)
+
     def test_export_header_includes_the_address_columns(self):
         header = self.env["sale.order"]._int_export_header()
         for column in ("Order #", "Serial #s", "Dock", "Forklift", "Commercial/Residential", "Delivery method"):

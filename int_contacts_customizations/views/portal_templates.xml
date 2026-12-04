@@ -27,7 +27,7 @@
     <template id="portal_my_home_users" name="My Portal users" inherit_id="portal.portal_my_home" priority="45">
         <xpath expr="//div[@id='portal_common_category']" position="inside">
             <t t-if="request.env.user.int_portal_can('manage_users')" t-call="portal.portal_docs_entry">
-                <t t-set="icon" t-value="'/portal/static/src/img/portal-connection.svg'"/>
+                <t t-set="icon" t-value="'/int_contacts_customizations/static/src/img/portal-users.svg'"/>
                 <t t-set="title">Users</t>
                 <t t-set="text">Invite people and choose what they can see</t>
                 <t t-set="url" t-value="'/my/users'"/>

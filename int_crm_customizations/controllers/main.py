@@ -165,7 +165,7 @@ class IntDealerApplication(http.Controller):
         has_login = bool(email) and bool(Users.with_context(active_test=False).search_count(
             Users._get_login_domain(email), limit=1,
         ))
-        query = {"redirect": "/my"}
+        query = {"redirect": "/my-portal"}
         if email:
             query["login"] = email
         if name:

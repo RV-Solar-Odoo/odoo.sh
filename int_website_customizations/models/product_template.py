@@ -128,7 +128,10 @@ class ProductTemplate(models.Model):
         return info
 
     def _get_sales_prices(self, website):
-        """Shop cards: slash the sales price, show MAP or the dealer price."""
+        """Shop cards: slash the sales price, show MAP or the dealer price.
+
+        A signed-in dealer gets no crossed-out MSRP on the cards, only their price.
+        """
         res = super()._get_sales_prices(website)
         if not self:
             return res
@@ -149,7 +152,10 @@ class ProductTemplate(models.Model):
             if not template._int_map_amount() and not _dealer:
                 continue
             res[template.id]["price_reduce"] = template._int_taxed_website_price(selling, website)
-            if currency.compare_amounts(msrp, selling) == 1:
+            if dealer:
+                # Dealers see only their price on the cards; MSRP and MAP are on the product page.
+                res[template.id].pop("base_price", None)
+            elif currency.compare_amounts(msrp, selling) == 1:
                 res[template.id]["base_price"] = template._int_taxed_website_price(msrp, website)
             else:
                 res[template.id].pop("base_price", None)

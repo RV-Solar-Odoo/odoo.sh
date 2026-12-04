@@ -175,6 +175,8 @@ class CustomerPortal(CustomerPortal):
             date_end=kwargs.get("date_end"),
         )
         orders = request.env["sale.order"].search(domain, limit=10001)
+        if not orders:
+            return request.redirect("/my/orders?int_error=%s" % quote(_("There are no orders to export.")))
         rows = orders.sudo()._int_export_rows()
         if len(rows) > 10000:
             return request.redirect("/my/orders?int_error=%s" % quote(_("Export is limited to 10,000 rows. Narrow the filters.")))
