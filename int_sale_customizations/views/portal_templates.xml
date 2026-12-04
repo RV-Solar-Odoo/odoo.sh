@@ -119,7 +119,8 @@
                 </div>
                 <!-- Nothing listed, nothing to export: the buttons are greyed out and have no link. -->
                 <div class="col-md-4 d-flex gap-2 align-items-center" t-if="request.env.user.int_portal_can('export_orders')">
-                    <t t-if="orders">
+                    <!-- bool(orders), not "orders": the xpath //t[@t-if='orders'] below means Odoo's table. -->
+                    <t t-if="bool(orders)">
                         <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=xlsx&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">Export XLSX</a>
                         <a class="btn btn-light" t-attf-href="/my/orders/export?export_format=csv&amp;search={{ search }}&amp;search_in={{ search_in }}&amp;filterby={{ filterby }}&amp;date_begin={{ date_begin }}&amp;date_end={{ date_end }}">CSV</a>
                     </t>
@@ -164,7 +165,7 @@
                 <t t-else="">There are currently no sales orders for your account.</t>
             </div>
         </xpath>
-        <xpath expr="//t[@t-if='orders']" position="after">
+        <xpath expr="//t[@t-if='orders'][@t-call='portal.portal_table']" position="after">
             <t t-call="int_sale_customizations.portal_favorite_modal"/>
         </xpath>
     </template>

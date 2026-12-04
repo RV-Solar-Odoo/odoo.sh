@@ -432,6 +432,8 @@ class TestPortalOrders(TransactionCase):
     def test_export_buttons_do_nothing_without_orders(self):
         arch = self.env.ref("sale.portal_my_orders").get_combined_arch()
         self.assertIn("No orders to export", arch)
+        # The page compiles: every t-else still follows its t-if.
+        self.env["ir.qweb"]._compile("sale.portal_my_orders")
         home = self.env.ref("portal.portal_my_home").get_combined_arch()
         self.assertIn("/int_sale_customizations/static/src/img/portal-upload.svg", home)
         self.assertIn("/int_contacts_customizations/static/src/img/portal-users.svg", home)
