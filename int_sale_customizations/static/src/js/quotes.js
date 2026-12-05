@@ -257,6 +257,61 @@ document.addEventListener("input", (ev) => {
     intQuoteDirty(form);
 });
 
+// Customer price in the settings bar: MAP, MSRP or % off MSRP. Every product line whose
+// price was not typed by hand follows it on the page; the save that the input listener
+// above schedules stores the new basis and prices (SPEC decision 67).
+function intQuoteApplyBasis(form) {
+    const picked = form.querySelector(".js-int-quote-basis:checked");
+    const basis = picked ? picked.value : form.dataset.basis || "map";
+    const percentInput = form.querySelector(".js-int-quote-discount");
+    const box = form.querySelector(".js-int-quote-pct");
+    if (box) {
+        box.classList.toggle("d-none", basis !== "discount");
+    }
+    form.dataset.basis = basis;
+    if (percentInput) {
+        form.dataset.discount = String(Math.min(100, Math.max(0, Number(percentInput.value) || 0)));
+    }
+    const digits = Number(form.dataset.currencyDigits || 2);
+    for (const line of form.querySelectorAll(".js-int-quote-line")) {
+        if (line.dataset.product !== "1" || line.dataset.manual === "1") {
+            continue;
+        }
+        const price = line.querySelector(".js-int-quote-price");
+        if (price) {
+            price.value = intQuoteExpected(form, line, basis).toFixed(digits);
+        }
+    }
+    intQuoteRecompute(form);
+}
+
+document.addEventListener("change", (ev) => {
+    if (!ev.target.classList.contains("js-int-quote-basis")) {
+        return;
+    }
+    const form = ev.target.closest(".js-int-quote-edit");
+    if (form) {
+        intQuoteApplyBasis(form);
+        intQuoteDirty(form);
+        if (ev.target.value === "discount") {
+            const percent = form.querySelector(".js-int-quote-discount");
+            if (percent) {
+                percent.focus();
+            }
+        }
+    }
+});
+
+document.addEventListener("input", (ev) => {
+    if (!ev.target.classList.contains("js-int-quote-discount")) {
+        return;
+    }
+    const form = ev.target.closest(".js-int-quote-edit");
+    if (form) {
+        intQuoteApplyBasis(form);
+    }
+});
+
 // The − / + stepper and the bin (favorites.js) change values without an input
 // event, so recompute after their click handlers have run.
 document.addEventListener("click", (ev) => {
@@ -924,14 +979,3 @@ if (document.readyState === "loading") {
 } else {
     intQuoteBoot();
 }
-
-// Start Quote: the percent box shows while "Discount off MSRP" is picked.
-document.addEventListener("change", (ev) => {
-    if (!ev.target.classList.contains("js-int-quote-new-basis")) {
-        return;
-    }
-    const box = ev.target.form && ev.target.form.querySelector(".js-int-quote-new-discount");
-    if (box) {
-        box.classList.toggle("d-none", ev.target.value !== "discount");
-    }
-});

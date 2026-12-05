@@ -66,22 +66,6 @@
                         <input class="form-control" id="int_quote_phone" type="tel" name="customer_phone" maxlength="40"/>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label" for="int_quote_basis">Customer price</label>
-                        <select class="form-select js-int-quote-new-basis" id="int_quote_basis" name="price_basis">
-                            <option value="map" t-att-selected="int_basis == 'map'">MAP</option>
-                            <option value="msrp" t-att-selected="int_basis == 'msrp'">MSRP</option>
-                            <option value="discount" t-att-selected="int_basis == 'discount'">Discount off MSRP</option>
-                        </select>
-                    </div>
-                    <!-- Shown while Discount is picked; starts at the Quote Settings percent. -->
-                    <div t-attf-class="col-md-auto js-int-quote-new-discount #{'' if int_basis == 'discount' else 'd-none'}">
-                        <label class="form-label" for="int_quote_discount">Discount</label>
-                        <div class="input-group o_int_quote_new_discount">
-                            <input class="form-control" type="number" min="0" max="100" step="0.01" id="int_quote_discount" name="quote_discount" t-att-value="int_discount" aria-label="Percent off MSRP"/>
-                            <span class="input-group-text">%</span>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
                         <button type="submit" class="btn btn-primary w-100">Start Quote</button>
                     </div>
                 </form>
@@ -276,7 +260,7 @@
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="next" t-att-value="request.httprequest.path"/>
                 <p class="o_int_quote_tutorial_kicker">Quote User Guide</p>
-                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Who this quote is for.</strong> Build a quote for your customer at the prices they'll pay you. Your wholesale cost and margin only show on this screen, never on the quote.</p>
+                <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Who this quote is for.</strong> Build a quote for your customer at the prices they'll pay you. Pick MAP, MSRP or a percent off MSRP at the top of the quote; you can change it any time. Your wholesale cost and margin only show on this screen, never on the quote.</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Add products.</strong> Click the search box to browse, or type a name or SKU to filter. MSRP and your price show side by side. If you enter a price below MAP, you'll see a warning, but it still saves.</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Add labor and other charges.</strong> Use Add labor and other charges for installation, freight or trip fees. If a charge is taxable, click Taxable and enter the tax rate.</p>
                 <p class="o_int_quote_tutorial_step js-int-quote-tutorial-step"><strong>Share it with your customer.</strong> This quote isn't sent to your customer, and they won't receive anything from RV Solar &amp; Battery. Download it and email it yourself, or print it and hand it to them. It uses your logo and business details.</p>
@@ -345,7 +329,8 @@
         </div>
     </template>
 
-    <!-- The quote editor. No MAP/MSRP switch here. Show My Price starts on, so wholesale,
+    <!-- The quote editor. Customer price (MAP / MSRP / % off MSRP) is picked in the settings bar
+         (SPEC decision 67). Show My Price starts on, so wholesale,
          margin and MAP notes are visible until the dealer turns the switch off. Lines reuse
          Edit Favorite's thumbnail, stepper and bin. -->
     <template id="portal_customer_quote" name="Customer quote">
@@ -365,27 +350,51 @@
                     <!-- First in the form so Enter keeps the quote instead of adding a fee. -->
                     <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 
-                    <div class="o_int_quote_head">
-                        <div>
-                            <h3 class="mb-1" t-out="quote.name"/>
-                            <label class="o_int_quote_until" for="int_quote_edit_until">
-                                <span>Valid until</span>
-                                <input class="form-control form-control-sm" id="int_quote_edit_until" type="date" name="valid_until" t-att-value="quote.valid_until or ''"/>
-                            </label>
-                            <div class="o_int_quote_internal">
-                                <label class="form-label" for="int_quote_edit_internal">Internal Memo</label>
-                                <textarea class="form-control form-control-sm" id="int_quote_edit_internal" name="internal_memo" rows="2" maxlength="4000" t-out="quote.internal_memo or ''"/>
-                                <p class="o_int_fav_hint mt-1"><i class="fa fa-eye-slash me-1" aria-hidden="true"/>Only your team sees this. It isn't shown to your customer.</p>
+                    <!-- Option B: one settings bar (Valid until, Customer price, Show My Price),
+                         then the Internal Memo, which opens by itself when it has text. -->
+                    <h3 class="o_int_quote_title" t-out="quote.name"/>
+                    <div class="o_int_quote_bar">
+                        <div class="o_int_quote_bar_cell">
+                            <label class="o_int_quote_cap" for="int_quote_edit_until">Valid until</label>
+                            <input class="form-control form-control-sm o_int_quote_until_input" id="int_quote_edit_until" type="date" name="valid_until" t-att-value="quote.valid_until or ''"/>
+                        </div>
+                        <div class="o_int_quote_bar_cell">
+                            <span class="o_int_quote_cap" id="int_quote_basis_label">Customer price</span>
+                            <div class="o_int_quote_basis_row">
+                                <div class="btn-group o_int_quote_basis" role="radiogroup" aria-labelledby="int_quote_basis_label">
+                                    <input type="radio" class="btn-check js-int-quote-basis" name="price_basis" id="int_quote_basis_map" value="map" autocomplete="off"
+                                           t-att-checked="'checked' if quote.price_basis == 'map' else None"/>
+                                    <label class="btn" for="int_quote_basis_map">MAP</label>
+                                    <input type="radio" class="btn-check js-int-quote-basis" name="price_basis" id="int_quote_basis_msrp" value="msrp" autocomplete="off"
+                                           t-att-checked="'checked' if quote.price_basis == 'msrp' else None"/>
+                                    <label class="btn" for="int_quote_basis_msrp">MSRP</label>
+                                    <input type="radio" class="btn-check js-int-quote-basis" name="price_basis" id="int_quote_basis_discount" value="discount" autocomplete="off"
+                                           t-att-checked="'checked' if quote.price_basis == 'discount' else None"/>
+                                    <label class="btn" for="int_quote_basis_discount">% off MSRP</label>
+                                </div>
+                                <div t-attf-class="input-group input-group-sm o_int_quote_pct js-int-quote-pct #{'' if quote.price_basis == 'discount' else 'd-none'}">
+                                    <input class="form-control js-int-quote-discount" type="number" min="0" max="100" step="0.01" name="quote_discount"
+                                           t-att-value="quote._int_discount_input()" aria-label="Percent off MSRP"/>
+                                    <span class="input-group-text">%</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="o_int_dealer_toggle">
-                            <p class="o_int_fav_hint m-0"><i class="fa fa-eye-slash me-1" aria-hidden="true"/>Your price and margin won't appear on the customer's quote.</p>
+                        <div class="o_int_quote_bar_cell o_int_quote_bar_private">
                             <div class="form-check form-switch o_int_dealer_switch">
                                 <input class="form-check-input js-int-quote-dealer" type="checkbox" role="switch" id="int_quote_dealer" checked="checked" autocomplete="off"/>
                                 <label class="form-check-label" for="int_quote_dealer">Show My Price</label>
                             </div>
+                            <p class="o_int_quote_private_note"><i class="fa fa-lock me-1" aria-hidden="true"/>Only you see this. Never on the customer's quote.</p>
                         </div>
                     </div>
+                    <details class="o_int_quote_internal" t-att-open="'open' if quote.internal_memo else None">
+                        <summary>
+                            <i class="fa fa-lock" aria-hidden="true"/>
+                            <span class="o_int_quote_internal_title">Internal Memo</span>
+                            <span class="o_int_quote_internal_hint">· Only your team sees this</span>
+                        </summary>
+                        <textarea class="form-control" id="int_quote_edit_internal" name="internal_memo" rows="2" maxlength="4000" aria-label="Internal Memo" placeholder="Notes for your team. Never on the customer's quote." t-out="quote.internal_memo or ''"/>
+                    </details>
 
                     <details class="o_int_quote_customer" t-att-open="None if (quote.customer_email or quote.customer_phone or quote.customer_address_id) else 'open'">
                         <summary>

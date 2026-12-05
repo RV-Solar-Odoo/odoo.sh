@@ -273,9 +273,9 @@ class IntDealerQuote(models.Model):
     def _int_create(self, user, company, customer_name, email=None, phone=None, basis=None, discount=None):
         """A new quote at ``basis`` (MAP, MSRP, or Discount), else the company default.
 
-        Discount uses ``discount`` (the percent typed on New Quote), else the percent
-        from Quote Settings. The editor has no switch,
-        so a customer looking on doesn't see it.
+        Discount uses ``discount`` when given, else the percent from Quote Settings.
+        Start Quote sends neither, so a quote opens at the Quote Settings default and
+        the price is changed in the editor's settings bar (SPEC decision 67).
         """
         self._int_check_editor(user)
         name = _int_clean_text(customer_name, MAX_NAME)
@@ -301,6 +301,14 @@ class IntDealerQuote(models.Model):
             "discount_percent": percent,
         })
 
+    def _int_discount_input(self):
+        """The % off MSRP box: this quote's percent, else the Quote Settings default."""
+        self.ensure_one()
+        percent = self.discount_percent
+        if not percent and self.price_basis != "discount":
+            percent = self.sudo().partner_id.int_quote_discount
+        return int_percent_text(percent or 0.0)
+
     def _int_has_amount(self, amount):
         self.ensure_one()
         currency = self.currency_id or self.company_id.currency_id
@@ -308,11 +316,11 @@ class IntDealerQuote(models.Model):
             return (amount or 0.0) > 0
         return currency.compare_amounts(amount or 0.0, 0.0) > 0
 
-    def _int_customer_price(self, product, basis=None):
+    def _int_customer_price(self, product, basis=None, percent=None):
         """(price the customer pays, True when MAP was missing and MSRP was used).
 
         ``basis`` is MAP, MSRP, or Discount; the quote's own basis when not given.
-        Discount is the quote's percent off MSRP.
+        Discount is ``percent`` off MSRP, else the quote's own percent.
         """
         self.ensure_one()
         basis = basis or self.price_basis
@@ -324,7 +332,8 @@ class IntDealerQuote(models.Model):
             map_amount = 0.0
         missing = basis == "map" and not self._int_has_amount(map_amount)
         if basis == "discount":
-            raw = msrp * (1.0 - (self.discount_percent or 0.0) / 100.0)
+            off = self.discount_percent if percent is None else percent
+            raw = msrp * (1.0 - (off or 0.0) / 100.0)
             currency = self.currency_id or self.company_id.currency_id
             return (currency.round(raw) if currency else raw), False
         if basis == "msrp" or missing:
@@ -489,10 +498,17 @@ class IntDealerQuote(models.Model):
         if valid_until:
             quote.valid_until = valid_until
         old_basis = quote.price_basis
+        old_percent = quote.discount_percent
         if basis != old_basis:
             quote.price_basis = basis
-        quote._int_apply_lines(post, old_basis)
-        if basis != old_basis:
+        if basis == "discount":
+            typed = str(post.get("quote_discount") or "").strip()
+            if typed:
+                quote.discount_percent = int_clean_percent(typed)
+            elif old_basis != "discount" and not quote.discount_percent:
+                quote.discount_percent = int_clean_percent(quote.partner_id.int_quote_discount)
+        quote._int_apply_lines(post, old_basis, old_percent)
+        if basis != old_basis or (basis == "discount" and quote.discount_percent != old_percent):
             quote.line_ids.filtered(
                 lambda line: line.line_type == "product" and not line.price_manual
             )._int_set_customer_price()
@@ -502,7 +518,7 @@ class IntDealerQuote(models.Model):
             quote._int_add_custom(*custom)
         return quote
 
-    def _int_apply_lines(self, post, old_basis=None):
+    def _int_apply_lines(self, post, old_basis=None, old_percent=None):
         for line in list(self.line_ids):
             # The page posts remove_<id> as 1 or 0; an older form posted a checkbox ("on").
             if post.get("remove_%s" % line.id) not in (None, "", "0"):
@@ -517,7 +533,7 @@ class IntDealerQuote(models.Model):
                 line.quantity = qty
             price_key = "price_%s" % line.id
             if price_key in post:
-                line._int_update_price(post.get(price_key), old_basis)
+                line._int_update_price(post.get(price_key), old_basis, old_percent)
             if line.line_type != "custom":
                 continue
             flag_key = "taxable_%s" % line.id
@@ -659,7 +675,7 @@ class IntDealerQuoteLine(models.Model):
             price, _missing = line.quote_id._int_customer_price(line.product_id)
             line.unit_price = price
 
-    def _int_update_price(self, raw, old_basis=None):
+    def _int_update_price(self, raw, old_basis=None, old_percent=None):
         self.ensure_one()
         price = _int_clean_number(raw)
         if self.line_type != "product" or not self.product_id:
@@ -669,13 +685,18 @@ class IntDealerQuoteLine(models.Model):
         quote = self.quote_id
         currency = quote.currency_id
 
-        def matches(basis):
-            expected, _missing = quote._int_customer_price(self.product_id, basis)
+        def matches(basis, percent=None):
+            expected, _missing = quote._int_customer_price(self.product_id, basis, percent)
             return currency.compare_amounts(price, expected) == 0 if currency else price == expected
 
         was_automatic = not self.price_manual
         self.unit_price = price
-        stale = bool(old_basis) and old_basis != quote.price_basis and was_automatic and matches(old_basis)
+        # A price still at the old MAP / MSRP / percent was not typed: it follows the new one.
+        changed = bool(old_basis) and (
+            old_basis != quote.price_basis
+            or (old_percent is not None and old_percent != quote.discount_percent)
+        )
+        stale = changed and was_automatic and matches(old_basis, old_percent)
         self.price_manual = not (matches(quote.price_basis) or stale)
 
     def _int_margin_percent(self):

@@ -40,51 +40,181 @@ $int-q-field: #c9d6ea;
     display: none !important;
 }
 
-.o_int_quote_head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem 1.5rem;
-    margin-bottom: 1rem;
+// Option B header: the quote number, then one settings bar (Valid until, Customer price,
+// Show My Price), then the Internal Memo. The bar's cells stack on a phone.
+.o_int_quote_title {
+    margin-bottom: 0.75rem;
 }
 
-.o_int_quote_until {
-    display: inline-flex;
+.o_int_quote_bar {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    border: 1px solid $int-q-line;
+    border-radius: 12px;
+    background: #f6f8fb;
+}
+
+.o_int_quote_bar_cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.85rem 1.25rem;
+
+    & + & {
+        border-left: 1px solid $int-q-line;
+    }
+}
+
+.o_int_quote_bar_private {
+    flex: 1 1 16rem;
+    gap: 0;
+    padding-top: 0.35rem;
+    padding-bottom: 0.6rem;
+}
+
+.o_int_quote_cap {
+    margin: 0;
+    color: #5b6278;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.o_int_quote_until_input {
+    width: 10rem;
+    min-height: 38px;
+    background-color: #fff;
+}
+
+.o_int_quote_basis_row {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin: 0;
-    color: $int-q-body;
-    font-size: 0.9rem;
-
-    input {
-        width: auto;
-    }
 }
 
-// Show My Price with its note in front; the note stacks above it on a phone.
-.o_int_dealer_toggle {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.25rem 1rem;
+.o_int_quote_basis {
+    background: #fff;
 
-    .o_int_fav_hint {
-        max-width: 20rem;
-    }
-}
-
-// Internal Memo under Valid until: for the dealer's team, never on the PDF.
-.o_int_quote_internal {
-    max-width: 28rem;
-    margin-top: 0.75rem;
-
-    .form-label {
-        margin-bottom: 0.25rem;
+    .btn {
+        min-height: 38px;
+        padding: 0.35rem 0.9rem;
+        border: 1px solid $int-q-field;
         color: $int-q-body;
         font-size: 0.9rem;
+        white-space: nowrap;
+    }
+
+    .btn-check:checked + .btn {
+        border-color: $int-q-blue;
+        background: $int-q-blue;
+        color: #fff;
         font-weight: 600;
+    }
+
+    .btn-check:focus-visible + .btn {
+        box-shadow: 0 0 0 0.2rem rgba($int-q-blue, 0.3);
+    }
+}
+
+.o_int_quote_pct {
+    width: 7rem;
+
+    .form-control {
+        min-height: 38px;
+    }
+}
+
+.o_int_quote_private_note {
+    margin: 0;
+    color: #5f6680;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+// Internal Memo: for the dealer's team, never on the PDF. Opens by itself when it has text.
+.o_int_quote_internal {
+    margin-bottom: 1rem;
+    padding: 0.65rem 1.25rem;
+    border: 1px solid $int-q-line;
+    border-radius: 12px;
+    background: #fff;
+
+    summary {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 32px;
+        color: $int-q-body;
+        font-size: 0.9rem;
+        cursor: pointer;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::after {
+            content: "\f107";
+            margin-left: auto;
+            font-family: FontAwesome;
+            color: #5f6680;
+        }
+    }
+
+    &[open] summary::after {
+        content: "\f106";
+    }
+
+    .o_int_quote_internal_title {
+        font-weight: 600;
+    }
+
+    .o_int_quote_internal_hint {
+        color: #5f6680;
+    }
+
+    textarea {
+        margin: 0.5rem 0 0.35rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .o_int_quote_bar {
+        flex-direction: column;
+    }
+
+    .o_int_quote_bar_cell + .o_int_quote_bar_cell {
+        border-top: 1px solid $int-q-line;
+        border-left: 0;
+    }
+
+    .o_int_quote_bar_cell,
+    .o_int_quote_internal {
+        padding-right: 1rem;
+        padding-left: 1rem;
+    }
+
+    .o_int_quote_until_input {
+        width: 100%;
+    }
+
+    .o_int_quote_basis {
+        flex: 1 1 100%;
+
+        .btn {
+            flex: 1 1 0;
+            min-height: 44px;
+            padding-right: 0.5rem;
+            padding-left: 0.5rem;
+        }
+    }
+
+    .o_int_quote_pct {
+        width: 100%;
     }
 }
 
