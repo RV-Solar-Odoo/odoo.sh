@@ -286,6 +286,24 @@ class TestDealerQuotes(TransactionCase):
         self.assertNotIn(self.company.name, html)
         self.assertEqual(quote._get_report_base_filename(), "Quote %s" % quote.name)
 
+    def test_the_internal_memo_saves_and_never_reaches_the_pdf(self):
+        quote = self._quote()
+        quote._int_apply(self.buyer, {
+            "notes": "Thanks for the visit",
+            "internal_memo": "  Call Pat after the 15th\r\nAsk about the second rig  ",
+        })
+        self.assertEqual(quote.internal_memo, "Call Pat after the 15th\nAsk about the second rig")
+        self.assertEqual(quote.notes, "Thanks for the visit")
+        # A save without the field leaves it alone.
+        quote._int_apply(self.buyer, {"notes": "Thanks again"})
+        self.assertEqual(quote.internal_memo, "Call Pat after the 15th\nAsk about the second rig")
+        html = self.env["ir.actions.report"]._render_qweb_html(
+            "int_sale_customizations.action_report_int_dealer_quote", quote.ids,
+        )[0].decode()
+        self.assertIn("Thanks again", html)
+        self.assertNotIn("Call Pat", html)
+        self.assertNotIn("Internal Memo", html)
+
     def test_a_discount_is_a_percent_off_msrp_and_the_quote_keeps_it(self):
         Partner = self.env["res.partner"]
         Partner._int_set_quote_settings(self.owner, {"price_basis": "discount", "quote_discount": "10"})
@@ -585,7 +603,11 @@ class TestDealerQuotePages(HttpCase):
         self.assertNotIn('href="/my/customer-quotes/settings"', listing.text)
         editor = self.url_open("/my/customer-quotes/%s" % self.quote.id)
         self.assertEqual(editor.status_code, 200)
-        self.assertIn("Show Dealer Info", editor.text)
+        self.assertIn("Show My Price", editor.text)
+        self.assertNotIn("Show Dealer Info", editor.text)
+        self.assertIn("won't appear on the customer's quote", editor.text)
+        self.assertIn('name="internal_memo"', editor.text)
+        self.assertIn("It isn't shown to your customer.", editor.text)
         self.assertIn("o_int_dealer_only", editor.text)
         self.assertIn("o_int_show_dealer", editor.text)
         self.assertIn('id="int_quote_dealer" checked="checked"', editor.text)
@@ -608,6 +630,8 @@ class TestDealerQuotePages(HttpCase):
         page = self.url_open("/my/customer-quotes/settings")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Quote accent colour", page.text)
+        self.assertIn("These settings apply to every quote your team creates.", page.text)
+        self.assertNotIn("Account owner only", page.text)
         self.assertIn('value="discount"', page.text)
         self.assertIn('name="quote_discount"', page.text)
         choice = page.text.find("o_int_qs_discount_choice")

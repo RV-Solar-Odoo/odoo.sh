@@ -127,7 +127,7 @@
                 <div class="o_int_qs">
                     <form action="/my/customer-quotes/settings" method="post" enctype="multipart/form-data" class="o_int_qs_form js-int-qs-form">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                        <p class="o_int_quote_lead mb-0">Account owner only. These apply to every quote your team prints.</p>
+                        <p class="o_int_quote_lead mb-0">These settings apply to every quote your team creates.</p>
 
                         <fieldset>
                             <legend class="form-label">Default customer price</legend>
@@ -345,7 +345,7 @@
         </div>
     </template>
 
-    <!-- The quote editor. No MAP/MSRP switch here. Show Dealer Info starts on, so wholesale,
+    <!-- The quote editor. No MAP/MSRP switch here. Show My Price starts on, so wholesale,
          margin and MAP notes are visible until the dealer turns the switch off. Lines reuse
          Edit Favorite's thumbnail, stepper and bin. -->
     <template id="portal_customer_quote" name="Customer quote">
@@ -372,10 +372,18 @@
                                 <span>Valid until</span>
                                 <input class="form-control form-control-sm" id="int_quote_edit_until" type="date" name="valid_until" t-att-value="quote.valid_until or ''"/>
                             </label>
+                            <div class="o_int_quote_internal">
+                                <label class="form-label" for="int_quote_edit_internal">Internal Memo</label>
+                                <textarea class="form-control form-control-sm" id="int_quote_edit_internal" name="internal_memo" rows="2" maxlength="4000" t-out="quote.internal_memo or ''"/>
+                                <p class="o_int_fav_hint mt-1"><i class="fa fa-eye-slash me-1" aria-hidden="true"/>Only your team sees this. It isn't shown to your customer.</p>
+                            </div>
                         </div>
-                        <div class="form-check form-switch o_int_dealer_switch">
-                            <input class="form-check-input js-int-quote-dealer" type="checkbox" role="switch" id="int_quote_dealer" checked="checked" autocomplete="off"/>
-                            <label class="form-check-label" for="int_quote_dealer">Show Dealer Info</label>
+                        <div class="o_int_dealer_toggle">
+                            <p class="o_int_fav_hint m-0"><i class="fa fa-eye-slash me-1" aria-hidden="true"/>Your price and margin won't appear on the customer's quote.</p>
+                            <div class="form-check form-switch o_int_dealer_switch">
+                                <input class="form-check-input js-int-quote-dealer" type="checkbox" role="switch" id="int_quote_dealer" checked="checked" autocomplete="off"/>
+                                <label class="form-check-label" for="int_quote_dealer">Show My Price</label>
+                            </div>
                         </div>
                     </div>
 

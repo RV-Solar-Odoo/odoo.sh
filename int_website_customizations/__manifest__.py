@@ -1,6 +1,6 @@
 {
     "name": "Website Customizations",
-    "version": "19.0.1.24.1",
+    "version": "19.0.1.25.0",
     "category": "Website/Website",
     "summary": "Checkout delivery rules, MAP pricing on the shop, and a Google check on public address forms",
     "author": "Internal",
@@ -16,6 +16,7 @@
         "views/portal_security_templates.xml",
         "views/portal_payment_templates.xml",
         "views/dealer_home_templates.xml",
+        "views/portal_header_templates.xml",
     ],
     "assets": {
         "web.assets_frontend": [

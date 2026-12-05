@@ -35,7 +35,7 @@ $int-q-line: #e3e6f3;
 $int-q-soft: #eef0f5;
 $int-q-field: #c9d6ea;
 
-// Wholesale, margin and MAP notes: shown while Show Dealer Info is on.
+// Wholesale, margin and MAP notes: shown while Show My Price is on.
 .o_int_quote_edit:not(.o_int_show_dealer) .o_int_dealer_only {
     display: none !important;
 }
@@ -59,6 +59,32 @@ $int-q-field: #c9d6ea;
 
     input {
         width: auto;
+    }
+}
+
+// Show My Price with its note in front; the note stacks above it on a phone.
+.o_int_dealer_toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem 1rem;
+
+    .o_int_fav_hint {
+        max-width: 20rem;
+    }
+}
+
+// Internal Memo under Valid until: for the dealer's team, never on the PDF.
+.o_int_quote_internal {
+    max-width: 28rem;
+    margin-top: 0.75rem;
+
+    .form-label {
+        margin-bottom: 0.25rem;
+        color: $int-q-body;
+        font-size: 0.9rem;
+        font-weight: 600;
     }
 }
 

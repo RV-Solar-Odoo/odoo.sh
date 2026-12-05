@@ -7,3 +7,4 @@ from . import test_website_invoice
 from . import test_payment_methods_page
 from . import test_dealer_sections
 from . import test_dealer_login
+from . import test_portal_header
