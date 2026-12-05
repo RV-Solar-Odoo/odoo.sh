@@ -252,6 +252,41 @@ class TestDealerQuotes(TransactionCase):
         self.assertEqual(cable.unit_price, 33.0)
         self.assertTrue(cable.price_manual)
 
+    def test_the_editor_changes_the_percent_and_reprices_automatic_lines(self):
+        self.dealer.int_quote_discount = 20.0
+        quote = self._quote()
+        self.assertEqual(quote.price_basis, "map")
+        self.assertEqual(quote._int_discount_input(), "20")
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.cable.id)})
+        battery = quote.line_ids.filtered(lambda line: line.product_id == self.battery)
+        cable = quote.line_ids - battery
+        quote._int_apply(self.buyer, {"price_%s" % cable.id: "35"})
+        self.assertTrue(cable.price_manual)
+        # % off MSRP with nothing typed takes the Quote Settings percent.
+        quote._int_apply(self.buyer, {"price_basis": "discount", "price_%s" % battery.id: "150", "price_%s" % cable.id: "35"})
+        self.assertEqual(quote.discount_percent, 20.0)
+        self.assertEqual(battery.unit_price, 160.0)
+        self.assertFalse(battery.price_manual)
+        self.assertEqual(cable.unit_price, 35.0)
+        # A new percent reprices the automatic line, even when the page posts the old price.
+        quote._int_apply(self.buyer, {"price_basis": "discount", "quote_discount": "10", "price_%s" % battery.id: "160"})
+        self.assertEqual(quote.discount_percent, 10.0)
+        self.assertEqual(battery.unit_price, 180.0)
+        self.assertFalse(battery.price_manual)
+        self.assertEqual(cable.unit_price, 35.0)
+        self.assertTrue(cable.price_manual)
+        # The page swaps the price live and posts it: still automatic.
+        quote._int_apply(self.buyer, {"price_basis": "discount", "quote_discount": "25", "price_%s" % battery.id: "150"})
+        self.assertEqual(battery.unit_price, 150.0)
+        self.assertFalse(battery.price_manual)
+        # Back to MSRP; the percent is kept for the next switch.
+        quote._int_apply(self.buyer, {"price_basis": "msrp", "quote_discount": "99", "price_%s" % battery.id: "200"})
+        self.assertEqual(battery.unit_price, 200.0)
+        self.assertEqual(quote.discount_percent, 25.0)
+        with self.assertRaises(UserError):
+            quote._int_apply(self.buyer, {"price_basis": "discount", "quote_discount": "150"})
+
     def test_the_bin_posts_one_to_remove_and_zero_to_keep(self):
         quote = self._quote()
         quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.cable.id)})
@@ -605,13 +640,18 @@ class TestDealerQuotePages(HttpCase):
         self.assertEqual(editor.status_code, 200)
         self.assertIn("Show My Price", editor.text)
         self.assertNotIn("Show Dealer Info", editor.text)
-        self.assertIn("won't appear on the customer's quote", editor.text)
+        self.assertIn("Never on the customer's quote.", editor.text)
         self.assertIn('name="internal_memo"', editor.text)
-        self.assertIn("It isn't shown to your customer.", editor.text)
+        self.assertIn("Only your team sees this", editor.text)
+        self.assertIn("o_int_quote_bar", editor.text)
+        self.assertRegex(editor.text, r'<input[^>]*id="int_quote_basis_map"[^>]*checked="checked"')
+        self.assertNotRegex(editor.text, r'<input[^>]*id="int_quote_basis_msrp"[^>]*checked="checked"')
+        self.assertIn('name="quote_discount"', editor.text)
         self.assertIn("o_int_dealer_only", editor.text)
         self.assertIn("o_int_show_dealer", editor.text)
         self.assertIn('id="int_quote_dealer" checked="checked"', editor.text)
-        self.assertNotIn('name="price_basis"', editor.text)
+        self.assertIn('name="price_basis"', editor.text)
+        self.assertNotIn('name="price_basis"', listing.text)
         self.assertNotIn("Save Quote", editor.text)
         self.assertLess(editor.text.find('data-int-pdf="print"'), editor.text.find('data-int-pdf="download"'))
         self.assertIn('class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf"', editor.text)
