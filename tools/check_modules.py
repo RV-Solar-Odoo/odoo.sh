@@ -15,11 +15,24 @@ files on disk are fine.
 import argparse
 import ast
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 MODULE_PREFIX = "int_"
+
+# Odoo 19 refuses these as view-inheritance selectors because they are translated
+# (odoo/tools/translate.py TRANSLATED_ATTRS; checked in ir.ui.view._valid_inheritance).
+# A view that uses one stops the module from loading, and Odoo.sh keeps the old build.
+TRANSLATED_ATTRS = {
+    "string", "add-label", "help", "sum", "avg", "confirm", "placeholder", "alt", "title",
+    "aria-label", "aria-keyshortcuts", "aria-placeholder", "aria-roledescription",
+    "aria-valuetext", "value_label", "data-tooltip", "label", "confirm-label",
+    "confirm-title", "cancel-label",
+}
+TRANSLATED_ATTRS |= {f"t-attf-{attr}" for attr in TRANSLATED_ATTRS}
+TRANSLATED_ATTRS_RE = re.compile(r"@(%s)\b" % "|".join(sorted(TRANSLATED_ATTRS, key=len, reverse=True)))
 PATH_KEYS = ("data", "demo", "init_xml", "update_xml")
 
 
@@ -121,9 +134,27 @@ def check(tree):
         if not path.startswith(MODULE_PREFIX):
             continue
         try:
-            ET.fromstring(tree.read(path))
+            root = ET.fromstring(tree.read(path))
         except ET.ParseError as exc:
             problems.append(f"{path}: invalid XML ({exc})")
+            continue
+        for node in root.iter():
+            if "position" not in node.attrib:
+                continue
+            if node.tag == "xpath":
+                match = TRANSLATED_ATTRS_RE.search(node.get("expr", ""))
+                if match:
+                    problems.append(
+                        f"{path}: xpath {node.get('expr')!r} selects on translated attribute "
+                        f"'{match.group(1)}', which Odoo 19 refuses"
+                    )
+            elif node.tag != "attribute":
+                for attr in TRANSLATED_ATTRS:
+                    if node.get(attr):
+                        problems.append(
+                            f"{path}: <{node.tag} {attr}=...> with position selects on a "
+                            f"translated attribute, which Odoo 19 refuses"
+                        )
 
     return modules, problems
 
