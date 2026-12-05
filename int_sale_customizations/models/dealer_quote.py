@@ -82,6 +82,10 @@ class IntDealerQuote(models.Model):
     )
     line_ids = fields.One2many("int.dealer.quote.line", "quote_id", string="Lines", copy=True)
     notes = fields.Text(string="Memo")
+    internal_memo = fields.Text(
+        string="Internal Memo",
+        help="For the dealer's team only. Never printed on the customer's quote.",
+    )
     valid_until = fields.Date(string="Valid until")
     state = fields.Selection(
         [
@@ -473,6 +477,8 @@ class IntDealerQuote(models.Model):
             values["customer_phone"] = _int_clean_text(post.get("customer_phone"), 40)
         if "notes" in post:
             values["notes"] = _int_clean_notes(post.get("notes"), MAX_NOTES)
+        if "internal_memo" in post:
+            values["internal_memo"] = _int_clean_notes(post.get("internal_memo"), MAX_NOTES)
         if "customer_address_id" in post:
             values["customer_address_id"] = self._int_customer_address(
                 quote.partner_id, post.get("customer_address_id"),

@@ -273,7 +273,7 @@ document.addEventListener("click", (ev) => {
     }, 0);
 });
 
-// Show Dealer Info starts on. Turning it off hides wholesale, margin and MAP notes.
+// Show My Price starts on. Turning it off hides wholesale, margin and MAP notes.
 document.addEventListener("change", (ev) => {
     const form = ev.target.closest(".js-int-quote-edit");
     if (!form) {

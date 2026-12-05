@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Customers (portal logins) get a My Portal button in the header instead of the
+         account dropdown; Sign Out is on My Portal. Staff keep Odoo's dropdown, which has
+         the link to the backend. Every header layout calls this template, so the button
+         takes the layout's own link classes. -->
+    <template id="portal_header_my_portal" name="Header My Portal button" inherit_id="portal.user_dropdown">
+        <xpath expr="//li[@t-if='is_connected']" position="attributes">
+            <attribute name="t-if">is_connected and not user_id.share</attribute>
+        </xpath>
+        <xpath expr="//li[@t-if='is_connected and not user_id.share']" position="after">
+            <li t-if="is_connected and user_id.share" t-attf-class="#{_item_class} o_no_autohide_item o_int_my_portal_item">
+                <a href="/my-portal" t-attf-class="#{_link_class}">
+                    <div t-if="_icon" t-attf-class="#{_icon_wrap_class}">
+                        <i t-attf-class="fa fa-1x fa-fw fa-id-card-o #{_icon_class}"/>
+                    </div>
+                    <span t-attf-class="#{_user_name_class}">My Portal</span>
+                </a>
+            </li>
+        </xpath>
+    </template>
+
+    <!-- Sign Out under the contact details on My Portal (and its phone slide-out). -->
+    <template id="portal_side_sign_out" name="My Portal Sign Out" inherit_id="portal.side_content">
+        <xpath expr="//a[@href='/my/account']" position="after">
+            <div t-if="user_id.share" class="mt-3">
+                <a role="button" href="/web/session/logout?redirect=/" class="btn btn-outline-secondary btn-sm o_int_sign_out">
+                    <i class="fa fa-sign-out me-1" aria-hidden="true"/> Sign Out
+                </a>
+            </div>
+        </xpath>
+    </template>
+</odoo>
