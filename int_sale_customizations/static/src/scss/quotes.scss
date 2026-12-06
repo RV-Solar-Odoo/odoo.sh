@@ -40,16 +40,16 @@ $int-q-field: #c9d6ea;
     display: none !important;
 }
 
-// Option B header: the quote number, then one settings bar (Valid until, Customer price,
-// Show My Price), then the Internal Memo. The bar's cells stack on a phone.
+// Option B header: the quote number, then one settings bar: Valid until, Customer price and
+// Show My Price in a row, the Internal Memo across the bottom. The cells stack on a phone.
 .o_int_quote_title {
     margin-bottom: 0.75rem;
 }
 
-.o_int_quote_bar {
+.o_int_quote_settings {
     display: flex;
     flex-wrap: wrap;
-    margin-bottom: 0.75rem;
+    margin-bottom: 1rem;
     border: 1px solid $int-q-line;
     border-radius: 12px;
     background: #f6f8fb;
@@ -136,12 +136,11 @@ $int-q-field: #c9d6ea;
 }
 
 // Internal Memo: for the dealer's team, never on the PDF. Opens by itself when it has text.
+// It is the bottom row of the settings bar, full width under the three cells.
 .o_int_quote_internal {
-    margin-bottom: 1rem;
+    flex: 1 1 100%;
     padding: 0.65rem 1.25rem;
-    border: 1px solid $int-q-line;
-    border-radius: 12px;
-    background: #fff;
+    border-top: 1px solid $int-q-line;
 
     summary {
         display: flex;
@@ -183,7 +182,7 @@ $int-q-field: #c9d6ea;
 }
 
 @media (max-width: 767.98px) {
-    .o_int_quote_bar {
+    .o_int_quote_settings {
         flex-direction: column;
     }
 

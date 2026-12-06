@@ -350,10 +350,11 @@
                     <!-- First in the form so Enter keeps the quote instead of adding a fee. -->
                     <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
 
-                    <!-- Option B: one settings bar (Valid until, Customer price, Show My Price),
-                         then the Internal Memo, which opens by itself when it has text. -->
+                    <!-- Option B: one settings section. Valid until, Customer price and Show My Price
+                         side by side, and the Internal Memo across the bottom of the same box
+                         (it opens by itself when it has text). -->
                     <h3 class="o_int_quote_title" t-out="quote.name"/>
-                    <div class="o_int_quote_bar">
+                    <div class="o_int_quote_settings">
                         <div class="o_int_quote_bar_cell">
                             <label class="o_int_quote_cap" for="int_quote_edit_until">Valid until</label>
                             <input class="form-control form-control-sm o_int_quote_until_input" id="int_quote_edit_until" type="date" name="valid_until" t-att-value="quote.valid_until or ''"/>
@@ -386,15 +387,15 @@
                             </div>
                             <p class="o_int_quote_private_note"><i class="fa fa-lock me-1" aria-hidden="true"/>Only you see this. Never on the customer's quote.</p>
                         </div>
+                        <details class="o_int_quote_internal" t-att-open="'open' if quote.internal_memo else None">
+                            <summary>
+                                <i class="fa fa-lock" aria-hidden="true"/>
+                                <span class="o_int_quote_internal_title">Internal Memo</span>
+                                <span class="o_int_quote_internal_hint">· Only your team sees this</span>
+                            </summary>
+                            <textarea class="form-control" id="int_quote_edit_internal" name="internal_memo" rows="2" maxlength="4000" aria-label="Internal Memo" placeholder="Notes for your team. Never on the customer's quote." t-out="quote.internal_memo or ''"/>
+                        </details>
                     </div>
-                    <details class="o_int_quote_internal" t-att-open="'open' if quote.internal_memo else None">
-                        <summary>
-                            <i class="fa fa-lock" aria-hidden="true"/>
-                            <span class="o_int_quote_internal_title">Internal Memo</span>
-                            <span class="o_int_quote_internal_hint">· Only your team sees this</span>
-                        </summary>
-                        <textarea class="form-control" id="int_quote_edit_internal" name="internal_memo" rows="2" maxlength="4000" aria-label="Internal Memo" placeholder="Notes for your team. Never on the customer's quote." t-out="quote.internal_memo or ''"/>
-                    </details>
 
                     <details class="o_int_quote_customer" t-att-open="None if (quote.customer_email or quote.customer_phone or quote.customer_address_id) else 'open'">
                         <summary>
