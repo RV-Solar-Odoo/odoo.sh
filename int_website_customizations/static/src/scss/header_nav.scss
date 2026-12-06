@@ -1,0 +1,28 @@
+// Header links (Home, Shop, Contact, About Us, ... and My Portal): a quiet fade to the
+// accent blue on hover, and the page you're on stays blue. Colour only, no underline or
+// background. Skipped when the header uses Odoo's "pills" style, which fills the active
+// link with its own background.
+$int-nav-blue: #0054a8;
+
+header#top {
+    .top_menu:not(.nav-pills) .nav-link,
+    .o_int_my_portal_item > .nav-link {
+        transition: color 0.15s ease-in-out;
+
+        &:hover,
+        &:focus-visible,
+        &.active,
+        &.show {
+            color: $int-nav-blue !important;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header#top {
+        .top_menu .nav-link,
+        .o_int_my_portal_item > .nav-link {
+            transition: none;
+        }
+    }
+}

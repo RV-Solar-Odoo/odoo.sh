@@ -10,7 +10,10 @@
         </xpath>
         <xpath expr="//li[@t-if='is_connected and not user_id.share']" position="after">
             <li t-if="is_connected and user_id.share" t-attf-class="#{_item_class} o_no_autohide_item o_int_my_portal_item">
-                <a href="/my-portal" t-attf-class="#{_link_class}">
+                <!-- Active (accent blue, header_nav.scss) on My Portal and every page under /my. -->
+                <t t-set="int_in_portal" t-value="request.httprequest.path.startswith('/my')"/>
+                <a href="/my-portal" t-attf-class="#{_link_class} #{'active' if int_in_portal else ''}"
+                   t-att-aria-current="'page' if int_in_portal else None">
                     <div t-if="_icon" t-attf-class="#{_icon_wrap_class}">
                         <i t-attf-class="fa fa-1x fa-fw fa-id-card-o #{_icon_class}"/>
                     </div>

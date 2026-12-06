@@ -50,3 +50,10 @@ class TestPortalHeader(HttpCase):
         page = self.url_open("/")
         self.assertNotIn("o_int_my_portal_item", page.text)
         self.assertNotIn("js_usermenu", page.text)
+
+    def test_my_portal_link_is_active_only_inside_the_portal(self):
+        import re
+        self.authenticate("header-customer", "header-customer-pass")
+        pattern = r'<a href="/my-portal"[^>]*class="[^"]*\bactive\b[^"]*"[^>]*aria-current="page"'
+        self.assertRegex(self.url_open("/my-portal").text, pattern)
+        self.assertNotRegex(self.url_open("/").text, pattern)
