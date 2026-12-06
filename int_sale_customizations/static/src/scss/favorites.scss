@@ -592,7 +592,10 @@ $int-fav-gold: #e0a100;
     background: #fff;
     box-shadow: 0 10px 30px rgba(22, 27, 46, 0.1);
     list-style: none;
-    overflow: hidden;
+    // The list opens on click with up to 20 products; scroll inside it.
+    max-height: 22rem;
+    overflow-x: hidden;
+    overflow-y: auto;
 
     li + li {
         border-top: 1px solid $int-fav-soft;

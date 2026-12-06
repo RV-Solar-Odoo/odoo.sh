@@ -196,3 +196,13 @@ class TestFavoriteOrders(TransactionCase):
         quote_entries = home.xpath("//t[@t-call='portal.portal_docs_entry'][t[@t-set='url' and @t-value=\"'/my/quotes'\"]]")
         self.assertTrue(quote_entries)
         self.assertTrue(all(entry.get("t-if") == "False" for entry in quote_entries))
+
+    def test_product_search_lists_on_click_and_filters_from_one_letter(self):
+        Quote = self.env["int.dealer.quote"]
+        listed = Quote._int_find_products(self.company, "", None)
+        self.assertTrue(listed, "An empty search lists products so the list opens on click.")
+        self.assertLessEqual(len(listed), 20)
+        one = Quote._int_find_products(self.company, "F", None)
+        self.assertIn(self.battery, one)
+        sku = Quote._int_find_products(self.company, "INT-FAV-SH", None)
+        self.assertEqual(sku, self.shunt)
