@@ -576,3 +576,53 @@ class TestPortalOrders(TransactionCase):
         blocks = SaleOrder._int_po_claude_blocks(b"SKU,Qty\nINT-PORTAL-SVC,2\n", "order.csv")
         self.assertEqual(blocks[0]["type"], "text")
         self.assertIn("INT-PORTAL-SVC", blocks[0]["text"])
+
+    def test_checkout_memo_is_cleaned_and_locked_once_placed(self):
+        dealer = self.env["res.partner"].create({"name": "Memo Dealer", "is_company": True})
+        cart = self.env["sale.order"].create({
+            "partner_id": dealer.id,
+            "order_line": [Command.create({"product_id": self.product.id, "product_uom_qty": 1})],
+        })
+        self.assertEqual(cart._int_set_checkout_memo("  Job 4471 – Smith van\r\nGate code 1234  "), "Job 4471 – Smith van\nGate code 1234")
+        self.assertEqual(cart.int_memo, "Job 4471 – Smith van\nGate code 1234")
+        self.assertFalse(cart.client_order_ref, "The Memo is not the PO #.")
+        cart._int_set_checkout_memo("x" * 1500)
+        self.assertEqual(len(cart.int_memo), 1000)
+        cart._int_set_checkout_memo("   ")
+        self.assertFalse(cart.int_memo)
+        cart._int_set_checkout_memo("Keep me")
+        cart.action_confirm()
+        with self.assertRaises(UserError):
+            cart._int_set_checkout_memo("Changed after placing")
+        self.assertEqual(cart.int_memo, "Keep me")
+        self.assertFalse(cart.copy().int_memo, "A copied order starts without the memo.")
+
+    def test_checkout_memo_is_searchable_and_exported(self):
+        dealer = self.env["res.partner"].create({"name": "Memo Search Dealer", "is_company": True})
+        order = self._order(dealer, "PO-MEMO")
+        order.int_memo = "Henderson cabin build"
+        SaleOrder = self.env["sale.order"]
+        for search_in in ("memo", "all"):
+            domain = SaleOrder._int_portal_order_domain(dealer, search="cabin", search_in=search_in)
+            self.assertIn(order, SaleOrder.search(domain))
+        domain = SaleOrder._int_portal_order_domain(dealer, search="cabin", search_in="po")
+        self.assertNotIn(order, SaleOrder.search(domain))
+        header = order._int_export_header()
+        rows = order._int_export_rows()
+        self.assertEqual(rows[0][header.index("Memo")], "Henderson cabin build")
+        self.assertEqual(len(rows[0]), len(header))
+
+    def test_checkout_memo_appears_in_my_orders_checkout_and_the_form(self):
+        orders = self.env.ref("sale.portal_my_orders").get_combined_arch()
+        self.assertIn("<th>Memo</th>", orders)
+        self.assertIn("order.int_memo", orders)
+        self.assertIn("value=\"memo\"", orders)
+        layout = self.env.ref("website_sale.checkout_layout").get_combined_arch()
+        self.assertIn("js-int-checkout-memo", layout)
+        self.assertIn("int_memo_shown", layout)
+        buttons = self.env.ref("website_sale.navigation_buttons").get_combined_arch()
+        self.assertIn("js-int-checkout-memo-copy", buttons)
+        form = self.env.ref("sale.view_order_form").get_combined_arch()
+        self.assertIn('name="int_memo"', form)
+        for report in ("sale.report_saleorder_document", "int_sale_customizations.report_saleorder_quote_document"):
+            self.assertNotIn("int_memo", self.env.ref(report).get_combined_arch(), "The Memo is not printed.")

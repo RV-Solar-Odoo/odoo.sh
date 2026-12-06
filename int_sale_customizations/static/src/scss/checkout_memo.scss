@@ -1,0 +1,42 @@
+// Checkout Memo (SPEC decision 71) and its My Orders column.
+.o_int_checkout_memo {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e6e8ef;
+
+    .form-label {
+        margin-bottom: 0.35rem;
+        font-weight: 600;
+    }
+
+    textarea {
+        resize: vertical;
+        // 16px keeps iOS from zooming into the box.
+        font-size: 1rem;
+    }
+}
+
+.o_int_checkout_memo_hint {
+    font-weight: 400;
+    color: #767c96;
+}
+
+.o_int_checkout_memo_note,
+.o_int_checkout_memo_status {
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: #767c96;
+}
+
+.o_int_checkout_memo_status:empty {
+    display: none;
+}
+
+.o_int_memo_cell > span {
+    display: inline-block;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}

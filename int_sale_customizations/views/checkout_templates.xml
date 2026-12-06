@@ -308,4 +308,28 @@
             </div>
         </xpath>
     </template>
+
+    <!-- SPEC decision 71: dealers add a free-form Memo in the order summary on the payment step,
+         under the total and discount code, above the buttons. It saves as they type
+         (static/src/js/checkout_memo.js) and is not the PO # (client_order_ref). -->
+    <template id="checkout_layout_memo" inherit_id="website_sale.checkout_layout" name="Checkout Memo" priority="20">
+        <xpath expr="//div[hasclass('o_total_card')]/div[hasclass('card-body')]/div[1]" position="after">
+            <div t-if="int_memo_shown and website_sale_order" class="o_int_checkout_memo">
+                <label for="int_checkout_memo" class="form-label">Memo <span class="o_int_checkout_memo_hint">(optional)</span></label>
+                <textarea id="int_checkout_memo" class="form-control js-int-checkout-memo" name="int_memo" rows="2"
+                          maxlength="1000" autocomplete="off"
+                          placeholder="PO number, job name, anything for your records"
+                          t-out="website_sale_order.int_memo or ''"/>
+                <div class="o_int_checkout_memo_note">Shows with this order in My Orders. Not printed on the order.</div>
+                <div class="o_int_checkout_memo_status js-int-checkout-memo-status" role="status" aria-live="polite"/>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="navigation_buttons_on_account_memo" inherit_id="int_sale_customizations.navigation_buttons_on_account" name="Place Order on Account carries the Memo">
+        <xpath expr="//form[@action='/shop/int_on_account']/input[@name='csrf_token']" position="after">
+            <input t-if="int_memo_shown" type="hidden" name="int_memo" class="js-int-checkout-memo-copy"
+                   t-att-value="website_sale_order.int_memo or ''"/>
+        </xpath>
+    </template>
 </odoo>
