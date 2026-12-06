@@ -163,3 +163,110 @@ class TestPortalCredit(TransactionCase):
         self.assertGreater(commercial.credit_to_invoice, 0)
         self.assertAlmostEqual(info["used"], commercial.credit + commercial.credit_to_invoice, places=2)
         self.assertAlmostEqual(info["limit"], commercial.credit_limit, places=2)
+
+    def _opened_days_ago(self, partner, days):
+        when = fields.Datetime.subtract(fields.Datetime.now(), days=days)
+        self.env.cr.execute("UPDATE res_partner SET create_date = %s WHERE id = %s", (when, partner.id))
+        partner.invalidate_recordset(["create_date"])
+
+    def test_interest_card_replaces_credit_when_there_is_no_limit(self):
+        self.company.account_use_credit_limit = True
+        dealer = self._dealer(self._partner("Interest Dealer Co", is_company=True))
+        owner = self._portal_user(dealer, "owner-interest@example.com", "owner")
+        accountant = self._portal_user(
+            self._partner("Interest Accountant", parent_id=dealer.id), "acct-interest@example.com", "accountant",
+        )
+        buyer = self._portal_user(
+            self._partner("Interest Buyer", parent_id=dealer.id), "buyer-interest@example.com", "buyer",
+        )
+        viewer = self._portal_user(
+            self._partner("Interest Viewer", parent_id=dealer.id), "viewer-interest@example.com", "viewer",
+        )
+        for user in (owner, accountant, buyer):
+            self.assertFalse(user._int_portal_credit())
+            self.assertTrue(user._int_portal_credit_interest())
+        self.assertFalse(viewer._int_portal_credit_interest())
+        # With a limit the credit card shows instead.
+        self._limit(dealer, 1000)
+        self.assertTrue(owner._int_portal_credit())
+        self.assertFalse(owner._int_portal_credit_interest())
+        # Company not using credit limits: neither card, as today.
+        self._limit(dealer, 0)
+        self.company.account_use_credit_limit = False
+        self.assertFalse(owner._int_portal_credit_interest())
+
+    def test_interest_card_is_for_dealers_not_staff_or_retail(self):
+        self.company.account_use_credit_limit = True
+        retail = self._partner("Interest Retail Co", is_company=True)
+        retail.with_company(self.company).sudo().specific_property_product_pricelist = self.public_pl
+        user = self._portal_user(retail, "retail-interest@example.com", "owner")
+        self.assertFalse(user._int_portal_credit_interest())
+        staff = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Interest Staff", "login": "staff-interest@example.com",
+            "company_id": self.company.id, "company_ids": [Command.set([self.company.id])],
+            "group_ids": [Command.set([self.env.ref("base.group_user").id])],
+        })
+        self.assertFalse(staff._int_portal_credit_interest())
+
+    def test_interest_progress_counts_days_and_confirmed_orders(self):
+        self.company.account_use_credit_limit = True
+        dealer = self._dealer(self._partner("Interest Progress Co", is_company=True))
+        owner = self._portal_user(dealer, "owner-progress@example.com", "owner")
+        self._opened_days_ago(dealer, 47)
+        product = self.env["product.product"].create({"name": "Interest Widget", "list_price": 10})
+
+        def order(confirm=True, partner=dealer):
+            sale = self.env["sale.order"].create({
+                "partner_id": partner.id,
+                "company_id": self.company.id,
+                "order_line": [Command.create({"product_id": product.id, "product_uom_qty": 1})],
+            })
+            if confirm:
+                sale.action_confirm()
+            return sale
+
+        for _i in range(5):
+            order()
+        order(confirm=False)  # a quotation doesn't count
+        order()._action_cancel()  # nor a cancelled order
+        order(partner=self._partner("Interest Buyer Contact", parent_id=dealer.id))  # a contact's order does
+        order(partner=self._partner("Someone Else Co", is_company=True))
+        info = owner._int_portal_credit_interest()
+        # The user's timezone can put "today" a day either side of the UTC create date.
+        self.assertAlmostEqual(info["days"], 47, delta=1)
+        self.assertFalse(info["days_met"])
+        self.assertAlmostEqual(info["days_percent"], 52, delta=2)
+        self.assertEqual(info["orders"], 6)
+        self.assertEqual(info["orders_percent"], 60)
+        self.assertFalse(info["orders_met"])
+        self._opened_days_ago(dealer, 120)
+        for _i in range(4):
+            order()
+        info = owner._int_portal_credit_interest()
+        self.assertTrue(info["days_met"])
+        self.assertEqual(info["days_percent"], 100)
+        self.assertEqual(info["orders"], 10)
+        self.assertTrue(info["orders_met"])
+
+    def test_interest_card_renders_progress(self):
+        self.company.account_use_credit_limit = True
+        dealer = self._dealer(self._partner("Interest Render Co", is_company=True))
+        owner = self._portal_user(dealer, "owner-render@example.com", "owner")
+        self._opened_days_ago(dealer, 30)
+        # minimal_qcontext keeps ir.qweb from replacing `request` with the (unbound) real one.
+        html = str(self.env["ir.qweb"].with_user(owner)._render(
+            "int_account_customizations.portal_credit_card", {"request": _FakeRequest(owner)},
+            minimal_qcontext=True,
+        ))
+        self.assertIn("Interested in credit and terms?", html)
+        self.assertRegex(html, r"\b(29|30|31) of 90 days")
+        self.assertIn("0 of 10 orders", html)
+        self.assertIn("Contact your sales rep to apply.", html)
+        self.assertNotIn("Limit", html)
+
+
+class _FakeRequest:
+    """Only what portal_credit_card reads: request.env.user."""
+
+    def __init__(self, user):
+        self.env = user.env(user=user)

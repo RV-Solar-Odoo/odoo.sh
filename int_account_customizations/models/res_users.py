@@ -1,4 +1,8 @@
-from odoo import models
+from odoo import fields, models
+
+# SPEC decision 70: what a dealer needs before asking for credit and terms.
+CREDIT_INTEREST_DAYS = 90
+CREDIT_INTEREST_ORDERS = 10
 
 
 class ResUsers(models.Model):
@@ -69,6 +73,44 @@ class ResUsers(models.Model):
         )
         figures["other_currency"] = bool(self._int_portal_other_currency(commercial, company))
         return figures
+
+    def _int_portal_credit_interest(self):
+        """The "Interested in credit and terms?" card, or False.
+
+        Shown in the credit card's place when the credit card is hidden only because the
+        dealer has no credit limit: same viewers (Owner, Accountant, Buyer of an approved
+        dealer), company uses credit limits. Staff never see it. Progress is days since the
+        dealer's company contact was created and its confirmed orders on this company.
+        """
+        self.ensure_one()
+        if self.has_group("base.group_user"):
+            return False
+        company = self._int_portal_company()
+        if not self._int_portal_can_view_credit(company):
+            return False
+        if not company.sudo().account_use_credit_limit:
+            return False
+        commercial = self.partner_id.commercial_partner_id.sudo().with_company(company)
+        if (commercial.credit_limit or 0.0) > 0:
+            return False
+        opened = commercial.create_date and commercial.create_date.date()
+        today = fields.Date.context_today(self)
+        days = max((today - opened).days, 0) if opened else 0
+        orders = self.env["sale.order"].sudo().search_count([
+            ("company_id", "=", company.id),
+            ("partner_id.commercial_partner_id", "=", commercial.id),
+            ("state", "=", "sale"),
+        ])
+        return {
+            "days": days,
+            "days_needed": CREDIT_INTEREST_DAYS,
+            "days_met": days >= CREDIT_INTEREST_DAYS,
+            "days_percent": min(100, round(days * 100 / CREDIT_INTEREST_DAYS)),
+            "orders": orders,
+            "orders_needed": CREDIT_INTEREST_ORDERS,
+            "orders_met": orders >= CREDIT_INTEREST_ORDERS,
+            "orders_percent": min(100, round(orders * 100 / CREDIT_INTEREST_ORDERS)),
+        }
 
     def _int_portal_other_currency(self, commercial, company):
         currency = company.currency_id
