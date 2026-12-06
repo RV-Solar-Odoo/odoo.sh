@@ -52,7 +52,7 @@ class ProductTemplate(models.Model):
     _inherit = "product.template"
 
     int_dealer_prices = fields.Char(
-        string="Dealer Prices",
+        string="Dealer Prices (Text)",
         compute="_compute_int_dealer_prices",
         groups="sales_team.group_sale_salesman",
     )
@@ -137,7 +137,7 @@ class ProductProduct(models.Model):
 
     # The variant's own price, not the template's (these replace the fields delegated from it).
     int_dealer_prices = fields.Char(
-        string="Dealer Prices",
+        string="Dealer Prices (Text)",
         compute="_compute_int_dealer_prices",
         groups="sales_team.group_sale_salesman",
     )
