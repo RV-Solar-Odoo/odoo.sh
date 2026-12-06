@@ -83,6 +83,7 @@
                         <option value="all" t-att-selected="search_in == 'all'">All</option>
                         <option value="name" t-att-selected="search_in == 'name'">Order #</option>
                         <option value="po" t-att-selected="search_in == 'po'">PO #</option>
+                        <option value="memo" t-att-selected="search_in == 'memo'">Memo</option>
                         <option value="ship" t-att-selected="search_in == 'ship'">Ship-to</option>
                         <option value="product" t-att-selected="search_in == 'product'">Product / SKU</option>
                         <option value="serial" t-att-selected="search_in == 'serial'">Serial #</option>
@@ -130,6 +131,13 @@
                     </t>
                 </div>
             </form>
+        </xpath>
+        <xpath expr="//thead/tr/th[span[hasclass('d-md-inline')]]" position="after">
+            <th>Memo</th>
+        </xpath>
+        <xpath expr="//t[@t-foreach='orders']/tr/td[a[@t-att-href='order.get_portal_url()']]" position="after">
+            <!-- SPEC decision 71: the checkout Memo, cut to one line; hover shows it all. -->
+            <td class="o_int_memo_cell"><span t-if="order.int_memo" t-out="order.int_memo" t-att-title="order.int_memo"/></td>
         </xpath>
         <xpath expr="//thead/tr/th[span[hasclass('d-md-inline')]]" position="before">
             <th t-if="request.env.user.int_portal_can('pin_orders')" class="o_int_pin_col"><span class="visually-hidden">Favorite</span></th>

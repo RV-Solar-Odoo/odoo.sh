@@ -53,8 +53,30 @@ class BackorderCheckout(WebsiteSale):
             "int_backorder_amount": order._int_backorder_amount(),
             "int_terms": order._int_terms_for(request.env.user),
             "int_error": request.params.get("int_error") or "",
+            "int_memo_shown": self._int_memo_allowed(order),
         })
         return values
+
+    @staticmethod
+    def _int_memo_allowed(order):
+        """Dealers get the checkout Memo (SPEC decision 71); retail checkout is unchanged."""
+        user = request.env.user
+        if not order or user._is_public():
+            return False
+        company = order.company_id or request.website.company_id
+        return bool(user._int_portal_is_dealer(company))
+
+    @route("/shop/int_memo", type="http", methods=["POST"], auth="user", website=True, sitemap=False)
+    def int_shop_memo(self, int_memo="", **post):
+        """Save the checkout Memo as the dealer types. Only the visitor's own open cart."""
+        order = request.cart
+        if not order or not self._int_memo_allowed(order):
+            return request.make_json_response({"ok": False}, status=403)
+        try:
+            memo = order._int_set_checkout_memo(int_memo)
+        except UserError:
+            return request.make_json_response({"ok": False}, status=409)
+        return request.make_json_response({"ok": True, "memo": memo})
 
     def _prepare_checkout_page_values(self, order_sudo, **kwargs):
         """Dealers pick a delivery address from two tabs, like My Portal → Addresses:
@@ -102,6 +124,9 @@ class BackorderCheckout(WebsiteSale):
         if not order:
             return request.redirect("/shop/cart")
         try:
+            # The Memo rides along in case the typing save hasn't landed yet.
+            if "int_memo" in post and self._int_memo_allowed(order):
+                order._int_set_checkout_memo(post.get("int_memo"))
             order._int_place_without_payment("account", request.env.user)
         except (UserError, ValidationError) as exc:
             return request.redirect("/shop/payment?int_error=%s" % quote(str(exc.args[0])))

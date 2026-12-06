@@ -1,6 +1,6 @@
 {
     "name": "Sales Customizations",
-    "version": "19.0.1.14.14",
+    "version": "19.0.1.14.15",
     "category": "Sales/Sales",
     "summary": "Dealer orders, checkout, and customer quotes priced at MAP or MSRP",
     "author": "Internal",
@@ -43,6 +43,8 @@
             "int_sale_customizations/static/src/js/favorites.js",
             "int_sale_customizations/static/src/js/quotes.js",
             "int_sale_customizations/static/src/js/checkout_addresses.js",
+            "int_sale_customizations/static/src/js/checkout_memo.js",
+            "int_sale_customizations/static/src/scss/checkout_memo.scss",
         ],
     },
 }

@@ -16,6 +16,9 @@ CANCEL_REASONS = [
 ]
 
 
+# Checkout Memo (SPEC decision 71).
+INT_MEMO_MAX = 1000
+
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
@@ -46,6 +49,12 @@ class SaleOrder(models.Model):
     int_cancel_decided_by = fields.Many2one("res.users", copy=False)
     int_cancel_decision_note = fields.Text(copy=False)
     int_cancel_settled = fields.Boolean(copy=False)
+    int_memo = fields.Text(
+        string="Memo",
+        copy=False,
+        help="The dealer's free-form note from checkout (a PO number, job name, anything). "
+             "Shown in My Orders. Not printed on the order.",
+    )
     int_ship_location_type = fields.Selection(related="partner_shipping_id.int_location_type")
     int_ship_has_dock = fields.Boolean(related="partner_shipping_id.int_has_loading_dock")
     int_ship_has_forklift = fields.Boolean(related="partner_shipping_id.int_has_forklift")
@@ -90,6 +99,22 @@ class SaleOrder(models.Model):
                 "shipments": rows,
             }
         return result
+
+    @api.model
+    def _int_clean_memo(self, text):
+        """Checkout memo as stored: trimmed, Windows line ends folded, at most INT_MEMO_MAX characters."""
+        text = str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+        return text[: INT_MEMO_MAX].strip()
+
+    def _int_set_checkout_memo(self, text):
+        """Save the checkout memo on a cart. A placed order keeps the memo it was placed with."""
+        self.ensure_one()
+        if self.state not in ("draft", "sent"):
+            raise UserError(_("This order has already been placed."))
+        memo = self._int_clean_memo(text)
+        if (self.int_memo or "") != memo:
+            self.int_memo = memo or False
+        return memo
 
     def _int_owned_by(self, user):
         self.ensure_one()
@@ -165,6 +190,8 @@ class SaleOrder(models.Model):
             pieces.append([("name", "ilike", term)])
         if search_in in ("all", "po"):
             pieces.append([("client_order_ref", "ilike", term)])
+        if search_in in ("all", "memo"):
+            pieces.append([("int_memo", "ilike", term)])
         if search_in in ("all", "ship"):
             pieces.append(["|", "|", "|",
                 ("partner_shipping_id.name", "ilike", term),
@@ -284,6 +311,7 @@ class SaleOrder(models.Model):
                     ship.int_location_type or "",
                     "Yes" if ship.int_has_loading_dock else "No",
                     "Yes" if ship.int_has_forklift else "No",
+                    order.int_memo or "",
                 ])
         return rows
 
@@ -293,7 +321,7 @@ class SaleOrder(models.Model):
             "Order #", "Order date", "PO #", "Status", "Ship-to name", "Ship-to address", "Delivery method",
             "SKU", "Product", "Qty ordered", "Qty delivered", "Unit price", "Line subtotal",
             "Order total", "Tracking #s", "Serial #s",
-            "Category", "Commercial/Residential", "Dock", "Forklift",
+            "Category", "Commercial/Residential", "Dock", "Forklift", "Memo",
         ]
 
     def int_portal_request_cancel(self, user, reason, note, preference):
