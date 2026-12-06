@@ -643,7 +643,11 @@ class TestDealerQuotePages(HttpCase):
         self.assertIn("Never on the customer's quote.", editor.text)
         self.assertIn('name="internal_memo"', editor.text)
         self.assertIn("Only your team sees this", editor.text)
-        self.assertIn("o_int_quote_bar", editor.text)
+        # One settings section: the Internal Memo sits inside it, after Show My Price.
+        self.assertRegex(
+            editor.text,
+            r'(?s)class="o_int_quote_settings".*int_quote_dealer.*class="o_int_quote_internal".*name="internal_memo".*</details>\s*</div>',
+        )
         self.assertRegex(editor.text, r'<input[^>]*id="int_quote_basis_map"[^>]*checked="checked"')
         self.assertNotRegex(editor.text, r'<input[^>]*id="int_quote_basis_msrp"[^>]*checked="checked"')
         self.assertIn('name="quote_discount"', editor.text)
