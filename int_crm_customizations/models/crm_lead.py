@@ -47,8 +47,8 @@ class CrmLead(models.Model):
     # The certificate itself, shown on the Tax Exemption tab: a PDF, an image, or a file to download.
     int_tax_certificate_file = fields.Binary(string="Certificate File", compute="_compute_int_tax_certificate_file", attachment=False)
     int_tax_certificate_filename = fields.Char(compute="_compute_int_tax_certificate_file")
-    int_tax_certificate_pdf = fields.Binary(string="Certificate", compute="_compute_int_tax_certificate_file", attachment=False)
-    int_tax_certificate_image = fields.Binary(string="Certificate", compute="_compute_int_tax_certificate_file", attachment=False)
+    int_tax_certificate_pdf = fields.Binary(string="Certificate PDF", compute="_compute_int_tax_certificate_file", attachment=False)
+    int_tax_certificate_image = fields.Binary(string="Certificate Image", compute="_compute_int_tax_certificate_file", attachment=False)
     # Optional, entered by staff on the Tax Exemption tab. They fill in the dealer's
     # Sales Tax Exemption certificate in My Portal, so the dealer needn't.
     int_tax_cert_state_id = fields.Many2one("res.country.state", string="Issuing State", domain=US_STATE_DOMAIN)
