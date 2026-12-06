@@ -49,7 +49,7 @@ class CrmLead(models.Model):
     # website_crm fills it from the visitor's location.
     int_state_id = fields.Many2one(
         "res.country.state",
-        string="State",
+        string="Application State",
         domain=US_STATE_DOMAIN,
         help="The State dropdown on the dealer application. Saved into the lead's State.",
     )
