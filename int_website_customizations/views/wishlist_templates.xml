@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- SPEC decision 69: the wishlist heart toggles. Odoo renders a wishlisted heart as
+         disabled, so a second click never reaches the page; keep it clickable and mark
+         it filled instead. static/src/interactions/wishlist_toggle.js removes it. -->
+    <template id="wishlist_heart_toggles_on_cards" inherit_id="website_sale_wishlist.add_to_wishlist"
+              name="Wishlist heart toggles (shop cards)" priority="40">
+        <xpath expr="//button[@data-action='o_wishlist']" position="attributes">
+            <attribute name="t-att-disabled"></attribute>
+            <attribute name="t-att-aria-pressed">'true' if in_wish else 'false'</attribute>
+            <attribute name="t-att-title">'Remove from wishlist' if in_wish else btnTitle</attribute>
+        </xpath>
+    </template>
+
+    <template id="wishlist_heart_toggles_on_product_page" inherit_id="website_sale_wishlist.product_add_to_wishlist"
+              name="Wishlist heart toggles (product page)" priority="40">
+        <xpath expr="//a[@data-action='o_wishlist']" position="attributes">
+            <attribute name="t-att-disabled"></attribute>
+            <attribute name="t-att-class">_button_classes + (' o_in_wishlist' if in_wish else '')</attribute>
+            <attribute name="t-att-aria-pressed">'true' if in_wish else 'false'</attribute>
+            <attribute name="title"></attribute>
+            <attribute name="t-att-title">'Remove from wishlist' if in_wish else 'Add to wishlist'</attribute>
+        </xpath>
+        <xpath expr="//a[@data-action='o_wishlist']/i" position="attributes">
+            <attribute name="class"></attribute>
+            <attribute name="t-att-class">'fa me-2 me-lg-0 ' + ('fa-heart' if in_wish else 'fa-heart-o')</attribute>
+        </xpath>
+    </template>
+</odoo>
