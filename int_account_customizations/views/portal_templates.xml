@@ -35,6 +35,47 @@
             </p>
             <p class="o_int_credit_caption">Includes open invoices and confirmed orders not yet invoiced. Updated in real time.</p>
         </div>
+        <!-- SPEC decision 70: no credit limit yet, so show what it takes to ask for one. -->
+        <t t-set="int_interest" t-value="not int_credit and request.env.user._int_portal_credit_interest()"/>
+        <div t-if="int_interest" class="o_int_summary_card o_int_credit_card o_int_credit_interest">
+            <h3>Interested in credit and terms?</h3>
+            <p class="o_int_credit_interest_lead">Dealers can apply for a credit line with payment terms once both of these are met:</p>
+            <ul class="o_int_credit_steps">
+                <li t-attf-class="o_int_credit_step #{'o_int_credit_step_met' if int_interest['days_met'] else ''}">
+                    <div class="o_int_credit_step_head">
+                        <span class="o_int_credit_step_name">
+                            <i t-attf-class="fa #{'fa-check-circle' if int_interest['days_met'] else 'fa-circle-o'}" aria-hidden="true"/>
+                            Account open <t t-out="int_interest['days_needed']"/> days
+                        </span>
+                        <span class="o_int_credit_step_count">
+                            <t t-if="int_interest['days_met']">Done</t>
+                            <t t-else=""><t t-out="int_interest['days']"/> of <t t-out="int_interest['days_needed']"/> days</t>
+                        </span>
+                    </div>
+                    <div class="o_int_credit_bar" role="progressbar" aria-label="Days open"
+                         t-att-aria-valuenow="int_interest['days_percent']" aria-valuemin="0" aria-valuemax="100">
+                        <span t-attf-style="width: {{ int_interest['days_percent'] }}%;"/>
+                    </div>
+                </li>
+                <li t-attf-class="o_int_credit_step #{'o_int_credit_step_met' if int_interest['orders_met'] else ''}">
+                    <div class="o_int_credit_step_head">
+                        <span class="o_int_credit_step_name">
+                            <i t-attf-class="fa #{'fa-check-circle' if int_interest['orders_met'] else 'fa-circle-o'}" aria-hidden="true"/>
+                            <t t-out="int_interest['orders_needed']"/> orders placed
+                        </span>
+                        <span class="o_int_credit_step_count">
+                            <t t-if="int_interest['orders_met']">Done</t>
+                            <t t-else=""><t t-out="int_interest['orders']"/> of <t t-out="int_interest['orders_needed']"/> orders</t>
+                        </span>
+                    </div>
+                    <div class="o_int_credit_bar" role="progressbar" aria-label="Orders placed"
+                         t-att-aria-valuenow="int_interest['orders_percent']" aria-valuemin="0" aria-valuemax="100">
+                        <span t-attf-style="width: {{ int_interest['orders_percent'] }}%;"/>
+                    </div>
+                </li>
+            </ul>
+            <p class="o_int_credit_caption">Contact your sales rep to apply.</p>
+        </div>
         <div id="int_account_cards" class="o_int_account_cards"/>
     </template>
 

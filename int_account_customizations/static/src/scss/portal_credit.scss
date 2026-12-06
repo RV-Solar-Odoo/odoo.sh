@@ -50,3 +50,56 @@
     color: #767c96;
     font-size: 0.85rem;
 }
+
+// "Interested in credit and terms?" (SPEC decision 70).
+.o_int_credit_interest_lead {
+    margin: 0 0 0.75rem;
+    color: #4a5068;
+    font-size: 0.9rem;
+}
+
+.o_int_credit_steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.o_int_credit_step_head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.9rem;
+}
+
+.o_int_credit_step_name {
+    font-weight: 600;
+
+    .fa {
+        margin-right: 0.35rem;
+        color: #767c96;
+    }
+}
+
+.o_int_credit_step_count {
+    color: #767c96;
+}
+
+.o_int_credit_step_met {
+    .o_int_credit_step_name .fa,
+    .o_int_credit_step_count {
+        color: #2f9e44;
+    }
+}
+
+.o_int_credit_interest .o_int_credit_bar > span {
+    background: #0054a8;
+}
+
+.o_int_credit_interest .o_int_credit_step_met .o_int_credit_bar > span {
+    background: #2f9e44;
+}
