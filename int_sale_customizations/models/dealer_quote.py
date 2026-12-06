@@ -60,7 +60,10 @@ class IntDealerQuote(models.Model):
     partner_id = fields.Many2one(
         "res.partner", string="Dealer", required=True, index=True, ondelete="restrict",
     )
-    user_id = fields.Many2one("res.users", string="Created by", ondelete="set null")
+    user_id = fields.Many2one(
+        "res.users", string="Dealer User", ondelete="set null",
+        help="The dealer's login that started the quote. Odoo's own Created by can be the system user.",
+    )
     company_id = fields.Many2one("res.company", required=True, index=True)
     currency_id = fields.Many2one("res.currency", required=True)
     customer_name = fields.Char(string="Customer", required=True)
