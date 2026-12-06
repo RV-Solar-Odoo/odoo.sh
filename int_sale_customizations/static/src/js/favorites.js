@@ -176,18 +176,15 @@ function intFavShowResults(form, products) {
     list.classList.remove("d-none");
 }
 
-document.addEventListener("input", (ev) => {
-    const search = ev.target.closest(".js-int-fav-search");
-    if (!search) {
+// Clicking into the search box opens a list of products straight away; typing
+// filters it from the first letter (the same as the quote builder).
+function intFavSearch(search, delay) {
+    const form = search.closest(".js-int-fav-edit");
+    if (!form) {
         return;
     }
-    const form = search.closest(".js-int-fav-edit");
     const term = search.value.trim();
     clearTimeout(intFavSearchTimer);
-    if (term.length < 2) {
-        form.querySelector(".js-int-fav-results").classList.add("d-none");
-        return;
-    }
     intFavSearchTimer = setTimeout(async () => {
         const seq = ++intFavSearchSeq;
         try {
@@ -202,12 +199,45 @@ document.addEventListener("input", (ev) => {
         } catch {
             // Leave the list as it was; the person can try again.
         }
-    }, 250);
+    }, delay);
+}
+
+function intFavHideResults() {
+    for (const list of document.querySelectorAll(".js-int-fav-results")) {
+        list.classList.add("d-none");
+    }
+}
+
+document.addEventListener("input", (ev) => {
+    const search = ev.target.closest(".js-int-fav-search");
+    if (search) {
+        intFavSearch(search, 250);
+    }
+});
+
+document.addEventListener("focusin", (ev) => {
+    const search = ev.target.closest(".js-int-fav-search");
+    if (search) {
+        intFavSearch(search, 0);
+    }
+});
+
+// Clicking anywhere else, or Escape, closes the list.
+document.addEventListener("click", (ev) => {
+    if (ev.target.closest(".js-int-fav-search, .js-int-fav-results")) {
+        return;
+    }
+    intFavHideResults();
 });
 
 // Enter in the product search picks nothing and must not save the form.
 document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && ev.target.closest(".js-int-fav-search")) {
+    if (!ev.target.closest(".js-int-fav-search")) {
+        return;
+    }
+    if (ev.key === "Enter") {
         ev.preventDefault();
+    } else if (ev.key === "Escape") {
+        intFavHideResults();
     }
 });

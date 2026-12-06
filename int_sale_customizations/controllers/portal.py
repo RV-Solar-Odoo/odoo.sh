@@ -375,22 +375,15 @@ class CustomerPortal(CustomerPortal):
 
     @route("/my/favorites/products", type="http", auth="user", website=True, methods=["GET"])
     def int_portal_favorite_products(self, q="", **kwargs):
-        """Products to add to a favorite: name or SKU, on this website, at today's price."""
+        """Products to add to a saved order: name or SKU, on this website, at today's price.
+        An empty search lists the first products, so the list opens when the box is clicked."""
         if not request.env.user.int_portal_can("pin_orders"):
             return request.make_json_response({"products": []}, status=403)
-        term = " ".join((q or "").split())[:60]
-        if len(term) < 2:
-            return request.make_json_response({"products": []})
-        company = self._int_company()
-        candidates = request.env["product.product"].sudo().search([
-            ("sale_ok", "=", True),
-            ("company_id", "in", [company.id, False]),
-            "|", ("name", "ilike", term), ("default_code", "ilike", term),
-        ], limit=30)
-        SaleOrder = request.env["sale.order"]
-        products = candidates.filtered(
-            lambda product: SaleOrder._int_product_on_website(product, request.website)
-        )[:8]
+        # Same finder as the quote builder: no term lists the first products by name,
+        # so the list opens on click; any typed letter filters it.
+        products = request.env["int.dealer.quote"]._int_find_products(
+            self._int_company(), q, request.website,
+        )
         prices = self._int_live_prices(products)
         currency = request.website.currency_id
         return request.make_json_response({"products": [{
