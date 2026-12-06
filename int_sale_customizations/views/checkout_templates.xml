@@ -320,7 +320,6 @@
                           maxlength="1000" autocomplete="off"
                           placeholder="PO number, job name, anything for your records"
                           t-out="website_sale_order.int_memo or ''"/>
-                <div class="o_int_checkout_memo_note">Shows with this order in My Orders. Not printed on the order.</div>
                 <div class="o_int_checkout_memo_status js-int-checkout-memo-status" role="status" aria-live="polite"/>
             </div>
         </xpath>
