@@ -66,6 +66,7 @@ class IntDealerDocument(models.Model):
     submitted_by_id = fields.Many2one("res.users", string="Uploaded By", readonly=True)
     submitted_on = fields.Datetime(string="Uploaded On", readonly=True)
     reviewed_by_id = fields.Many2one("res.users", string="Reviewed By", readonly=True)
+    int_review_activity_id = fields.Many2one("mail.activity", readonly=True, copy=False, ondelete="set null")
     # Staff upload the file here from the form; create and write turn it into the attachment.
     upload = fields.Binary(store=False)
     upload_name = fields.Char(store=False)
@@ -222,8 +223,9 @@ class IntDealerDocument(models.Model):
         return document
 
     def _int_notify_upload(self, user=None):
-        """Note the upload on the request, the dealer's contact and the lead, and give the
-        salesperson a to-do. ``user`` is the portal login, or None for the upload link."""
+        """Note the upload on the document, the dealer's contact and the lead, and give someone a
+        to-do on the lead (see res.partner._int_review_alert). ``user`` is the portal login, or
+        None for the upload link."""
         self.ensure_one()
         document = self.sudo()
         who = user.name if user else (document.lead_id.contact_name or document.lead_id.partner_name
@@ -234,29 +236,22 @@ class IntDealerDocument(models.Model):
             who=who, name=document.name, file=document.file_name, where=where,
         )
         document.message_post(body=body, subtype_xmlid="mail.mt_note")
-        if document.partner_id:
-            document.partner_id.message_post(body=body, subtype_xmlid="mail.mt_note")
-        if document.lead_id:
-            document.lead_id._int_document_log(body)
-        reviewer = document._int_reviewer()
-        todo = self.env.ref("mail.mail_activity_data_todo")
-        document.activity_ids.filtered(lambda act: act.activity_type_id == todo).unlink()
-        if reviewer:
-            document.activity_schedule(
-                "mail.mail_activity_data_todo",
-                user_id=reviewer.id,
-                summary=self.env._("New dealer document: %(name)s", name=document.name),
-            )
+        document.int_review_activity_id.filtered("active").unlink()
+        document.int_review_activity_id = document._int_review_alert(
+            body, self.env._("New dealer document: %(name)s", name=document.name),
+        )
+
+    def _int_review_alert(self, body, summary):
+        self.ensure_one()
+        company = self.company_id or self.lead_id.company_id or self.env.company
+        return self.partner_id._int_review_alert(company, body, summary, lead=self.lead_id)
 
     def _int_reviewer(self):
-        """The lead's salesperson, else the dealer's, else the certificate reviewer in Settings."""
+        """Who reviews it: see res.partner._int_document_reviewer."""
         self.ensure_one()
-        salesperson = self.lead_id.user_id
-        if salesperson and salesperson.active and not salesperson.share:
-            return salesperson
-        if self.partner_id:
-            return self.partner_id._int_document_reviewer(self.company_id)
-        return self.company_id.int_cert_reviewer_id
+        company = self.company_id or self.lead_id.company_id or self.env.company
+        lead = self.lead_id or self.partner_id._int_dealer_main_lead(company)
+        return self.partner_id._int_document_reviewer(company, lead)
 
     def _int_send_request(self):
         template = self.env.ref("int_crm_customizations.mail_dealer_document_request").sudo()
@@ -351,9 +346,8 @@ class IntDealerDocument(models.Model):
                     "reviewed_on": fields.Datetime.now(),
                 })
             todo = self.env.ref("mail.mail_activity_data_todo")
-            document.sudo().activity_ids.filtered(lambda act: act.activity_type_id == todo).action_feedback(
-                feedback=self.env._("Reviewed"),
-            )
+            old = document.sudo().activity_ids.filtered(lambda act: act.activity_type_id == todo)
+            (document.sudo().int_review_activity_id | old).exists().filtered("active").action_feedback(feedback=self.env._("Reviewed"))
         return True
 
     def action_resend_request(self):
