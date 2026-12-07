@@ -140,7 +140,7 @@
             <td class="o_int_memo_cell"><span t-if="order.int_memo" t-out="order.int_memo" t-att-title="order.int_memo"/></td>
         </xpath>
         <xpath expr="//thead/tr/th[span[hasclass('d-md-inline')]]" position="before">
-            <th t-if="request.env.user.int_portal_can('pin_orders')" class="o_int_pin_col"><span class="visually-hidden">Favorite</span></th>
+            <th t-if="request.env.user.int_portal_can('pin_orders')" class="o_int_pin_col"><span class="visually-hidden">Saved</span></th>
         </xpath>
         <xpath expr="//t[@t-foreach='orders']/tr/td/a[@t-att-href='order.get_portal_url()']" position="after">
             <span t-if="order.id in (int_backordered_ids or ())" class="o_int_partial ms-2">Backordered</span>
@@ -172,7 +172,7 @@
         </xpath>
     </template>
 
-    <!-- The favorite star. Empty: opens the Save to Favorite Orders dialog.
+    <!-- The favorite star. Empty: opens the Save as a Saved Order dialog.
          Gold: removes the favorite, with Undo. ``int_fav`` is the favorite or False. -->
     <template id="portal_order_pin" name="Order favorite star">
         <t t-if="request.env.user.int_portal_can('pin_orders')">
@@ -180,15 +180,15 @@
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="redirect" t-att-value="int_back_url"/>
                 <button class="btn btn-link p-0 o_int_pin_btn o_int_pin_on" type="submit"
-                        t-attf-aria-label="Remove {{ int_fav.name }} from Favorite Orders"
-                        title="Remove from Favorite Orders">
+                        t-attf-aria-label="Remove {{ int_fav.name }} from Saved Orders"
+                        title="Remove from Saved Orders">
                     <i class="fa fa-star" aria-hidden="true"/>
                 </button>
             </form>
             <button t-else="" type="button" class="btn btn-link p-0 o_int_pin_btn"
                     data-bs-toggle="modal" data-bs-target="#int_fav_modal"
                     t-att-data-int-order="order.id" t-att-data-int-name="order.name"
-                    aria-label="Save to Favorite Orders" title="Save to Favorite Orders">
+                    aria-label="Save as a Saved Order" title="Save as a Saved Order">
                 <i class="fa fa-star-o" aria-hidden="true"/>
             </button>
         </t>

@@ -1,12 +1,26 @@
 # Sales Customizations
 
-My Orders lists carrier tracking for every outgoing shipment. My Orders has four tabs: All Orders (search, filters, export), Favorite Orders, Backorders (orders with an open backorder), and Quotes (Odoo's quotations, `/my/quotes`; the Quotations box is gone from My Portal). Backordered orders carry a Backordered pill on All Orders. Dealers see outgoing shipments only, never warehouse picks. The order page links each shipment to a page with the ship-to, the products, and the delivery slip. `/my/deliveries` and `/my/backorders` open My Orders.
+My Orders lists carrier tracking for every outgoing shipment. My Orders has four tabs: All Orders (search, filters, export), Saved Orders (formerly Favorite Orders), Backorders (orders with an open backorder), and Quotes (Odoo's quotations, `/my/quotes`; the Quotations box is gone from My Portal). Backordered orders carry a Backordered pill on All Orders. Dealers see outgoing shipments only, never warehouse picks. The order page links each shipment to a page with the ship-to, the products, and the delivery slip. `/my/deliveries` and `/my/backorders` open My Orders.
 
 The order page uses Odoo's delivery list for the status and the return slip. Sale Information stays Sale Information.
 
 Each shipped delivery with a tracking number is a link when the carrier has a URL, and plain text when it does not. Several numbers on one delivery are listed separately. An order with nothing shipped shows —. An order with some deliveries still open shows those links plus Partial. Cancelled shipments are skipped. The links are read from the order's pickings in one pass.
 
 My Orders also searches by order number, PO, ship-to, product, or serial, and filters by date and status (All, Open, Shipped, Cancelled, Cancellation requested). All includes cancelled orders. Pins, reorder, export, and PO upload follow the portal role. The export has one row per physical product, with the delivery method as a column; shipping, discount and coupon lines, down payments, and notes are not rows. Reorder skips the same charge lines. A cancellation request does not cancel or refund the order. A sales manager confirms or denies it from the order. Store credit needs a program and a top-up product under Settings, and an accountant should review that before production.
+
+## Add to Saved Order (shop)
+
+Dealer logins that may edit saved orders (Owner and Buyer) get **Add to Saved Order** beside Add to Cart on shop cards
+(`website_sale.shop_product_buttons`) and on the product page (`website_sale.cta_wrapper`, `#product_option_block`).
+It opens one dialog per page (`saved_order_add_modal`, in `#wrap` of the shop and product pages): the product, a
+quantity stepper, the dealer's saved orders or a new one (name required). It posts to `/shop/int_saved_order/add`
+(`int.favorite.order._int_add_product`); the same product adds to its quantity. A card for a product with several
+variants offers an Option dropdown; the product page saves the variant chosen there. The button keeps no state.
+
+Who counts as a dealer is `website._int_is_dealer_visitor()` (int_website_customizations: a dealer pricelist, cached
+for the request). Dealers have no wishlist: no heart, no header link, no Save for Later, and `/shop/wishlist` sends
+them to Saved Orders. Their existing wishlist lines are kept. The user-facing name is Saved Orders; the model,
+fields and `/my/favorites` URLs keep the old names.
 
 ## Customer quotes
 
@@ -61,3 +75,5 @@ Dealer checkout addresses (SPEC decision 64): `checkout_delivery_address_tabs` o
 Quote editor wording (SPEC decision 65): Show Dealer Info is now Show My Price, with a note in front of it; the editor has an Internal Memo that never prints; Quote Settings opens with "These settings apply to every quote your team creates."
 
 Quote header settings bar (SPEC decision 67): Valid until, Customer price and Show My Price share one bar, the Internal Memo folds under it, and the price is picked on the quote instead of on Start Quote.
+
+Add to Saved Order (SPEC decision 73), 2026-12-07: replaces the wishlist heart for dealers, Owner and Buyer only (Ian kept the saved-order edit rule, so Accountant and Viewer see neither). Favorite Orders is called Saved Orders everywhere a customer reads it; URLs, models and fields are unchanged so links and data keep working. A dealer's existing wishlist is left in place, only hidden. A new saved order needs a name (Ian). The dialog is a page-level Bootstrap modal filled by `static/src/js/saved_order_add.js`, like the other saved-order dialogs, rather than an Owl dialog.

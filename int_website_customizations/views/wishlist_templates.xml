@@ -6,6 +6,7 @@
     <template id="wishlist_heart_toggles_on_cards" inherit_id="website_sale_wishlist.add_to_wishlist"
               name="Wishlist heart toggles (shop cards)" priority="40">
         <xpath expr="//button[@data-action='o_wishlist']" position="attributes">
+            <attribute name="t-if">product_variant_id and not website._int_is_dealer_visitor()</attribute>
             <attribute name="t-att-disabled"></attribute>
             <attribute name="t-att-aria-pressed">'true' if in_wish else 'false'</attribute>
             <attribute name="t-att-title">'Remove from wishlist' if in_wish else btnTitle</attribute>
@@ -15,6 +16,7 @@
     <template id="wishlist_heart_toggles_on_product_page" inherit_id="website_sale_wishlist.product_add_to_wishlist"
               name="Wishlist heart toggles (product page)" priority="40">
         <xpath expr="//a[@data-action='o_wishlist']" position="attributes">
+            <attribute name="t-if">product_variant and not website._int_is_dealer_visitor()</attribute>
             <attribute name="t-att-disabled"></attribute>
             <attribute name="t-att-class">_button_classes + (' o_in_wishlist' if in_wish else '')</attribute>
             <attribute name="t-att-aria-pressed">'true' if in_wish else 'false'</attribute>
@@ -24,6 +26,25 @@
         <xpath expr="//a[@data-action='o_wishlist']/i" position="attributes">
             <attribute name="class"></attribute>
             <attribute name="t-att-class">'fa me-2 me-lg-0 ' + ('fa-heart' if in_wish else 'fa-heart-o')</attribute>
+        </xpath>
+    </template>
+
+    <!-- SPEC decision 73: dealers have no wishlist. Add to Saved Order replaces the heart
+         (int_sale_customizations); a dealer's existing wishlist lines are left as they are. -->
+    <template id="wishlist_header_hidden_for_dealers" inherit_id="website_sale_wishlist.header_wishlist_link"
+              name="No wishlist link for dealers" priority="40">
+        <xpath expr="//t[@t-set='show_wishes']" position="after">
+            <t t-set="show_wishes" t-value="show_wishes and not website._int_is_dealer_visitor()"/>
+        </xpath>
+    </template>
+
+    <template id="wishlist_save_for_later_hidden_for_dealers" inherit_id="website_sale_wishlist.product_cart_lines"
+              name="No Save for Later for dealers" priority="40">
+        <xpath expr="//t[@t-if='line._is_sellable()']" position="attributes">
+            <attribute name="t-if">line._is_sellable() and not website._int_is_dealer_visitor()</attribute>
+        </xpath>
+        <xpath expr="//button[hasclass('js_delete_product')]" position="attributes">
+            <attribute name="t-if">line._is_sellable() and not website._int_is_dealer_visitor()</attribute>
         </xpath>
     </template>
 </odoo>

@@ -1,0 +1,153 @@
+// Add to Saved Order (SPEC decision 73): the button beside Add to Cart on shop cards and the
+// product page, its dialog, and the "Added to …" message. The dialog shares the saved-order
+// dialog look (.o_int_fav_modal) and the quantity stepper (.o_int_step) from favorites.scss.
+$int-saved-blue: #0054a8;
+$int-saved-ink: #161b2e;
+$int-saved-muted: #767c96;
+$int-saved-line: #e3e6f3;
+
+// Shop card: Add to Cart and Add to Saved Order side by side, sharing the row.
+.o_wsale_product_action_row:has(.o_int_saved_add) {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+
+    > .btn {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.o_int_saved_add {
+    .fa-bookmark-o {
+        color: inherit;
+    }
+}
+
+// Narrow cards (phones, two to a row): icons only, the labels stay for screen readers.
+@media (max-width: 575.98px) {
+    .o_wsale_product_action_row:has(.o_int_saved_add) .o_label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+}
+
+.o_int_saved_add_modal {
+    .modal-title .fa-bookmark {
+        margin-right: 0.35rem;
+        color: $int-saved-blue;
+    }
+
+    .o_int_saved_add_product {
+        margin: 0 0 1rem;
+        color: $int-saved-ink;
+        font-weight: 600;
+    }
+
+    .o_int_saved_add_row {
+        margin-bottom: 1rem;
+    }
+
+    legend.form-label {
+        float: none;
+        margin-bottom: 0.5rem;
+    }
+
+    .form-select {
+        min-height: 44px;
+        border-radius: 10px;
+    }
+}
+
+.o_int_saved_add_choices {
+    display: flex;
+    flex-direction: column;
+    max-height: 15rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid $int-saved-line;
+    border-radius: 10px;
+    overflow-y: auto;
+}
+
+.o_int_saved_add_choice {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid $int-saved-line;
+    cursor: pointer;
+
+    &:first-child {
+        border-top: 0;
+    }
+
+    &:has(input:checked) {
+        background: rgba(0, 84, 168, 0.06);
+    }
+
+    .form-check-input {
+        flex: none;
+        margin: 0;
+    }
+}
+
+.o_int_saved_add_choice_name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: $int-saved-ink;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.o_int_saved_add_choice_count {
+    flex: none;
+    color: $int-saved-muted;
+    font-size: 0.85rem;
+}
+
+.o_int_saved_add_new .o_int_saved_add_choice_name {
+    color: $int-saved-blue;
+    font-weight: 600;
+}
+
+// "Added to … · View", bottom centre, gone after a few seconds.
+.o_int_saved_toast {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    z-index: 1090;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background: $int-saved-ink;
+    box-shadow: 0 8px 24px rgba(22, 27, 46, 0.25);
+    color: #fff;
+    font-size: 0.95rem;
+    transform: translateX(-50%);
+
+    span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    a {
+        flex: none;
+        color: #9cc7ff;
+        font-weight: 600;
+    }
+}

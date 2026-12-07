@@ -4,3 +4,4 @@ from . import test_favorites
 from . import test_backorder_checkout
 from . import test_dealer_quote
 from . import test_dealer_prices
+from . import test_saved_order_add

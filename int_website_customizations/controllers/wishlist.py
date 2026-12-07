@@ -1,5 +1,7 @@
 from odoo.http import Controller, request, route
 
+from odoo.addons.website_sale_wishlist.controllers.main import WebsiteSaleWishlist
+
 
 class IntWishlistToggle(Controller):
     """The wishlist heart toggles: a second click removes the product (SPEC decision 69).
@@ -46,3 +48,13 @@ class IntWishlistToggle(Controller):
         except (TypeError, ValueError):
             return 0
         return value if value > 0 else 0
+
+
+class IntWishlistPage(WebsiteSaleWishlist):
+    """Dealers have no wishlist (SPEC decision 73): the page sends them to Saved Orders."""
+
+    @route()
+    def get_wishlist(self, **kw):
+        if request.website._int_is_dealer_visitor():
+            return request.redirect("/my/favorites")
+        return super().get_wishlist(**kw)

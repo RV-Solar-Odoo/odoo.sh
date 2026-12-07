@@ -19,7 +19,7 @@ class IntFavoriteOrder(models.Model):
     """
 
     _name = "int.favorite.order"
-    _description = "Favorite order"
+    _description = "Saved Order"
     _order = "create_date desc, id desc"
 
     name = fields.Char(required=True)
@@ -91,7 +91,7 @@ class IntFavoriteOrder(models.Model):
     @api.model
     def _int_check_can_edit(self, user):
         if not user or user._is_public() or not user.int_portal_can("pin_orders"):
-            raise UserError(_("You cannot change favorite orders."))
+            raise UserError(_("You cannot change saved orders."))
 
     @api.model
     def _int_check_limit(self, user, company):
@@ -99,7 +99,7 @@ class IntFavoriteOrder(models.Model):
         count = self.sudo().search_count(self._int_domain(user, company) + [("active", "=", True)])
         if count >= limit:
             raise UserError(_(
-                "You can save up to %(limit)s favorite orders. Delete one first.", limit=limit,
+                "You can save up to %(limit)s saved orders. Delete one first.", limit=limit,
             ))
 
     @api.model
@@ -182,6 +182,36 @@ class IntFavoriteOrder(models.Model):
             self._int_lines_to_items(cart.sudo().order_line),
         )
 
+    @api.model
+    def _int_can_add_from_shop(self, user, website):
+        """Add to Saved Order in the shop: a dealer login (dealer pricelist) that may edit saved orders."""
+        if not user or user._is_public() or not user.share or not user.int_portal_can("pin_orders"):
+            return False
+        return bool(self.env["product.template"]._int_is_dealer_contact(user.partner_id, website))
+
+    @api.model
+    def _int_add_product(self, user, company, website, product, qty, favorite_id=None, name=None):
+        """Add to Saved Order from the shop: ``qty`` of ``product`` into the dealer's saved order
+        ``favorite_id``, or into a new one called ``name``. Returns the saved order."""
+        if not self._int_can_add_from_shop(user, website):
+            raise UserError(_("You cannot change saved orders."))
+        product = self.env["product.product"].sudo().browse(int(product or 0)).exists()
+        if not product or not self.env["sale.order"]._int_product_on_website(product, website):
+            raise UserError(_("That product can't be ordered online."))
+        qty = self._int_clean_qty(qty, 1.0)
+        if qty <= 0:
+            raise UserError(_("Choose a quantity of at least 1."))
+        if favorite_id:
+            favorite = self._int_for_user(user, company, favorite_id)
+            if not favorite:
+                raise UserError(_("That saved order isn't on your account."))
+            return favorite._int_apply_edit(user, added={product.id: qty}, website=website)
+        name = self._int_clean_name(name, "")
+        if not name:
+            raise UserError(_("Name the new saved order."))
+        self._int_check_limit(user, company)
+        return self._int_create_record(user.partner_id.commercial_partner_id, company, name, [(product, qty)])
+
     # Changing
 
     def _int_apply_edit(self, user, name=None, quantities=None, removed=None, added=None, website=None):
@@ -225,7 +255,7 @@ class IntFavoriteOrder(models.Model):
                 })
                 next_sequence += 1
         if not favorite.line_ids:
-            raise UserError(_("A favorite needs at least one product. Delete the favorite instead."))
+            raise UserError(_("A saved order needs at least one product. Delete the saved order instead."))
         return favorite
 
     def _int_archive(self, user):
@@ -271,7 +301,7 @@ class IntFavoriteOrder(models.Model):
 
 class IntFavoriteOrderLine(models.Model):
     _name = "int.favorite.order.line"
-    _description = "Favorite order product"
+    _description = "Saved Order Product"
     _order = "sequence, id"
 
     favorite_id = fields.Many2one(

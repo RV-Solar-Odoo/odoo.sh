@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- SPEC decision 73: Add to Saved Order, for dealer logins that may edit saved orders
+         (Owner, Buyer). It replaces the wishlist heart, which dealers don't get
+         (int_website_customizations). The button keeps no state: every click opens the dialog. -->
+
+    <!-- Shop card: beside Add to Cart. -->
+    <template id="shop_card_add_to_saved_order" inherit_id="website_sale.shop_product_buttons"
+              name="Add to Saved Order (shop cards)" priority="30">
+        <xpath expr="//div[hasclass('o_wsale_product_action_row')]" position="inside">
+            <t t-if="website._int_can_add_saved_order()">
+                <t t-set="int_saved_variant_id" t-value="product._get_first_possible_variant_id()"/>
+                <button t-if="int_saved_variant_id" type="button"
+                        class="btn btn-outline-primary o_int_saved_add js-int-saved-add"
+                        data-bs-toggle="modal" data-bs-target="#int_saved_add_modal"
+                        t-att-data-int-product="int_saved_variant_id"
+                        t-att-data-int-name="product.name"
+                        t-att-data-int-variants="website._int_saved_order_variants(product)"
+                        aria-label="Add to Saved Order" title="Add to Saved Order">
+                    <i class="fa fa-fw fa-bookmark-o o_not-animable" role="presentation"/>
+                    <span class="o_label small ms-1">Add to Saved Order</span>
+                </button>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Product page: beside Add to Cart, where the heart was. It saves the variant chosen on the page. -->
+    <template id="product_page_add_to_saved_order" inherit_id="website_sale.cta_wrapper"
+              name="Add to Saved Order (product page)" priority="30">
+        <xpath expr="//div[@id='product_option_block']" position="inside">
+            <t t-if="website._int_can_add_saved_order()">
+                <t t-set="int_saved_variant_id" t-value="product_variant.id if product_variant else product._get_first_possible_variant_id()"/>
+                <button t-if="int_saved_variant_id" type="button"
+                        class="btn btn-outline-primary text-nowrap flex-grow-1 o_int_saved_add js-int-saved-add"
+                        data-bs-toggle="modal" data-bs-target="#int_saved_add_modal"
+                        t-att-data-int-product="int_saved_variant_id"
+                        t-att-data-int-name="product.name"
+                        data-int-page="1">
+                    <i class="fa fa-bookmark-o me-2" role="presentation"/>Add to Saved Order
+                </button>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- The dialog, once per shop page and product page. -->
+    <template id="saved_order_add_modal" name="Add to Saved Order dialog">
+        <t t-if="website._int_can_add_saved_order()">
+            <t t-set="int_saved_orders" t-value="website._int_saved_orders()"/>
+            <div class="modal fade o_int_fav_modal o_int_saved_add_modal" id="int_saved_add_modal" tabindex="-1"
+                 aria-labelledby="int_saved_add_title" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <form class="modal-content js-int-saved-add-form" novalidate="novalidate">
+                        <input type="hidden" name="product_id" value=""/>
+                        <div class="modal-header">
+                            <h2 class="modal-title" id="int_saved_add_title"><i class="fa fa-bookmark" aria-hidden="true"/> Add to Saved Order</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"/>
+                        </div>
+                        <div class="modal-body">
+                            <p class="o_int_saved_add_product js-int-saved-add-name"/>
+                            <div class="o_int_saved_add_row js-int-saved-add-variant-row d-none">
+                                <label for="int_saved_add_variant" class="form-label">Option</label>
+                                <select id="int_saved_add_variant" class="form-select js-int-saved-add-variant"/>
+                            </div>
+                            <div class="o_int_saved_add_row">
+                                <span class="form-label d-block" id="int_saved_add_qty_label">Quantity</span>
+                                <span class="o_int_step">
+                                    <button type="button" data-int-step="-1" aria-label="Fewer">−</button>
+                                    <input type="number" name="quantity" min="1" max="9999" step="1" value="1"
+                                           aria-labelledby="int_saved_add_qty_label"/>
+                                    <button type="button" data-int-step="1" aria-label="More">+</button>
+                                </span>
+                            </div>
+                            <fieldset class="o_int_saved_add_row">
+                                <legend class="form-label">Save to</legend>
+                                <div class="o_int_saved_add_choices js-int-saved-add-choices">
+                                    <t t-foreach="int_saved_orders" t-as="int_saved">
+                                        <label class="o_int_saved_add_choice">
+                                            <input type="radio" name="favorite_id" class="form-check-input"
+                                                   t-att-value="int_saved.id" t-att-checked="'checked' if int_saved_first else None"/>
+                                            <span class="o_int_saved_add_choice_name" t-out="int_saved.name"/>
+                                            <span class="o_int_saved_add_choice_count" t-out="int_saved._int_count_label()"/>
+                                        </label>
+                                    </t>
+                                    <label class="o_int_saved_add_choice o_int_saved_add_new">
+                                        <input type="radio" name="favorite_id" class="form-check-input" value="new"
+                                               t-att-checked="None if int_saved_orders else 'checked'"/>
+                                        <span class="o_int_saved_add_choice_name">A new saved order</span>
+                                    </label>
+                                </div>
+                                <div t-attf-class="js-int-saved-add-new-row #{'d-none' if int_saved_orders else ''}">
+                                    <label for="int_saved_add_new_name" class="visually-hidden">Name of the new saved order</label>
+                                    <input id="int_saved_add_new_name" name="name" class="form-control" maxlength="120"
+                                           autocomplete="off" placeholder="Name it, for example Standard 12V van kit"/>
+                                </div>
+                            </fieldset>
+                            <p class="o_int_fav_hint">Saved orders are shared with everyone at <t t-out="request.env.user.partner_id.commercial_partner_id.name"/>.</p>
+                            <div class="alert alert-warning d-none js-int-saved-add-error" role="alert"/>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary js-int-saved-add-submit">Add</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <template id="shop_saved_order_add_modal" inherit_id="website_sale.products" name="Add to Saved Order dialog (shop)">
+        <xpath expr="//div[@id='wrap']" position="inside">
+            <t t-call="int_sale_customizations.saved_order_add_modal"/>
+        </xpath>
+    </template>
+
+    <template id="product_saved_order_add_modal" inherit_id="website_sale.product" name="Add to Saved Order dialog (product page)">
+        <xpath expr="//div[@id='wrap']" position="inside">
+            <t t-call="int_sale_customizations.saved_order_add_modal"/>
+        </xpath>
+    </template>
+</odoo>
