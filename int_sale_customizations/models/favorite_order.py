@@ -41,8 +41,10 @@ class IntFavoriteOrder(models.Model):
             favorite.item_count = sum(favorite.line_ids.mapped("quantity"))
 
     def _int_count_label(self):
-        """'7 items', without a trailing .0."""
+        """'7 items' or '1 item', without a trailing .0."""
         self.ensure_one()
+        if self.item_count == 1:
+            return _("1 item")
         return _("%(count)s items", count=_int_number(self.item_count))
 
     # Lookups. The domain is built from the user before any sudo().

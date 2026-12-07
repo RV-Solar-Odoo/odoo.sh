@@ -99,15 +99,20 @@
                                     <t t-else="">Saved from a cart · <t t-out="fav.create_date" t-options="{'widget': 'date'}"/></t>
                                 </span>
                             </button>
+                            <!-- Up to four pictures; with more products, three and a "+N" bubble. -->
+                            <t t-set="int_thumb_lines" t-value="fav.line_ids[:4] if len(fav.line_ids) &lt;= 4 else fav.line_ids[:3]"/>
                             <span class="o_int_fav_thumbs" aria-hidden="true">
-                                <t t-foreach="fav.line_ids[:4]" t-as="thumb_line">
+                                <t t-foreach="int_thumb_lines" t-as="thumb_line">
                                     <t t-call="int_sale_customizations.portal_favorite_thumb">
                                         <t t-set="product" t-value="thumb_line.product_id"/>
                                     </t>
                                 </t>
+                                <span t-if="len(fav.line_ids) &gt; 4" class="o_int_fav_more">+<t t-out="len(fav.line_ids) - 3"/></span>
                             </span>
-                            <span class="o_int_fav_count" t-out="fav._int_count_label()"/>
-                            <span class="o_int_fav_total" t-out="int_totals.get(fav.id, 0)" t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
+                            <span class="o_int_fav_sum">
+                                <span class="o_int_fav_count" t-out="fav._int_count_label()"/>
+                                <span class="o_int_fav_total" t-out="int_totals.get(fav.id, 0)" t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
+                            </span>
                             <form t-if="int_can_order" t-attf-action="/my/favorites/{{ fav.id }}/cart" method="post" class="o_int_fav_reorder">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <button type="submit" class="btn btn-primary">Reorder</button>
