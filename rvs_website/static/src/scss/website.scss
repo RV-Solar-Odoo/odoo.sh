@@ -447,6 +447,35 @@
 
   /* listed price in the same blue as the carousel and product page */
   .product_price .fw-bold { color: #0054a8 !important; }
+
+  /* Add to Cart: full width, accent blue with white icon and text, for every customer.
+     Dealers who can add to saved orders get that button underneath (int_sale_customizations). */
+  .o_wsale_product_btn:has(.o_wsale_product_btn_primary) {
+    flex-direction: column !important;
+    width: 100% !important;
+    gap: 8px;
+  }
+  .o_wsale_product_btn .o_wsale_product_btn_primary {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-height: 44px;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    border: 1px solid #0054a8 !important;
+    border-radius: 8px;
+    background: #0054a8 !important;
+    color: #fff !important;
+    transition: background-color .15s, border-color .15s;
+
+    &:hover, &:focus-visible {
+      border-color: #003f7f !important;
+      background: #003f7f !important;
+      color: #fff !important;
+    }
+    .fa, .o_label { color: #fff !important; }
+    .o_label { display: inline !important; font-size: 15px; }
+  }
 }
 
 /* Slashed price: grey text with a red line through the middle, on cards and the product
