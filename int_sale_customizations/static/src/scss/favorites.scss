@@ -274,6 +274,28 @@ $int-fav-gold: #e0a100;
     background: #fff;
 }
 
+// Count and total: side by side in the desktop row, stacked on the right on phones.
+.o_int_fav_sum {
+    display: contents;
+}
+
+.o_int_fav_more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    margin-left: -12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #e7eefb;
+    box-shadow: 0 0 0 1px $int-fav-line;
+    color: $int-fav-blue;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
 .o_int_fav_count {
     color: $int-fav-body;
     font-size: 0.9rem;
@@ -666,17 +688,86 @@ $int-fav-gold: #e0a100;
     }
 }
 
-// Phones: the row wraps; keep the price and buttons on one line.
-@media (max-width: 575.98px) {
+// Phones and small tablets: every card has the same three rows, whatever the name or the
+// number of products. 1) star, name (two lines at most) and date line, arrow on the right;
+// 2) pictures on the left, item count over the total on the right; 3) Reorder, full width.
+@media (max-width: 767.98px) {
     .o_int_fav_head {
-        padding: 0.9rem 1rem;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 0.875rem 0.625rem;
+        padding: 1rem;
+    }
+
+    .o_int_fav_star {
+        grid-area: 1 / 1;
+        padding-top: 0.1rem;
+    }
+
+    .o_int_fav_title {
+        grid-area: 1 / 2;
+        width: 100%;
+    }
+
+    .o_int_fav_name {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-height: 1.3;
+        overflow-wrap: break-word;
+    }
+
+    .o_int_fav_meta {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .o_int_fav_chevron {
+        grid-area: 1 / 3;
+        margin: -0.5rem -0.5rem 0 0;
+    }
+
+    // Pictures and the figures share row 2: pictures left, figures right.
+    .o_int_fav_thumbs {
+        grid-area: 2 / 1 / 3 / 4;
+        justify-self: start;
+        align-self: center;
+        min-height: 44px;
+    }
+
+    .o_int_fav_sum {
+        grid-area: 2 / 1 / 3 / 4;
+        justify-self: end;
+        align-self: center;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.1rem;
+    }
+
+    .o_int_fav_count {
+        font-size: 0.85rem;
     }
 
     .o_int_fav_total {
         min-width: 0;
-        margin-left: auto;
+        font-size: 1.15rem;
     }
 
+    .o_int_fav_reorder {
+        grid-area: 3 / 1 / 4 / 4;
+
+        .btn {
+            width: 100%;
+        }
+    }
+}
+
+@media (max-width: 575.98px) {
     .o_int_fav_line {
         padding: 0.75rem 1rem;
     }
