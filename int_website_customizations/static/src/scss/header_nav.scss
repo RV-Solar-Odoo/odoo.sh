@@ -4,16 +4,25 @@
 // link with its own background.
 $int-nav-blue: #0054a8;
 
+// Menu links keep their text in an inner <span> that the header's text-colour setting
+// colours directly, so the span is coloured too; colouring the link alone only reached
+// My Portal, which has no span.
 header#top {
     .top_menu:not(.nav-pills) .nav-link,
     .o_int_my_portal_item > .nav-link {
-        transition: color 0.15s ease-in-out;
+        &,
+        > span {
+            transition: color 0.15s ease-in-out;
+        }
 
         &:hover,
         &:focus-visible,
         &.active,
         &.show {
-            color: $int-nav-blue !important;
+            &,
+            > span {
+                color: $int-nav-blue !important;
+            }
         }
     }
 }
@@ -21,6 +30,7 @@ header#top {
 @media (prefers-reduced-motion: reduce) {
     header#top {
         .top_menu .nav-link,
+        .top_menu .nav-link > span,
         .o_int_my_portal_item > .nav-link {
             transition: none;
         }
