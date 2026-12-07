@@ -183,14 +183,15 @@ class TestFavoriteOrders(TransactionCase):
         for href in ("/my/orders", "/my/favorites", "/my/backorders", "/my/quotes"):
             self.assertIn(f'href="{href}"', html)
         self.assertEqual(html.count('aria-current="page"'), 1)
-        self.assertIn("Favorite Orders", html)
+        self.assertIn("Saved Orders", html)
+        self.assertNotIn("Favorite", html)
         arch = self.env.ref("int_sale_customizations.portal_my_favorites").arch
-        for label in ("Add Selected to Cart", "Edit Favorite", "View Original Order"):
+        for label in ("Add Selected to Cart", "Edit Saved Order", "View Original Order"):
             self.assertIn(label, arch)
         edit = self.env.ref("int_sale_customizations.portal_favorite_edit").arch
-        for label in ("Save Changes", "Delete This Favorite"):
+        for label in ("Save Changes", "Delete This Saved Order"):
             self.assertIn(label, edit)
-        self.assertIn("Save Cart as a Favorite", self.env.ref("int_sale_customizations.cart_save_favorite").arch)
+        self.assertIn("Save Cart as a Saved Order", self.env.ref("int_sale_customizations.cart_save_favorite").arch)
         # The Quotations box is off My Portal; quotes are a tab now.
         home = etree.fromstring(self.env.ref("portal.portal_my_home").get_combined_arch())
         quote_entries = home.xpath("//t[@t-call='portal.portal_docs_entry'][t[@t-set='url' and @t-value=\"'/my/quotes'\"]]")

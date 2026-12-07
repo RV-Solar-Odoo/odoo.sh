@@ -409,6 +409,30 @@ class CustomerPortal(CustomerPortal):
             return self._int_error_redirect(back, exc)
         return request.redirect(self._int_with_param(back, "int_fav_saved", favorite.id))
 
+    @route("/shop/int_saved_order/add", type="jsonrpc", auth="user", website=True)
+    def int_saved_order_add(self, product_id=None, quantity=1, favorite_id=None, name=None, **kwargs):
+        """Add to Saved Order from a shop card or product page (SPEC decision 73): into one of
+        the dealer's saved orders, or a new one. The saved order is looked up from the signed-in
+        dealer; the model checks the product, quantity, name and limit."""
+        if favorite_id not in (None, "", "new") and not str(favorite_id).isdigit():
+            return {"error": _("That saved order isn't on your account.")}
+        if not str(product_id or "").isdigit():
+            return {"error": _("That product can't be ordered online.")}
+        try:
+            favorite = request.env["int.favorite.order"]._int_add_product(
+                request.env.user, self._int_company(), request.website, int(product_id), quantity,
+                favorite_id=int(favorite_id) if str(favorite_id or "").isdigit() else None,
+                name=name,
+            )
+        except UserError as exc:
+            return {"error": exc.args[0]}
+        return {
+            "id": favorite.id,
+            "name": favorite.name,
+            "count_label": favorite._int_count_label(),
+            "url": f"/my/favorites?open={favorite.id}",
+        }
+
     @route("/shop/cart/favorite", type="http", auth="user", website=True, methods=["POST"])
     def int_cart_favorite(self, name=None, **kwargs):
         cart = request.website._get_and_cache_current_cart()

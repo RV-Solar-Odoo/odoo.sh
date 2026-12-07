@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- My Orders tabs: All Orders, Favorite Orders, Backorders, Quotes.
+    <!-- My Orders tabs: All Orders, Saved Orders, Backorders, Quotes.
          ``int_tab`` is the current one, ``int_tab_counts`` the numbers. -->
     <template id="portal_order_tabs" name="My Orders tabs">
         <nav class="o_int_order_tabs" aria-label="Your Orders">
-            <t t-foreach="[('all', 'All Orders', '/my/orders'), ('favorites', 'Favorite Orders', '/my/favorites'), ('backorders', 'Backorders', '/my/backorders'), ('quotes', 'Quotes', '/my/quotes')]" t-as="int_tab_info">
+            <t t-foreach="[('all', 'All Orders', '/my/orders'), ('favorites', 'Saved Orders', '/my/favorites'), ('backorders', 'Backorders', '/my/backorders'), ('quotes', 'Quotes', '/my/quotes')]" t-as="int_tab_info">
                 <a t-att-href="int_tab_info[2]"
                    t-attf-class="o_int_order_tab #{'active' if int_tab == int_tab_info[0] else ''}"
                    t-att-aria-current="'page' if int_tab == int_tab_info[0] else None">
@@ -21,11 +21,11 @@
         <div t-if="int_notice" class="o_int_fav_notice" role="status">
             <i class="fa fa-star" aria-hidden="true"/>
             <t t-if="int_notice['kind'] == 'saved'">
-                <span>Saved “<t t-out="int_notice['favorite'].name"/>” to Favorite Orders.</span>
+                <span>Saved “<t t-out="int_notice['favorite'].name"/>” to Saved Orders.</span>
                 <a t-attf-href="/my/favorites?open={{ int_notice['favorite'].id }}">View</a>
             </t>
             <t t-else="">
-                <span>Removed “<t t-out="int_notice['favorite'].name"/>” from Favorite Orders.</span>
+                <span>Removed “<t t-out="int_notice['favorite'].name"/>” from Saved Orders.</span>
                 <form t-attf-action="/my/favorites/{{ int_notice['favorite'].id }}/restore" method="post" class="d-inline">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <input type="hidden" name="redirect" t-att-value="request.httprequest.path"/>
@@ -35,16 +35,16 @@
         </div>
     </template>
 
-    <!-- Save to Favorite Orders, opened by an empty star. The script fills in
+    <!-- Save as a Saved Order, opened by an empty star. The script fills in
          the order and its number as the default name. -->
-    <template id="portal_favorite_modal" name="Save to Favorite Orders">
+    <template id="portal_favorite_modal" name="Save as a Saved Order">
         <div t-if="request.env.user.int_portal_can('pin_orders')" class="modal fade o_int_fav_modal" id="int_fav_modal" tabindex="-1" aria-labelledby="int_fav_modal_title" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content js-int-fav-form" method="post" action="/my/orders">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <input type="hidden" name="redirect" t-att-value="int_back_url or '/my/orders'"/>
                     <div class="modal-header">
-                        <h2 class="modal-title" id="int_fav_modal_title"><i class="fa fa-star" aria-hidden="true"/> Save to Favorite Orders</h2>
+                        <h2 class="modal-title" id="int_fav_modal_title"><i class="fa fa-star" aria-hidden="true"/> Save as a Saved Order</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"/>
                     </div>
                     <div class="modal-body">
@@ -65,9 +65,9 @@
         <img class="o_int_fav_thumb" t-attf-src="/web/image/product.product/{{ product.id }}/image_128" alt="" loading="lazy"/>
     </template>
 
-    <!-- Favorite Orders tab: one collapsed row per favorite; open one to pick
+    <!-- Saved Orders tab: one collapsed row per favorite; open one to pick
          products and quantities. -->
-    <template id="portal_my_favorites" name="Favorite Orders">
+    <template id="portal_my_favorites" name="Saved Orders">
         <t t-call="portal.portal_layout">
             <t t-set="breadcrumbs_searchbar" t-value="True"/>
             <t t-call="portal.portal_searchbar">
@@ -76,8 +76,8 @@
             <t t-call="int_sale_customizations.portal_order_tabs"/>
             <t t-call="int_sale_customizations.portal_favorite_notice"/>
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-            <p class="o_int_tab_hint">Saved lists of products for everyone at <t t-out="request.env.user.partner_id.commercial_partner_id.name"/>. Star an order on All Orders, or save your cart, to add one.</p>
-            <div t-if="not favorites" class="o_int_fav_empty">No favorite orders yet.</div>
+            <p class="o_int_tab_hint">Saved lists of products for everyone at <t t-out="request.env.user.partner_id.commercial_partner_id.name"/>. Star an order on All Orders, save your cart, or use Add to Saved Order in the shop to add one.</p>
+            <div t-if="not favorites" class="o_int_fav_empty">No saved orders yet.</div>
             <div class="o_int_favs">
                 <t t-foreach="favorites" t-as="fav">
                     <t t-set="is_open" t-value="int_open_id == fav.id"/>
@@ -85,7 +85,7 @@
                         <div class="o_int_fav_head">
                             <form t-if="int_can_edit_favorites" t-attf-action="/my/favorites/{{ fav.id }}/delete" method="post" class="o_int_fav_star">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                <button type="submit" class="btn btn-link p-0" t-attf-aria-label="Remove {{ fav.name }} from Favorite Orders" title="Remove from Favorite Orders">
+                                <button type="submit" class="btn btn-link p-0" t-attf-aria-label="Remove {{ fav.name }} from Saved Orders" title="Remove from Saved Orders">
                                     <i class="fa fa-star" aria-hidden="true"/>
                                 </button>
                             </form>
@@ -144,7 +144,7 @@
                                 </t>
                                 <div class="o_int_fav_foot">
                                     <span class="o_int_fav_links">
-                                        <a t-if="int_can_edit_favorites" t-attf-href="/my/favorites/{{ fav.id }}/edit"><i class="fa fa-pencil" aria-hidden="true"/> Edit Favorite</a>
+                                        <a t-if="int_can_edit_favorites" t-attf-href="/my/favorites/{{ fav.id }}/edit"><i class="fa fa-pencil" aria-hidden="true"/> Edit Saved Order</a>
                                         <a t-if="fav.source_order_id in int_owned_orders" t-att-href="fav.source_order_id.get_portal_url()" class="o_int_fav_muted">View Original Order <t t-out="fav.source_order_id.name"/></a>
                                     </span>
                                     <button t-if="int_can_order" type="submit" class="btn btn-primary">Add Selected to Cart</button>
@@ -170,7 +170,7 @@
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <div class="o_int_fav_edit_head">
                     <label class="o_int_fav_name_field">
-                        Favorite name
+                        Saved order name
                         <input type="text" name="name" class="form-control" maxlength="120" required="required" t-att-value="favorite.name"/>
                     </label>
                     <span class="o_int_fav_meta">
@@ -208,7 +208,7 @@
                     <ul class="o_int_fav_results js-int-fav-results d-none" role="listbox" aria-label="Matching products"/>
                 </div>
                 <div class="o_int_fav_foot">
-                    <button type="submit" form="int_fav_delete_form" class="o_int_fav_delete">Delete This Favorite</button>
+                    <button type="submit" form="int_fav_delete_form" class="o_int_fav_delete">Delete This Saved Order</button>
                     <span class="o_int_fav_links">
                         <a t-attf-href="/my/favorites?open={{ favorite.id }}" class="btn btn-outline-primary">Cancel</a>
                         <button type="submit" class="btn btn-primary">Save Changes</button>
@@ -269,30 +269,30 @@
         </xpath>
     </template>
 
-    <template id="portal_favorite_breadcrumbs" name="Favorite Orders breadcrumbs" inherit_id="portal.portal_breadcrumbs">
+    <template id="portal_favorite_breadcrumbs" name="Saved Orders breadcrumbs" inherit_id="portal.portal_breadcrumbs">
         <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
             <t t-if="page_name == 'int_favorite' and favorite">
                 <li class="breadcrumb-item"><a href="/my/orders">Sales Orders</a></li>
-                <li class="breadcrumb-item"><a href="/my/favorites">Favorite Orders</a></li>
+                <li class="breadcrumb-item"><a href="/my/favorites">Saved Orders</a></li>
                 <li class="breadcrumb-item active" t-out="favorite.name"/>
             </t>
         </xpath>
     </template>
 
-    <!-- Cart: Save Cart as a Favorite, under Checkout. -->
-    <template id="cart_save_favorite" name="Save Cart as a Favorite" inherit_id="website_sale.navigation_buttons">
+    <!-- Cart: Save Cart as a Saved Order, under Checkout. -->
+    <template id="cart_save_favorite" name="Save Cart as a Saved Order" inherit_id="website_sale.navigation_buttons">
         <xpath expr="//a[@name='website_sale_main_button']" position="after">
             <t t-if="current_website_checkout_step_href == '/shop/cart' and not website.is_public_user() and request.env.user.int_portal_can('pin_orders')">
                 <t t-call="int_sale_customizations.portal_favorite_notice"/>
                 <button type="button" class="btn btn-outline-primary w-100 o_int_fav_cart_btn" data-bs-toggle="modal" data-bs-target="#int_fav_cart_modal">
-                    <i class="fa fa-star-o me-2" aria-hidden="true"/>Save Cart as a Favorite
+                    <i class="fa fa-star-o me-2" aria-hidden="true"/>Save Cart as a Saved Order
                 </button>
                 <div class="modal fade o_int_fav_modal" id="int_fav_cart_modal" tabindex="-1" aria-labelledby="int_fav_cart_modal_title" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
                         <form class="modal-content" method="post" action="/shop/cart/favorite">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <div class="modal-header">
-                                <h2 class="modal-title" id="int_fav_cart_modal_title"><i class="fa fa-star" aria-hidden="true"/> Save Cart to Favorite Orders</h2>
+                                <h2 class="modal-title" id="int_fav_cart_modal_title"><i class="fa fa-star" aria-hidden="true"/> Save Cart as a Saved Order</h2>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"/>
                             </div>
                             <div class="modal-body">

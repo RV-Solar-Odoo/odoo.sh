@@ -5,9 +5,9 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     int_max_favorites = fields.Integer(
-        string="Favorite orders",
+        string="Saved orders",
         default=25,
-        help="How many favorite orders one dealer can save. Shared by every login of the dealer.",
+        help="How many saved orders one dealer can save. Shared by every login of the dealer.",
     )
     int_store_credit_program_id = fields.Many2one(
         "loyalty.program",
