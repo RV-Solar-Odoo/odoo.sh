@@ -133,11 +133,13 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
             self._submit(self.buyer)
         first = self._submit(self.owner, cert_number="R-1")
         self.assertEqual(first.status, "pending_review")
-        self.assertTrue(first.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        self.assertEqual(first.int_review_activity_id.user_id, self.manager)
+        self.assertEqual(first.int_review_activity_id.res_id, self.lead.id)
         with self.assertRaises(AccessError):
             first.with_user(self.owner).action_approve()
         first.with_user(self.manager).action_approve()
         self.assertEqual(first.status, "valid")
+        self.assertFalse(first.int_review_activity_id.active)
         self.assertEqual(first.reviewed_by_id, self.manager)
         with self.assertRaises(UserError):
             self._submit(self.owner)
@@ -243,7 +245,7 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         exempt_cert._int_portal_details(self.accountant, values)
         self.assertEqual((exempt_cert.status, exempt_cert.cert_number), ("pending_review", "EX-1"))
         self.assertEqual(str(exempt_cert.issue_date), "2026-11-20")
-        self.assertTrue(exempt_cert.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        self.assertEqual(exempt_cert.int_review_activity_id.user_id, self.manager)
         with self.assertRaises(UserError):
             exempt_cert._int_portal_details(self.owner, values)
         # Staff can still approve one the dealer hasn't completed.
@@ -260,10 +262,10 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
             Document._int_portal_upload(self.owner, self.company, "W-9", "w9.exe", PDF)
         w9 = Document._int_portal_upload(self.owner, self.company, "W-9", "w9.pdf", PDF)
         self.assertEqual((w9.status, w9.partner_id, w9.file_name), ("received", self.dealer, "w9.pdf"))
-        self.assertTrue(w9.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        self.assertEqual(w9.int_review_activity_id.user_id, self.manager)
         w9.with_user(self.manager).action_mark_reviewed()
         self.assertEqual(w9.status, "reviewed")
-        self.assertFalse(w9.activity_ids)
+        self.assertFalse(w9.int_review_activity_id.active)
 
         request = Document.with_user(self.manager).create({
             "name": "Certificate of Insurance", "partner_id": self.owner.partner_id.id, "request_note": "For net terms",
@@ -299,7 +301,7 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         self.assertIn("Certificate of Insurance", self.lead.message_ids[0].body)
         self.env["int.dealer.document"]._int_portal_upload(self.owner, self.company, "", "coi.pdf", PDF, request_id=request.id)
         self.assertEqual(request.status, "received")
-        self.assertTrue(request.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        self.assertEqual(request.int_review_activity_id.user_id, self.manager)
 
     def test_request_from_an_applicant_lead_sends_an_upload_link(self):
         retail = self.env["res.partner"].create({"name": "Applicant Co", "is_company": True, "email": "applicant@example.com"})
@@ -330,7 +332,8 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         self.assertEqual(request.lead_document_id.lead_id, lead)
         self.assertEqual(request.lead_document_id.label_id.name, "Certificate of Insurance")
         self.assertFalse(request.sudo().access_token)
-        self.assertTrue(request.activity_ids.filtered(lambda act: act.user_id == self.manager))
+        self.assertEqual(request.int_review_activity_id.user_id, self.manager)
+        self.assertEqual(request.int_review_activity_id.res_id, lead.id)
         with self.assertRaises(UserError):
             link._int_link_upload("coi.pdf", PDF)
         request.with_user(self.manager).action_mark_reviewed()
@@ -357,6 +360,128 @@ class TestDealerDocuments(DealerDocumentsCommon, TransactionCase):
         with self.assertRaises(UserError):
             self._request_from(no_email)
 
+
+@tagged("post_install", "-at_install")
+class TestDealerDocumentsOnLeadAndContact(DealerDocumentsCommon, TransactionCase):
+    """Dealer uploads show on the lead/opportunity and the contact, and always reach a reviewer."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._setup_dealers()
+        cls.salesman = cls.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Documents Salesman",
+            "login": "documents-salesman@example.com",
+            "company_id": cls.company.id,
+            "company_ids": [Command.set([cls.company.id])],
+            "group_ids": [Command.set([cls.env.ref("sales_team.group_sale_salesman").id])],
+        })
+        cls.reviewer = cls.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Documents Reviewer",
+            "login": "documents-reviewer@example.com",
+            "company_id": cls.company.id,
+            "company_ids": [Command.set([cls.company.id])],
+            "group_ids": [Command.set([cls.env.ref("sales_team.group_sale_manager").id])],
+        })
+        cls.leader = cls.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Documents Team Leader",
+            "login": "documents-leader@example.com",
+            "company_id": cls.company.id,
+            "company_ids": [Command.set([cls.company.id])],
+            "group_ids": [Command.set([cls.env.ref("sales_team.group_sale_manager").id])],
+        })
+        cls.team = cls.env["crm.team"].create({
+            "name": "Documents Team", "user_id": cls.leader.id, "company_id": cls.company.id,
+        })
+        cls.company.int_cert_reviewer_id = False
+
+    def test_existing_documents_show_on_the_lead_and_every_contact_of_the_dealer(self):
+        cert = self._submit(self.owner, cert_number="R-1")
+        w9 = self.env["int.dealer.document"]._int_portal_upload(self.owner, self.company, "W-9", "w9.pdf", PDF)
+        other_cert = self._submit(self.other_owner, cert_number="X-1")
+
+        lead = self.lead.with_user(self.manager)
+        self.assertEqual(lead.int_dealer_certificate_ids, cert)
+        self.assertEqual(lead.int_dealer_other_document_ids, w9)
+        self.assertEqual(lead.int_cert_status, "pending_review")
+        # A second opportunity of the same dealer, linked to a person, shows them too.
+        person_lead = self.env["crm.lead"].create({
+            "name": "Second Opportunity", "partner_id": self.buyer.partner_id.id, "company_id": self.company.id,
+        })
+        self.assertEqual(person_lead.int_dealer_certificate_ids, cert)
+
+        for partner in (self.dealer, self.buyer.partner_id):
+            partner = partner.with_user(self.manager)
+            self.assertEqual(partner.int_dealer_certificate_ids, cert)
+            self.assertEqual(partner.int_dealer_other_document_ids, w9)
+            self.assertNotIn(other_cert, partner.int_dealer_certificate_ids)
+
+        cert.with_user(self.manager).action_approve()
+        self.dealer.invalidate_recordset(["int_cert_status"])
+        self.assertEqual(self.dealer.with_user(self.manager).int_cert_status, "valid")
+
+        # Another company's lead for the same dealer shows nothing.
+        other_company = self.env["res.company"].create({"name": "Documents Other Company"})
+        elsewhere = self.env["crm.lead"].create({
+            "name": "Elsewhere", "partner_id": self.dealer.id, "company_id": other_company.id,
+        })
+        self.assertFalse(elsewhere.int_dealer_certificate_ids)
+        self.assertFalse(elsewhere.int_dealer_other_document_ids)
+
+    def test_upload_notes_the_lead_and_contact_and_the_todo_closes_on_review(self):
+        cert = self._submit(self.owner, cert_number="R-1")
+        todo = cert.int_review_activity_id
+        self.assertEqual((todo.res_model, todo.res_id, todo.user_id), ("crm.lead", self.lead.id, self.manager))
+        self.assertIn(cert.display_name, self.lead.message_ids[0].body)
+        self.assertIn(cert.display_name, self.dealer.message_ids[0].body)
+
+        action = cert.with_user(self.manager).action_int_open_review()
+        self.assertEqual((action["res_id"], action["target"]), (cert.id, "new"))
+        result = cert.with_user(self.manager).with_context(int_review_dialog=True).action_approve()
+        self.assertEqual(result, {"type": "ir.actions.act_window_close"})
+        self.assertFalse(todo.active)
+
+        rejected = self._submit(self.owner, cert_type="business_license", cert_number="B-1")
+        rejected.review_note = "Unreadable."
+        self.assertIs(rejected.with_user(self.manager).action_reject(), True)
+        self.assertFalse(rejected.int_review_activity_id.active)
+
+    def test_the_todo_always_reaches_someone(self):
+        def reviewer():
+            return self.dealer._int_document_reviewer(self.company, self.lead)
+
+        self.lead.write({"user_id": self.salesman.id, "team_id": self.team.id})
+        self.assertEqual(reviewer(), self.salesman)
+        self.lead.write({"user_id": False, "team_id": self.team.id})
+        self.assertEqual(reviewer(), self.manager)  # the contact's salesperson
+        self.dealer.user_id = False
+        self.company.int_cert_reviewer_id = self.reviewer
+        self.assertEqual(reviewer(), self.reviewer)
+        self.company.int_cert_reviewer_id = False
+        self.assertEqual(reviewer(), self.leader)
+        # A portal user as salesperson is skipped.
+        self.lead.write({"user_id": self.owner.id, "team_id": self.team.id})
+        self.assertEqual(reviewer(), self.leader)
+        self.lead.write({"user_id": False, "team_id": self.team.id})
+
+        w9 = self.env["int.dealer.document"]._int_portal_upload(self.owner, self.company, "W-9", "w9.pdf", PDF)
+        self.assertEqual(w9.int_review_activity_id.user_id, self.leader)
+        self.assertEqual(w9.int_review_activity_id.res_id, self.lead.id)
+
+    def test_a_dealer_without_a_lead_gets_the_todo_on_the_contact(self):
+        self.lead.partner_id = False
+        cert = self._submit(self.owner, cert_number="R-1")
+        todo = cert.int_review_activity_id
+        self.assertEqual((todo.res_model, todo.res_id, todo.user_id), ("res.partner", self.dealer.id, self.manager))
+
+    def test_a_replaced_application_file_alerts_without_a_lead_salesperson(self):
+        self.lead.write({"user_id": False, "team_id": self.team.id})
+        self.dealer.user_id = False
+        new = self.license_doc._int_portal_replace(self.owner, "new.pdf", PDF)
+        todo = new.int_review_activity_id
+        self.assertEqual((todo.res_id, todo.user_id), (self.lead.id, self.leader))
+        new.reviewed = True
+        self.assertFalse(todo.active)
 
 @tagged("post_install", "-at_install")
 class TestDealerDocumentsPortal(DealerDocumentsCommon, HttpCase):

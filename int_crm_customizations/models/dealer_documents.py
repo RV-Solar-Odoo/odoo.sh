@@ -4,10 +4,24 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
 from .dealer_certificate import (
-    ALLOWED_LOGOS, LABEL_CERT_TYPES, MAX_LOGO_BYTES, int_check_document, int_check_upload,
+    ALLOWED_LOGOS, LABEL_CERT_TYPES, MAX_LOGO_BYTES, STATUSES, int_check_document, int_check_upload,
 )
 
 AGREEMENT_LABEL = "dealer_agreement"
+# The dealer's certificate badge (spec 6.5): the worst status among current certificates, worst first.
+CERT_BADGE_ORDER = ("expired", "expiring", "needs_details", "pending_review", "valid")
+CERT_BADGE = [(code, label) for code in CERT_BADGE_ORDER for key, label in STATUSES if key == code]
+
+
+def int_cert_badge(certificates):
+    statuses = set(certificates.mapped("status"))
+    return next((code for code in CERT_BADGE_ORDER if code in statuses), False)
+
+
+def int_active_internal(user):
+    return user if user and user.active and not user.share else user.browse()
+
+
 # Numbers typed on the dealer application, kept in Studio fields on the lead (when they exist).
 APPLICATION_NUMBER_FIELDS = {
     "business_license": "x_studio_business_license_number",
@@ -26,6 +40,13 @@ class IntLeadDocument(models.Model):
         ondelete="set null",
         help="The file a dealer replaced with this one from My Portal → Documents.",
     )
+    int_review_activity_id = fields.Many2one("mail.activity", readonly=True, copy=False, ondelete="set null")
+
+    def write(self, vals):
+        res = super().write(vals)
+        if vals.get("reviewed"):
+            self.sudo().int_review_activity_id.filtered("active").action_feedback(feedback=self.env._("Reviewed"))
+        return res
 
     def _int_portal_replace(self, user, filename, content):
         """A dealer replaces an application file. The new one goes on the same lead, under the
@@ -48,21 +69,58 @@ class IntLeadDocument(models.Model):
             "attachment_id": attachment.id,
             "int_replaces_id": old.id,
         })
-        lead._int_document_log(self.env._(
+        body = self.env._(
             "%(user)s replaced %(old)s with %(new)s under %(label)s from My Portal. The new file needs review.",
             user=user.name, old=old.name, new=new.name, label=old.label_id.name,
-        ))
-        if lead.user_id:
-            lead.sudo().activity_schedule(
-                "mail.mail_activity_data_todo",
-                user_id=lead.user_id.id,
-                summary=self.env._("Review replaced document: %(label)s", label=old.label_id.name),
-            )
+        )
+        new.int_review_activity_id = user.partner_id.commercial_partner_id._int_review_alert(
+            lead.company_id or self.env.company, body,
+            self.env._("Review replaced document: %(label)s", label=old.label_id.name),
+            lead=lead,
+        )
         return new
 
 
 class CrmLead(models.Model):
     _inherit = "crm.lead"
+
+    # The dealer's documents on the lead's Documents tab, from the linked customer's company contact.
+    int_dealer_certificate_ids = fields.Many2many(
+        "int.dealer.certificate", string="Dealer Certificates", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+    )
+    int_dealer_other_document_ids = fields.Many2many(
+        "int.dealer.document", string="Other Dealer Documents", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+    )
+    int_cert_status = fields.Selection(
+        CERT_BADGE, string="Certificates", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+        help="The worst status among the dealer's current certificates.",
+    )
+
+    @api.depends("partner_id", "company_id")
+    def _compute_int_dealer_files(self):
+        Cert = self.env["int.dealer.certificate"]
+        Document = self.env["int.dealer.document"]
+        for lead in self:
+            commercial = lead.partner_id.commercial_partner_id
+            company = lead.company_id or self.env.company
+            certificates = Cert.browse()
+            # Requests made from this lead, plus everything on the dealer's account.
+            domain = [("lead_id", "=", lead._origin.id)] if lead._origin.id else []
+            if commercial._origin.id:
+                certificates = Cert.search([
+                    ("partner_id", "=", commercial._origin.id),
+                    ("company_id", "=", company.id),
+                    ("status", "not in", ("superseded", "rejected")),
+                ])
+                mine = ["&", ("partner_id", "=", commercial._origin.id), ("company_id", "=", company.id)]
+                domain = ["|", *domain, *mine] if domain else mine
+            documents = Document.search([*domain, ("status", "!=", "cancelled")], order="id desc") if domain else Document
+            lead.int_dealer_certificate_ids = certificates
+            lead.int_dealer_other_document_ids = documents
+            lead.int_cert_status = int_cert_badge(certificates)
 
     def _int_application_number(self, cert_type):
         """The certificate number the dealer typed on this application, or ""."""
@@ -137,6 +195,20 @@ class ResPartner(models.Model):
 
     int_certificate_count = fields.Integer(compute="_compute_int_certificate_count", groups="base.group_user")
     int_dealer_document_count = fields.Integer(compute="_compute_int_dealer_document_count", groups="base.group_user")
+    # The dealer's documents on the contact form, person contacts included (from the company contact).
+    int_dealer_certificate_ids = fields.Many2many(
+        "int.dealer.certificate", string="Dealer Certificates", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+    )
+    int_dealer_other_document_ids = fields.Many2many(
+        "int.dealer.document", string="Other Dealer Documents", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+    )
+    int_cert_status = fields.Selection(
+        CERT_BADGE, string="Certificates", compute="_compute_int_dealer_files",
+        groups="sales_team.group_sale_salesman,account.group_account_invoice",
+        help="The worst status among the dealer's current certificates.",
+    )
 
     def _compute_int_certificate_count(self):
         counts = dict(self.env["int.dealer.certificate"]._read_group(
@@ -152,6 +224,65 @@ class ResPartner(models.Model):
         ))
         for partner in self:
             partner.int_dealer_document_count = counts.get(partner.commercial_partner_id, 0)
+
+    def _compute_int_dealer_files(self):
+        # The company record rules keep this to the companies the user has selected.
+        for partner in self:
+            commercial = partner.commercial_partner_id
+            if not commercial.id:
+                partner.int_dealer_certificate_ids = False
+                partner.int_dealer_other_document_ids = False
+                partner.int_cert_status = False
+                continue
+            partner.int_dealer_certificate_ids = self.env["int.dealer.certificate"].search([
+                ("partner_id", "=", commercial.id), ("status", "not in", ("superseded", "rejected")),
+            ])
+            partner.int_dealer_other_document_ids = self.env["int.dealer.document"].search([
+                ("partner_id", "=", commercial.id), ("status", "!=", "cancelled"),
+            ], order="id desc")
+            partner.int_cert_status = int_cert_badge(partner.int_dealer_certificate_ids)
+
+    def _int_dealer_leads(self, company):
+        """Every lead and opportunity of this dealer (its company contact and the people under it)."""
+        commercial = self.commercial_partner_id
+        if not commercial:
+            return self.env["crm.lead"]
+        return self.env["crm.lead"].sudo().with_context(active_test=False).search([
+            ("partner_id", "child_of", commercial.id),
+            ("company_id", "in", [company.id, False]),
+        ])
+
+    def _int_dealer_main_lead(self, company):
+        """Where a dealer's upload alert goes: the newest open opportunity, else the newest open
+        lead, else the newest won one. Lost (archived) ones are skipped."""
+        leads = self._int_dealer_leads(company).filtered("active")
+        return (
+            leads.filtered(lambda lead: lead.type == "opportunity" and not lead.stage_id.is_won).sorted("id")[-1:]
+            or leads.filtered(lambda lead: lead.type == "lead").sorted("id")[-1:]
+            or leads.sorted("id")[-1:]
+        )
+
+    def _int_review_alert(self, company, body, summary, lead=None):
+        """Note an upload that needs review, and give someone a to-do for it.
+
+        The note goes on the lead (``lead``, else the dealer's main lead) and on the company
+        contact. The to-do goes on the lead, or the contact when there is no lead, for the
+        first of: the lead's salesperson, the contact's salesperson, the Certificate Reviewer
+        in Settings, the sales team leader. Returns the to-do (empty when there is nobody).
+        ``self`` is the dealer, or an empty partner for an applicant without a contact."""
+        commercial = self.commercial_partner_id.sudo()
+        lead = (lead or commercial._int_dealer_main_lead(company)).sudo()
+        if lead:
+            lead._int_document_log(body)
+        if commercial:
+            commercial.message_post(body=body, subtype_xmlid="mail.mt_note")
+        reviewer = commercial._int_document_reviewer(company, lead)
+        target = lead or commercial
+        if not reviewer or not target:
+            return self.env["mail.activity"]
+        return target.activity_schedule(
+            "mail.mail_activity_data_todo", user_id=reviewer.id, summary=summary, note=body,
+        )
 
     def _int_application_documents(self, company):
         """The lead documents of this dealer's applications for ``company``, newest file of each
@@ -195,12 +326,22 @@ class ResPartner(models.Model):
         )
         return users.partner_id.filtered("email") or partner.filtered("email")
 
-    def _int_document_reviewer(self, company):
-        """The dealer's salesperson, else the certificate reviewer set in Settings."""
-        salesperson = self.commercial_partner_id.user_id
-        if salesperson and salesperson.active and not salesperson.share:
-            return salesperson
-        return company.int_cert_reviewer_id
+    def _int_document_reviewer(self, company, lead=None):
+        """Who reviews a dealer's upload: the lead's salesperson, the dealer's salesperson, the
+        Certificate Reviewer in Settings, then the sales team leader (the lead's team, else the
+        dealer's). ``self`` may be empty for an applicant without a contact."""
+        commercial = self.commercial_partner_id.sudo()
+        lead = (lead or self.env["crm.lead"]).sudo()
+        for user in (
+            lead.user_id,
+            commercial.user_id,
+            company.sudo().int_cert_reviewer_id,
+            lead.team_id.user_id,
+            commercial.team_id.user_id,
+        ):
+            if int_active_internal(user):
+                return user
+        return self.env["res.users"]
 
     def _int_dealer_agreement(self, company):
         """The newest file under the Dealer Agreement label on this dealer's leads."""

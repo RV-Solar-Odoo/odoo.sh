@@ -16,6 +16,30 @@ and Create Dealer Account.
 - Every document is a normal attachment on the lead, so it also shows in the chatter's Files.
   Deleting it there has the same rule: managers and administrators only.
 
+Below the files, for a lead linked to a customer:
+
+- **Dealer Certificates**: the dealer's current certificates from My Portal → Documents (not replaced or rejected),
+  with **View** and, while one waits for review, **Review**. Review opens the certificate in a dialog where staff
+  fill in the state, number and dates and press Approve or Reject; the dialog closes after either.
+- **Other Documents**: files the dealer added in My Portal and documents requested from this lead, with View,
+  Send Again, Cancel and Mark Reviewed.
+- Both come live from the customer's company contact for the lead's company, so every lead and opportunity of the
+  dealer shows them, including documents uploaded before this was added. A lead with no customer shows only its own requests.
+- A badge by the title shows the worst certificate status: Certificate Expired, Certificate Expiring, Certificate to
+  Review, or Certificates Valid.
+
+The contact form has the same lists and status badge on a **Dealer Documents** tab. It also shows on the dealer's
+person contacts, and only appears when the dealer has documents.
+
+### Upload alerts
+
+When a dealer submits a certificate, uploads an Other Document (My Portal or upload link) or replaces an application
+file, a note goes on the document, the dealer's lead/opportunity and the company contact, and a to-do goes on the
+lead (the contact when there is no lead). The lead is the one the upload came from, else the dealer's newest open
+opportunity, else newest open lead, else newest won one. The to-do goes to the first of: the lead's salesperson, the
+contact's salesperson, the Certificate Reviewer in Settings, the sales team leader (the lead's team, else the
+contact's). Approve, Reject, Mark Reviewed or ticking Reviewed closes it.
+
 Website form uploads are filed under the label that matches the form field's name
 (`LABEL_ALIASES` in `models/lead_document.py`). A field with no matching label gets a new label of its own name.
 The Tax Exemption Certificate, from the bound field or the custom "Exemption Certificate" upload,
@@ -195,3 +219,10 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
   Exemption tab; approving it there also approves the dealer's My Portal certificate with any details staff entered,
   so the dealer has nothing to fill in. The application's thank-you page offers an account; the account isn't created
   automatically on submit, so spam applications don't make logins.
+- 2026-12-07: dealer documents are reviewed on the lead/opportunity (SPEC decision 72). The lists are computed from the
+  customer's company contact rather than linked to a lead, so existing documents show without a migration, and all
+  of the dealer's leads show them. Alerts go to one lead only (the newest open opportunity), so nobody gets duplicate
+  to-dos. The to-do id is stored on the document (`int_review_activity_id`) so review closes exactly that one; Odoo 19
+  archives finished to-dos, so archived ones are skipped. To-dos made on certificates before this still close on review.
+  The 19.0.1.14.0 migration gives a to-do to certificates in Pending Review, Other Documents marked New and unreviewed
+  replacement files that had none (no chatter notes). The sales team leader is the last fallback until reviewers are set.

@@ -110,6 +110,7 @@ class IntDealerCertificate(models.Model):
     reviewed_by_id = fields.Many2one("res.users", string="Reviewed By", readonly=True)
     reviewed_on = fields.Datetime(readonly=True)
     review_note = fields.Text(string="Rejection Note", help="Needed to reject. It's emailed to the dealer.")
+    int_review_activity_id = fields.Many2one("mail.activity", readonly=True, copy=False, ondelete="set null")
     reminder_sent_days = fields.Char(
         readonly=True, copy=False, help="Reminder thresholds already emailed, in days before expiry.",
     )
@@ -295,14 +296,14 @@ class IntDealerCertificate(models.Model):
     # Staff review
 
     def _int_reviewer(self):
-        """The dealer's salesperson, else the reviewer set in Settings."""
+        """Who reviews it: see res.partner._int_document_reviewer."""
         self.ensure_one()
-        salesperson = self.partner_id.user_id
-        if salesperson and salesperson.active and not salesperson.share:
-            return salesperson
-        return self.company_id.int_cert_reviewer_id
+        lead = self.partner_id._int_dealer_main_lead(self.company_id)
+        return self.partner_id._int_document_reviewer(self.company_id, lead)
 
     def _int_request_review(self, user):
+        """Note the submission on the certificate, the dealer's lead and contact, and give
+        someone a to-do on the lead (see res.partner._int_review_alert)."""
         for cert in self.sudo():
             body = self.env._(
                 "%(user)s submitted this from My Portal. Review it, then Approve or Reject.",
@@ -312,13 +313,21 @@ class IntDealerCertificate(models.Model):
                 user=user.name, old=cert.replaces_id.display_name,
             )
             cert.message_post(body=body, subtype_xmlid="mail.mt_note")
-            reviewer = cert._int_reviewer()
-            if reviewer:
-                cert.activity_schedule(
-                    "mail.mail_activity_data_todo",
-                    user_id=reviewer.id,
-                    summary=self.env._("Review dealer certificate"),
-                )
+            cert._int_review_todo(self.env._(
+                "%(user)s submitted the dealer certificate %(cert)s from My Portal. Open the Documents tab, "
+                "then Review to check the details and Approve or Reject.",
+                user=user.name, cert=cert.display_name,
+            ))
+
+    def _int_review_todo(self, body):
+        """The note and to-do for staff, replacing an earlier to-do for the same certificate."""
+        self.ensure_one()
+        cert = self.sudo()
+        cert.int_review_activity_id.filtered("active").unlink()
+        cert.int_review_activity_id = cert.partner_id._int_review_alert(
+            cert.company_id, body,
+            self.env._("Review dealer certificate: %(cert)s", cert=cert.display_name),
+        )
 
     def _int_check_reviewer(self):
         if not int_can_review_certificates(self.env):
@@ -336,8 +345,30 @@ class IntDealerCertificate(models.Model):
         return "expiring" if windows and days_left <= windows[0] else "valid"
 
     def _int_close_review(self, feedback):
+        # The to-do on the lead or contact, and any made on the certificate itself before it moved there.
         todo = self.env.ref("mail.mail_activity_data_todo")
-        self.sudo().activity_ids.filtered(lambda act: act.activity_type_id == todo).action_feedback(feedback=feedback)
+        cert = self.sudo()
+        activities = cert.int_review_activity_id | cert.activity_ids.filtered(lambda act: act.activity_type_id == todo)
+        activities.exists().filtered("active").action_feedback(feedback=feedback)
+
+    def action_int_open_review(self):
+        """Review from the lead or contact: the certificate form in a dialog, closed by Approve or Reject."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Review Certificate"),
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "views": [(self.env.ref("int_crm_customizations.int_dealer_certificate_view_form").id, "form")],
+            "target": "new",
+            "context": {"int_review_dialog": True},
+        }
+
+    def _int_after_review(self):
+        if self.env.context.get("int_review_dialog"):
+            return {"type": "ir.actions.act_window_close"}
+        return True
 
     def action_approve(self):
         self._int_check_reviewer()
@@ -355,7 +386,7 @@ class IntDealerCertificate(models.Model):
             })
             cert._int_close_review(self.env._("Approved"))
             cert._int_copy_to_contact()
-        return True
+        return self._int_after_review()
 
     def action_reject(self):
         self._int_check_reviewer()
@@ -373,7 +404,7 @@ class IntDealerCertificate(models.Model):
                 cert.replaces_id.replaced_by_id = False
             cert._int_close_review(self.env._("Rejected"))
             cert._int_send("int_crm_customizations.mail_cert_rejected")
-        return True
+        return self._int_after_review()
 
     def action_view_file(self):
         self.ensure_one()

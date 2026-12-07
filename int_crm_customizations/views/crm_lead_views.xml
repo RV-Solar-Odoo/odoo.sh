@@ -24,33 +24,68 @@
             <xpath expr="//div[hasclass('oe_title')]/div[1]" position="before">
                 <field name="int_is_dealer_application" invisible="1"/>
                 <field name="int_dealer_account_on" invisible="1"/>
+                <field name="int_cert_status" invisible="1" groups="sales_team.group_sale_salesman,account.group_account_invoice"/>
                 <span class="badge text-bg-primary mb-2 me-1" invisible="not int_dealer_account_on">Dealer Account Created</span>
-                <span class="badge text-bg-success mb-2" invisible="not x_tax_exemption_approved">Exemption Approved</span>
+                <span class="badge text-bg-success mb-2 me-1" invisible="not x_tax_exemption_approved">Exemption Approved</span>
+                <span class="badge text-bg-success mb-2 me-1" invisible="int_cert_status != 'valid'"
+                      groups="sales_team.group_sale_salesman,account.group_account_invoice">Certificates Valid</span>
+                <span class="badge text-bg-info mb-2 me-1" invisible="int_cert_status not in ('needs_details', 'pending_review')"
+                      groups="sales_team.group_sale_salesman,account.group_account_invoice">Certificate to Review</span>
+                <span class="badge text-bg-warning mb-2 me-1" invisible="int_cert_status != 'expiring'"
+                      groups="sales_team.group_sale_salesman,account.group_account_invoice">Certificate Expiring</span>
+                <span class="badge text-bg-danger mb-2 me-1" invisible="int_cert_status != 'expired'"
+                      groups="sales_team.group_sale_salesman,account.group_account_invoice">Certificate Expired</span>
             </xpath>
             <xpath expr="//page[@name='internal_notes']" position="after">
                 <page string="Documents" name="int_documents">
                     <field name="int_document_ids" widget="int_lead_documents" nolabel="1"/>
-                    <separator string="Requested Documents" invisible="not int_document_request_ids"/>
-                    <field name="int_document_request_ids" nolabel="1" readonly="1" invisible="not int_document_request_ids">
-                        <list create="0" delete="0" no_open="0">
-                            <field name="name"/>
-                            <field name="channel"/>
-                            <field name="requested_on"/>
-                            <field name="link_expires_on" optional="hide"/>
-                            <field name="file_name"/>
-                            <field name="status" widget="badge"
-                                   decoration-info="status == 'received'"
-                                   decoration-warning="status == 'requested'"
-                                   decoration-success="status == 'reviewed'"
-                                   decoration-muted="status == 'cancelled'"/>
-                            <button name="action_resend_request" type="object" string="Send Again" icon="fa-repeat"
-                                    invisible="status != 'requested'"/>
-                            <button name="action_cancel_request" type="object" string="Cancel" icon="fa-times"
-                                    invisible="status != 'requested'"/>
-                            <button name="action_mark_reviewed" type="object" string="Mark Reviewed" icon="fa-check"
-                                    invisible="status != 'received'"/>
-                        </list>
-                    </field>
+                    <div groups="sales_team.group_sale_salesman,account.group_account_invoice">
+                        <separator string="Dealer Certificates" invisible="not int_dealer_certificate_ids"/>
+                        <field name="int_dealer_certificate_ids" nolabel="1" readonly="1" invisible="not int_dealer_certificate_ids">
+                            <list create="0" delete="0">
+                                <field name="cert_type"/>
+                                <field name="state_id"/>
+                                <field name="cert_number"/>
+                                <field name="expiration_date"/>
+                                <field name="file_name" optional="hide"/>
+                                <field name="attachment_id" column_invisible="1"/>
+                                <field name="status" widget="badge"
+                                       decoration-warning="status in ('needs_details', 'pending_review', 'expiring')"
+                                       decoration-success="status == 'valid'"
+                                       decoration-danger="status == 'expired'"/>
+                                <button name="action_view_file" type="object" string="View" icon="fa-file-o"
+                                        invisible="not attachment_id"/>
+                                <button name="action_int_open_review" type="object" string="Review" icon="fa-check"
+                                        class="btn-link"
+                                        invisible="status not in ('needs_details', 'pending_review')"/>
+                            </list>
+                        </field>
+                        <separator string="Other Documents" invisible="not int_dealer_other_document_ids"/>
+                        <field name="int_dealer_other_document_ids" nolabel="1" readonly="1" invisible="not int_dealer_other_document_ids">
+                            <list create="0" delete="0">
+                                <field name="name"/>
+                                <field name="channel" optional="hide"/>
+                                <field name="requested_on" optional="hide"/>
+                                <field name="link_expires_on" optional="hide"/>
+                                <field name="submitted_on" optional="show"/>
+                                <field name="file_name"/>
+                                <field name="attachment_id" column_invisible="1"/>
+                                <field name="status" widget="badge"
+                                       decoration-info="status == 'received'"
+                                       decoration-warning="status == 'requested'"
+                                       decoration-success="status == 'reviewed'"
+                                       decoration-muted="status == 'cancelled'"/>
+                                <button name="action_view_file" type="object" string="View" icon="fa-file-o"
+                                        invisible="not attachment_id"/>
+                                <button name="action_resend_request" type="object" string="Send Again" icon="fa-repeat"
+                                        invisible="status != 'requested'"/>
+                                <button name="action_cancel_request" type="object" string="Cancel" icon="fa-times"
+                                        invisible="status != 'requested'"/>
+                                <button name="action_mark_reviewed" type="object" string="Mark Reviewed" icon="fa-check"
+                                        invisible="status != 'received'"/>
+                            </list>
+                        </field>
+                    </div>
                 </page>
                 <page string="Tax Exemption" name="tax_exemption">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-3" invisible="not x_is_tax_exempt">
