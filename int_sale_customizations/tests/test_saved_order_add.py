@@ -131,6 +131,8 @@ class TestSavedOrderAdd(HttpCase):
         self.assertIn("js-int-saved-add", shop.text)
         self.assertIn('id="int_saved_add_modal"', shop.text)
         self.assertNotIn('data-action="o_wishlist"', shop.text)
+        self.assertNotIn("o_wsale_my_wish", shop.text)  # no header heart, even with old wishlist items
+        self.assertIn("o_int_my_portal_mobile", shop.text)  # My Portal icon beside the cart on phones
         page = self.url_open(self.panel.product_tmpl_id.website_url)
         self.assertEqual(page.status_code, 200)
         self.assertIn('data-int-page="1"', page.text)
@@ -149,6 +151,8 @@ class TestSavedOrderAdd(HttpCase):
             self.assertEqual(shop.status_code, 200)
             self.assertNotIn("js-int-saved-add", shop.text)
             self.assertNotIn('id="int_saved_add_modal"', shop.text)
+            if login is None:
+                self.assertNotIn("o_int_my_portal_mobile", shop.text)
         # Retail keeps the wishlist page.
         self.authenticate(self.retail_owner.login, self.retail_owner.login)
         self.assertEqual(self.url_open("/shop/wishlist", allow_redirects=False).status_code, 200)
