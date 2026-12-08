@@ -36,6 +36,11 @@
         <xpath expr="//t[@t-set='show_wishes']" position="after">
             <t t-set="show_wishes" t-value="show_wishes and not website._int_is_dealer_visitor()"/>
         </xpath>
+        <!-- Not in the page at all for dealers: Odoo's wishlist script un-hides the link when the
+             account still has wishlist items, which a d-none alone doesn't stop. -->
+        <xpath expr="//li[contains(@t-attf-class, 'o_wsale_my_wish')]" position="attributes">
+            <attribute name="t-if">not website._int_is_dealer_visitor()</attribute>
+        </xpath>
     </template>
 
     <template id="wishlist_save_for_later_hidden_for_dealers" inherit_id="website_sale_wishlist.product_cart_lines"

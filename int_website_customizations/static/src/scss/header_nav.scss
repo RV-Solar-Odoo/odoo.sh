@@ -36,3 +36,20 @@ header#top {
         }
     }
 }
+
+// Phones: the My Portal icon beside the cart, accent blue on hover and on My Portal pages.
+.o_int_my_portal_mobile > a {
+    transition: color 0.15s ease;
+
+    &:hover,
+    &:focus-visible,
+    &.active {
+        color: #0054a8 !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_int_my_portal_mobile > a {
+        transition: none;
+    }
+}

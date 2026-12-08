@@ -23,6 +23,20 @@
         </xpath>
     </template>
 
+    <!-- Phones: a My Portal icon beside the cart, for customers (portal logins). The link at
+         the bottom of the menu stays. Blue on My Portal pages, like the desktop button. -->
+    <template id="header_mobile_my_portal" name="Header My Portal icon (phones)" inherit_id="website_sale.template_header_mobile" priority="40">
+        <xpath expr="//t[@t-call='website_sale.header_cart_link']" position="after">
+            <li t-if="not request.env.user._is_public() and request.env.user.share" class="o_int_my_portal_mobile">
+                <t t-set="int_in_portal" t-value="request.httprequest.path.startswith('/my')"/>
+                <a href="/my-portal" t-attf-class="o_navlink_background_hover btn position-relative rounded-circle border-0 p-1 text-reset #{'active' if int_in_portal else ''}"
+                   aria-label="My Portal" title="My Portal" t-att-aria-current="'page' if int_in_portal else None">
+                    <i class="fa fa-user fa-stack" aria-hidden="true"/>
+                </a>
+            </li>
+        </xpath>
+    </template>
+
     <!-- Sign Out under the contact details on My Portal (and its phone slide-out). -->
     <template id="portal_side_sign_out" name="My Portal Sign Out" inherit_id="portal.side_content">
         <xpath expr="//a[@href='/my/account']" position="after">
