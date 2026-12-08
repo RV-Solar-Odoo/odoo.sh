@@ -176,6 +176,8 @@ Uploads: PDF, JPG, PNG or BMP up to 20 MB, checked by extension and content.
 
 ## Decisions made during build
 
+- Odoo's Documents tile hidden on My Portal (SPEC decision 74), 2026-12-08: the Documents app adds its own "Documents" tile for any portal user who owns or is shared a document (a dealer login became the owner of a sales order PDF in testing). Customers use our Documents page, so `static/src/scss/documents.scss` hides any My Portal tile that links to a documents page other than `/my/documents`, or is titled Documents. CSS rather than a template change because the Documents app is Enterprise and its template could not be read here; if its tile ever looks different, nothing is hidden rather than ours.
+
 - 2026-11-18: documents are `int.lead.document` rows that point at plain lead attachments.
   The Documents tab and Files therefore show the same files. See SPEC.md decision 36.
 - 2026-11-18: files the website form posted before this update are filed as Other Attachments.

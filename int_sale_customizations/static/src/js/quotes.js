@@ -62,6 +62,7 @@ function intQuoteShowResults(form, products) {
         list.appendChild(item);
     }
     list.classList.remove("d-none");
+    form.classList.add("o_int_quote_searching");
 }
 
 let intQuoteTimer = 0;
@@ -97,9 +98,12 @@ function intQuoteHideResults(except) {
     for (const list of document.querySelectorAll(".js-int-quote-results")) {
         if (list !== except) {
             list.classList.add("d-none");
+            list.closest(".js-int-quote-edit")?.classList.remove("o_int_quote_searching");
         }
     }
 }
+
+const intQuotePhone = window.matchMedia("(max-width: 767.98px)");
 
 document.addEventListener("input", (ev) => {
     const search = ev.target.closest(".js-int-quote-search");
@@ -112,7 +116,24 @@ document.addEventListener("focusin", (ev) => {
     const search = ev.target.closest(".js-int-quote-search");
     if (search) {
         intQuoteSearch(search, 0);
+        // Phones: bring the box to the top of the screen, so the list has room above the keyboard.
+        if (intQuotePhone.matches) {
+            window.setTimeout(() => {
+                search.closest(".o_int_quote_search")?.scrollIntoView({ block: "start", behavior: "smooth" });
+            }, 250);
+        }
     }
+});
+
+// Done (phones): close the list and the keyboard.
+document.addEventListener("click", (ev) => {
+    const done = ev.target.closest(".js-int-quote-search-done");
+    if (!done) {
+        return;
+    }
+    ev.preventDefault();
+    done.closest(".o_int_quote_search")?.querySelector(".js-int-quote-search")?.blur();
+    intQuoteHideResults(null);
 });
 
 // Clicking anywhere else, or Escape, closes the list.
