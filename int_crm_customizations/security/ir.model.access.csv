@@ -14,3 +14,6 @@ access_int_dealer_document_salesman,access.int.dealer.document.salesman,model_in
 access_int_dealer_document_invoice,access.int.dealer.document.invoice,model_int_dealer_document,account.group_account_invoice,1,1,1,0
 access_int_dealer_document_manager,access.int.dealer.document.manager,model_int_dealer_document,sales_team.group_sale_manager,1,1,1,1
 access_int_dealer_document_system,access.int.dealer.document.system,model_int_dealer_document,base.group_system,1,1,1,1
+access_int_address_change_salesman,access.int.address.change.salesman,model_int_address_change_request,sales_team.group_sale_salesman,1,1,0,0
+access_int_address_change_manager,access.int.address.change.manager,model_int_address_change_request,sales_team.group_sale_manager,1,1,1,1
+access_int_address_change_system,access.int.address.change.system,model_int_address_change_request,base.group_system,1,1,1,1
