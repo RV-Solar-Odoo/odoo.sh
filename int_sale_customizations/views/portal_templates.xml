@@ -70,6 +70,20 @@
         </xpath>
     </template>
 
+    <!-- Saved Orders on My Portal (SPEC decision 74): every dealer login, like the Saved Orders
+         tab in My Orders, which stays. Retail customers and visitors don't get it. -->
+    <template id="portal_my_home_saved_orders" name="Saved Orders tile" inherit_id="portal.portal_my_home" priority="41">
+        <xpath expr="//div[@id='portal_client_category']" position="inside">
+            <t t-if="request.website._int_is_dealer_visitor() and request.env.user.int_portal_can('view_orders')" t-call="portal.portal_docs_entry">
+                <t t-set="icon" t-value="'/int_sale_customizations/static/src/img/portal-saved-orders.svg'"/>
+                <t t-set="title">Saved Orders</t>
+                <t t-set="text">Reorder your saved product lists in one click</t>
+                <t t-set="url" t-value="'/my/favorites'"/>
+                <t t-set="config_card" t-value="True"/>
+            </t>
+        </xpath>
+    </template>
+
     <template id="portal_my_orders_tools" name="My Orders tabs, search, favorites, and export" inherit_id="sale.portal_my_orders">
         <xpath expr="//t[@t-call='portal.portal_searchbar']" position="after">
             <t t-set="int_back_url" t-value="request.httprequest.full_path.rstrip('?')"/>

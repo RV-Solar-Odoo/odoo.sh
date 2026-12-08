@@ -128,3 +128,11 @@ $o-int-doc-line: #d3dade;
         background-color: rgba($primary, 0.1);
     }
 }
+
+// My Portal: Odoo's Documents app adds its own "Documents" tile for anyone a document is
+// shared with (or who owns one). Customers use our Documents page instead, so any other
+// tile linking to documents, or titled Documents, is hidden. Ours (/my/documents) stays.
+.o_portal_my_home .o_portal_index_card:has(> a[href*="ocument"]):not(:has(> a[href="/my/documents"])),
+.o_portal_my_home .o_portal_index_card:has(> a[title="Documents"]):not(:has(> a[href="/my/documents"])) {
+    display: none !important;
+}

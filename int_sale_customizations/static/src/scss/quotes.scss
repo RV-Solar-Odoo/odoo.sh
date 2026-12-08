@@ -606,38 +606,64 @@ $int-q-field: #c9d6ea;
     }
 }
 
-// Phones: the product on top; MSRP, your price and quantity on the next row.
+// Phone-only captions over the price box and stepper; Done beside the product search.
+.o_int_quote_mcap,
+.o_int_quote_search_done {
+    display: none;
+}
+
+.o_int_quote_search_done {
+    flex: none;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 8px;
+    background: $int-q-blue;
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+// Phones: the product on top; captions, your price and quantity; MSRP and line total.
 @media (max-width: 767.98px) {
     .o_int_quote_line_head {
         display: none;
     }
 
+    // Each line: the product (picture, name, SKU, wholesale) with the bin; then "Your price"
+    // and "Qty" captions over the price box and the stepper; then MSRP left, line total right.
     .o_int_quote_line,
     .js-int-quote-lines:not(.o_int_quote_msrp_only) .o_int_quote_line,
     .o_int_quote_fees .o_int_quote_line {
-        grid-template-columns: 56px minmax(0, 1fr) 40px;
+        grid-template-columns: 56px minmax(0, 1fr) auto 40px;
         grid-template-areas:
-            "thumb item bin"
-            "msrp yours qty"
-            "total total total";
-        gap: 0.75rem;
-        padding: 0.9rem 1rem;
+            "thumb item item bin"
+            "capp capp capq capq"
+            "yours yours qty qty"
+            "foot foot foot foot";
+        gap: 0.4rem 0.75rem;
+        padding: 1rem;
 
-        > .o_int_fav_thumb { grid-area: thumb; }
-        > .o_int_quote_item { grid-area: item; }
-        > .o_int_quote_bin { grid-area: bin; align-self: start; }
-        > .o_int_quote_msrp { grid-area: msrp; text-align: left; }
-        > .o_int_quote_yours { grid-area: yours; height: 44px; }
-        > .o_int_quote_qty { grid-area: qty; justify-self: end; }
-        > .o_int_quote_subtotal { grid-area: total; }
+        > .o_int_fav_thumb { grid-area: thumb; align-self: start; }
+        > .o_int_quote_item { grid-area: item; margin-bottom: 0.5rem; }
+        > .o_int_quote_bin { grid-area: bin; align-self: start; margin-top: -0.4rem; }
+        > .o_int_quote_mcap_price { grid-area: capp; }
+        > .o_int_quote_mcap_qty { grid-area: capq; }
+        > .o_int_quote_yours { grid-area: yours; width: 100%; height: 44px; }
+        > .o_int_quote_qty { grid-area: qty; justify-self: stretch; }
+        // MSRP and the line total share the last row: one on each side.
+        > .o_int_quote_msrp { grid-area: foot; justify-self: start; text-align: left; }
+        > .o_int_quote_subtotal { grid-area: foot; justify-self: end; }
     }
 
-    .js-int-quote-lines.o_int_quote_msrp_only .o_int_quote_line,
-    .o_int_quote_fees .o_int_quote_line {
-        grid-template-areas:
-            "thumb item bin"
-            "yours yours qty"
-            "total total total";
+    .o_int_quote_mcap {
+        display: block;
+        color: $int-q-muted;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
     }
 
     .o_int_quote_price input {
@@ -649,17 +675,73 @@ $int-q-field: #c9d6ea;
     }
 
     .o_int_quote_qty {
+        display: flex;
+
         button,
         input {
             height: 42px;
+        }
+
+        button {
+            width: 40px;
+        }
+
+        input {
+            flex: 1 1 auto;
+            width: 44px;
+        }
+    }
+
+    .o_int_quote_msrp {
+        color: $int-q-body;
+        font-weight: 400;
+
+        &::before {
+            content: "MSRP ";
         }
     }
 
     .o_int_quote_subtotal::before {
         content: "Line total";
-        float: left;
+        margin-right: 0.5rem;
         color: $int-q-body;
         font-weight: 400;
+    }
+
+    // Settings: centre the price buttons' text, and size Show My Price to its content
+    // (on desktop it is a 16rem-wide cell; in this column that read as 16rem tall).
+    .o_int_quote_basis .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .o_int_quote_bar_private {
+        flex: 0 0 auto;
+        padding-top: 0.6rem;
+        padding-bottom: 0.85rem;
+    }
+
+    // Product search: Done closes the list and the keyboard; the box scrolls to the top of
+    // the screen (below the site header) and the list fits above the keyboard. The sticky
+    // total bar steps aside while the list is open.
+    .o_int_quote_search {
+        scroll-margin-top: 6.5rem;
+    }
+
+    .o_int_quote_searching {
+        .o_int_quote_search_done {
+            display: inline-flex;
+        }
+
+        .o_int_quote_bar {
+            display: none;
+        }
+    }
+
+    .o_int_fav_results.o_int_quote_results {
+        max-height: unquote("min(22rem, 40vh)");
     }
 
     .o_int_quote_charge_row {

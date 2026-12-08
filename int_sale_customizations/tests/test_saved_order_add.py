@@ -152,3 +152,14 @@ class TestSavedOrderAdd(HttpCase):
         # Retail keeps the wishlist page.
         self.authenticate(self.retail_owner.login, self.retail_owner.login)
         self.assertEqual(self.url_open("/shop/wishlist", allow_redirects=False).status_code, 200)
+
+    def test_my_portal_saved_orders_tile_for_dealers_only(self):
+        """SPEC decision 74: every dealer login gets the Saved Orders tile; retail doesn't."""
+        for login in (self.owner.login, self.accountant.login):
+            self.authenticate(login, login)
+            home = self.url_open("/my/home")
+            self.assertEqual(home.status_code, 200)
+            self.assertIn('href="/my/favorites"', home.text)
+            self.assertIn("portal-saved-orders.svg", home.text)
+        self.authenticate(self.retail_owner.login, self.retail_owner.login)
+        self.assertNotIn("portal-saved-orders.svg", self.url_open("/my/home").text)

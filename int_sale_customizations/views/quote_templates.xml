@@ -307,6 +307,9 @@
             <span t-if="int_is_product" class="o_int_quote_msrp">
                 <span class="js-int-quote-msrp" t-field="line.msrp_price" t-options="int_money"/>
             </span>
+            <!-- Captions for the price box and stepper, shown on phones only. -->
+            <span class="o_int_quote_mcap o_int_quote_mcap_price" aria-hidden="true"><t t-if="int_is_product">Your price</t><t t-else="">Price</t></span>
+            <span class="o_int_quote_mcap o_int_quote_mcap_qty" aria-hidden="true">Qty</span>
             <label class="o_int_quote_box o_int_quote_price o_int_quote_yours">
                 <span class="o_int_quote_affix" t-out="quote.currency_id.symbol"/>
                 <input class="js-int-quote-price" type="number" min="0" step="0.01"
@@ -317,7 +320,7 @@
             <span class="o_int_step o_int_quote_qty">
                 <button type="button" data-int-step="-1" aria-label="Fewer">−</button>
                 <input type="number" min="0" max="9999" step="1" class="js-int-quote-qty"
-                       t-attf-name="qty_{{ line.id }}" t-att-value="line.quantity"
+                       t-attf-name="qty_{{ line.id }}" t-att-value="'%g' % line.quantity"
                        t-att-aria-label="'Quantity for %s' % line.name"/>
                 <button type="button" data-int-step="1" aria-label="More">+</button>
             </span>
@@ -435,6 +438,8 @@
                     <label class="o_int_fav_add_field o_int_quote_search" for="int_quote_search">
                         <i class="fa fa-search" aria-hidden="true"/>
                         <input id="int_quote_search" class="js-int-quote-search" type="search" placeholder="Add a product by name or SKU" autocomplete="off" aria-label="Add a product by name or SKU"/>
+                        <!-- Phones: closes the product list and the keyboard. Shown while the list is open. -->
+                        <button type="button" class="o_int_quote_search_done js-int-quote-search-done">Done</button>
                     </label>
                     <ul class="o_int_fav_results o_int_quote_results js-int-quote-results d-none"/>
 
