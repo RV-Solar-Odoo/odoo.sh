@@ -7,3 +7,4 @@ from . import res_company
 from . import res_config_settings
 from . import dealer_documents
 from . import dealer_other_document
+from . import address_change

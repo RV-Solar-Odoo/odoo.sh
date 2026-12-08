@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_address_change_applied" model="mail.template">
+            <field name="name">Address Change: Applied</field>
+            <field name="model_id" ref="model_int_address_change_request"/>
+            <field name="subject">We've updated your business address</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="auto_delete" eval="True"/>
+            <field name="body_html" type="html">
+<div>
+    <p>Hello <t t-out="object.requested_by_id.name or ''"/>,</p>
+    <p>We've updated the business address we have on file for <t t-out="object.partner_id.name"/>:</p>
+    <p style="white-space: pre-line;" t-out="object.new_address"/>
+    <p>Thank you,<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+
+        <record id="mail_address_change_declined" model="mail.template">
+            <field name="name">Address Change: Declined</field>
+            <field name="model_id" ref="model_int_address_change_request"/>
+            <field name="subject">About your address change request</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="auto_delete" eval="True"/>
+            <field name="body_html" type="html">
+<div>
+    <p>Hello <t t-out="object.requested_by_id.name or ''"/>,</p>
+    <p>We didn't change the business address on file for <t t-out="object.partner_id.name"/>.</p>
+    <p t-if="object.decline_reason" t-out="object.decline_reason"/>
+    <p>Reply to this email or contact your sales rep if you have questions. You can send a new request from My Portal.</p>
+    <p>Thank you,<br/><t t-out="object.company_id.name"/></p>
+</div>
+            </field>
+        </record>
+    </data>
+</odoo>

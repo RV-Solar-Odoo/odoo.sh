@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- SPEC decision 75: a dealer's business address on file is locked. The account details
+         form and any address form for it show the address read-only, with a link to send a
+         change request. The lock itself is on res.partner.write. -->
+    <template id="portal_address_fields_locked" name="Address on file locked" inherit_id="portal.address_form_fields" priority="30">
+        <xpath expr="//div[@id='div_name']" position="before">
+            <t t-set="int_addr_locked" t-value="bool(partner_sudo) and partner_sudo._int_address_locked()"/>
+        </xpath>
+        <xpath expr="//div[@id='div_street']" position="before">
+            <div t-if="int_addr_locked" class="col-12 mb-2">
+                <div class="alert alert-info d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-0 o_int_addr_locked_note" role="status">
+                    <span class="flex-grow-1">
+                        <i class="fa fa-lock me-1" aria-hidden="true"/>
+                        Your business address is on file with us. To change it, send us the new one and we'll update it.
+                    </span>
+                    <a href="/my/address/change" class="btn btn-sm btn-primary text-nowrap">Request an Address Change</a>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//input[@name='company_name']" position="attributes">
+            <attribute name="t-att-readonly">'1' if (not is_main_address or int_addr_locked) else None</attribute>
+        </xpath>
+        <xpath expr="//input[@name='street']" position="attributes">
+            <attribute name="t-att-readonly">'1' if int_addr_locked else None</attribute>
+        </xpath>
+        <xpath expr="//input[@name='street2']" position="attributes">
+            <attribute name="t-att-readonly">'1' if int_addr_locked else None</attribute>
+        </xpath>
+        <xpath expr="//input[@name='city']" position="attributes">
+            <attribute name="t-att-readonly">'1' if int_addr_locked else None</attribute>
+        </xpath>
+        <xpath expr="//t[@t-if='zip_before_city']//input[@name='zip']" position="attributes">
+            <attribute name="t-att-readonly">'1' if int_addr_locked else None</attribute>
+        </xpath>
+        <xpath expr="//t[@t-if='not zip_before_city']//input[@name='zip']" position="attributes">
+            <attribute name="t-att-readonly">'1' if int_addr_locked else None</attribute>
+        </xpath>
+        <!-- Selects can't be readonly, and disabled ones aren't sent: keep them sent, but not editable. -->
+        <xpath expr="//select[@name='country_id']" position="attributes">
+            <attribute name="t-att-class">'pe-none opacity-50 form-select' if (not can_edit_country or int_addr_locked) else 'form-select'</attribute>
+            <attribute name="t-att-tabindex">'-1' if int_addr_locked else None</attribute>
+        </xpath>
+        <xpath expr="//select[@name='state_id']" position="attributes">
+            <attribute name="class"></attribute>
+            <attribute name="t-att-class">'pe-none opacity-50 form-select' if int_addr_locked else 'form-select'</attribute>
+            <attribute name="t-att-tabindex">'-1' if int_addr_locked else None</attribute>
+        </xpath>
+    </template>
+
+    <!-- My Portal's contact details: a link under Edit information. -->
+    <template id="portal_side_address_change" name="Request an Address Change link" inherit_id="portal.side_content" priority="30">
+        <xpath expr="//a[@href='/my/account']" position="after">
+            <div t-if="user_id.share and user_id.int_portal_can('manage_addresses') and user_id.partner_id._int_address_locked()" class="mt-2">
+                <a href="/my/address/change" class="btn btn-link p-0 o_int_addr_change_link">
+                    <i class="fa fa-map-marker me-1" aria-hidden="true"/> Request an Address Change
+                </a>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="portal_address_change_breadcrumbs" inherit_id="portal.portal_breadcrumbs">
+        <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
+            <li t-if="page_name == 'int_address_change'" class="breadcrumb-item active">Address Change</li>
+        </xpath>
+    </template>
+
+    <template id="portal_address_change" name="Request an Address Change">
+        <t t-call="portal.portal_layout">
+            <t t-set="additional_title">Request an Address Change</t>
+            <div class="o_int_addr_change">
+                <h3>Request an Address Change</h3>
+                <div t-if="int_sent" class="alert alert-success" role="status">
+                    Request sent. We'll update your address once it's reviewed, and email you when it's done.
+                </div>
+                <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
+
+                <section class="card mb-3">
+                    <div class="card-body">
+                        <h4 class="h6 text-uppercase text-muted mb-2">Address on file</h4>
+                        <p class="mb-0" style="white-space: pre-line" t-out="on_file or 'No address on file yet.'"/>
+                    </div>
+                </section>
+
+                <section t-if="pending" class="card mb-3 border-info">
+                    <div class="card-body">
+                        <h4 class="h6 text-uppercase text-muted mb-2">Waiting for review</h4>
+                        <p class="mb-1" style="white-space: pre-line" t-out="pending.new_address"/>
+                        <p class="small text-muted mb-0">
+                            Sent <t t-out="pending.create_date" t-options="{'widget': 'date'}"/> by <t t-out="pending.requested_by_id.name"/>.
+                            A new request replaces this one.
+                        </p>
+                    </div>
+                </section>
+
+                <section t-if="int_can_request" class="card">
+                    <div class="card-body">
+                        <h4 class="card-title h5">New address</h4>
+                        <form action="/my/address/change" method="post" class="row g-3">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="col-12">
+                                <label class="form-label" for="int_addr_street">Street and Number</label>
+                                <input class="form-control" id="int_addr_street" name="street" required="required" maxlength="120" autocomplete="address-line1"
+                                       t-att-value="form.get('street', '')"/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="int_addr_street2">Apartment, suite, etc. <span class="text-muted">(optional)</span></label>
+                                <input class="form-control" id="int_addr_street2" name="street2" maxlength="120" autocomplete="address-line2"
+                                       t-att-value="form.get('street2', '')"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="int_addr_city">City</label>
+                                <input class="form-control" id="int_addr_city" name="city" required="required" maxlength="120" autocomplete="address-level2"
+                                       t-att-value="form.get('city', '')"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="int_addr_zip">ZIP</label>
+                                <input class="form-control" id="int_addr_zip" name="zip" required="required" maxlength="20" autocomplete="postal-code"
+                                       t-att-value="form.get('zip', '')"/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="int_addr_country">Country</label>
+                                <select class="form-select js-int-addr-country" id="int_addr_country" name="country_id" required="required" autocomplete="country">
+                                    <option t-foreach="countries" t-as="int_country" t-att-value="int_country.id"
+                                            t-att-selected="int_country == country" t-out="int_country.name"/>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="int_addr_state">State</label>
+                                <select class="form-select js-int-addr-state" id="int_addr_state" name="state_id" autocomplete="address-level1">
+                                    <option value="">State</option>
+                                    <option t-foreach="states.sorted('name')" t-as="int_state" t-att-value="int_state.id"
+                                            t-att-selected="str(int_state.id) == str(form.get('state_id', ''))" t-out="int_state.name"/>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="int_addr_note">Anything we should know? <span class="text-muted">(optional)</span></label>
+                                <textarea class="form-control" id="int_addr_note" name="note" rows="2" maxlength="2000"
+                                          placeholder="For example: we moved on March 1." t-out="form.get('note', '')"/>
+                            </div>
+                            <div class="col-12 d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-primary">Send Request</button>
+                                <a href="/my/account" class="btn btn-outline-primary">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+                <p t-else="" class="text-muted">Ask your account owner or a buyer to request an address change.</p>
+            </div>
+        </t>
+    </template>
+</odoo>
