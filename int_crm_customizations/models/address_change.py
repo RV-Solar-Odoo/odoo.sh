@@ -103,7 +103,7 @@ class IntAddressChangeRequest(models.Model):
     _rec_name = "partner_id"
 
     partner_id = fields.Many2one(
-        "res.partner", string="Company", required=True, index=True, ondelete="cascade", readonly=True,
+        "res.partner", string="Dealer", required=True, index=True, ondelete="cascade", readonly=True,
     )
     company_id = fields.Many2one(
         "res.company", required=True, readonly=True, default=lambda self: self.env.company,
