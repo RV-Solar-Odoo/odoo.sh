@@ -53,3 +53,20 @@ header#top {
         transition: none;
     }
 }
+
+// Phones: the header's cart, My Portal (and wishlist, for retail) icons and the menu button,
+// all about a fifth bigger so they're easier to see and tap.
+.o_header_mobile {
+    .o_header_mobile_buttons_wrap {
+        column-gap: 0.75rem !important;
+
+        .fa-stack {
+            font-size: 1.2em;
+        }
+    }
+
+    .navbar-toggler-icon {
+        width: 1.8em;
+        height: 1.8em;
+    }
+}
