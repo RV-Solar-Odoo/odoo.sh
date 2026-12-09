@@ -95,7 +95,4 @@
         </t>
     </template>
 
-    <!-- /terms already exists as the stock terms page. This publishes both
-         pages on the RV Solar website without creating a second /terms. -->
-    <function model="website" name="rvs_publish_legal_pages"/>
 </odoo>
