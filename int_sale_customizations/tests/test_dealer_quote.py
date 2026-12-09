@@ -656,6 +656,10 @@ class TestDealerQuotePages(HttpCase):
         self.assertIn('id="int_quote_dealer" checked="checked"', editor.text)
         self.assertIn('name="price_basis"', editor.text)
         self.assertNotIn('name="price_basis"', listing.text)
+        self.assertIn('aria-label="Delete"', listing.text)
+        self.assertIn("js-int-quote-save", editor.text)
+        self.assertIn("Add to cart", editor.text)
+        self.assertIn("js-int-quote-leave", editor.text)
         self.assertNotIn("Save Quote", editor.text)
         self.assertLess(editor.text.find('data-int-pdf="print"'), editor.text.find('data-int-pdf="download"'))
         self.assertIn('class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf"', editor.text)
@@ -701,3 +705,37 @@ class TestDealerQuotePages(HttpCase):
         self.assertEqual(self.dealer.int_quote_accent, "#0054a8")
         self.assertEqual(self.dealer.int_quote_subheading, "Mobile power")
         self.assertTrue(self.dealer.image_1920)
+
+    def test_delete_removes_the_quote(self):
+        self.authenticate(self.buyer.login, self.buyer.login)
+        gone = self.url_open("/my/customer-quotes/%s/delete" % self.quote.id, data={
+            "csrf_token": http.Request.csrf_token(self),
+        })
+        self.assertEqual(gone.status_code, 200)
+        self.assertNotIn(self.quote.name, gone.text)
+        self.assertFalse(self.quote.exists())
+
+    def test_add_to_cart_adds_products_and_asks_before_replacing(self):
+        self.authenticate(self.buyer.login, self.buyer.login)
+        product = self.quote._int_product_lines().product_id
+        product.product_tmpl_id.is_published = True
+        added = self.url_open("/my/customer-quotes/%s/cart" % self.quote.id, data={
+            "csrf_token": http.Request.csrf_token(self),
+            "mode": "combine",
+        }, allow_redirects=False)
+        self.assertIn(added.status_code, (302, 303))
+        self.assertIn("/shop/cart", added.headers.get("Location") or "")
+        self.env.invalidate_all()
+        cart = self.env["sale.order"].search([
+            ("partner_id", "child_of", self.dealer.id),
+            ("state", "=", "draft"),
+            ("order_line.product_id", "=", product.id),
+        ], order="id desc", limit=1)
+        self.assertTrue(cart)
+        self.assertIn(product, cart.order_line.product_id)
+        self.assertNotIn("Install", cart.order_line.mapped("name"))
+        again = self.url_open("/my/customer-quotes/%s/cart" % self.quote.id, data={
+            "csrf_token": http.Request.csrf_token(self),
+        }, allow_redirects=False)
+        self.assertIn(again.status_code, (302, 303))
+        self.assertIn("cart=choose", again.headers.get("Location") or "")

@@ -157,7 +157,8 @@ document.addEventListener("keydown", (ev) => {
 
 // Live totals on the quote editor. Line totals, Products, Labor and charges, the
 // customer total and the dealer's margin follow quantity and price as they change.
-// Each change is saved. Print and Download wait for that save, then open the PDF.
+// Nothing is stored until Save, Print, Download, or Add to cart. Print and Download
+// save first, then open the PDF, so the file matches the screen.
 
 function intQuoteMoney(form, amount) {
     const digits = Number(form.dataset.currencyDigits || 2);
@@ -256,12 +257,25 @@ function intQuoteRecompute(form) {
 }
 
 function intQuoteDirty(form) {
-    intQuoteScheduleSave(form);
+    form.dataset.dirty = "1";
+    form.dataset.dirtyAt = String(Date.now());
+    const note = form.querySelector(".js-int-quote-saved");
+    if (note) {
+        note.textContent = "";
+    }
+    if (form.dataset.armed !== "1") {
+        history.pushState({ intQuoteGuard: 1 }, "");
+        form.dataset.armed = "1";
+    }
+}
+
+function intQuoteMarkClean(form) {
+    form.dataset.dirty = "";
 }
 
 document.addEventListener("input", (ev) => {
     const form = ev.target.closest(".js-int-quote-edit");
-    if (!form || ev.target.closest(".js-int-quote-search, .js-int-quote-fees") || ev.target.classList.contains("js-int-quote-dealer")) {
+    if (!form || !intQuoteShouldSave(ev.target)) {
         return;
     }
     if (ev.target.classList.contains("js-int-quote-price")) {
@@ -279,8 +293,7 @@ document.addEventListener("input", (ev) => {
 });
 
 // Customer price in the settings bar: MAP, MSRP or % off MSRP. Every product line whose
-// price was not typed by hand follows it on the page; the save that the input listener
-// above schedules stores the new basis and prices (SPEC decision 67).
+// price was not typed by hand follows it on the page. Save stores the basis and prices.
 function intQuoteApplyBasis(form) {
     const picked = form.querySelector(".js-int-quote-basis:checked");
     const basis = picked ? picked.value : form.dataset.basis || "map";
@@ -357,6 +370,7 @@ document.addEventListener("change", (ev) => {
     }
     if (ev.target.classList.contains("js-int-quote-dealer")) {
         form.classList.toggle("o_int_show_dealer", ev.target.checked);
+        intQuoteDirty(form);
         return;
     }
     if (!intQuoteShouldSave(ev.target)) {
@@ -365,9 +379,7 @@ document.addEventListener("change", (ev) => {
     if (ev.target.closest(".js-int-quote-line")) {
         intQuoteRecompute(form);
     }
-    intQuoteSaveNow(form).catch((error) => {
-        intQuoteShowError(form, error.message || "Could not update the quote.");
-    });
+    intQuoteDirty(form);
 });
 
 // Quote Settings: the preview follows the accent, subheading, footer and logo.
@@ -765,10 +777,14 @@ let intQuoteSaveTimer = 0;
 let intQuoteSaveChain = Promise.resolve();
 
 function intQuoteShouldSave(target) {
-    if (target.closest(".js-int-quote-search, .js-int-quote-fees")) {
+    if (target.closest(".js-int-quote-search")) {
         return false;
     }
-    return !target.classList.contains("js-int-quote-dealer");
+    // The "add a charge" draft is stored by its own Add button, not by Save.
+    if (target.closest(".js-int-quote-fees") && !target.closest(".js-int-quote-line")) {
+        return false;
+    }
+    return true;
 }
 
 function intQuotePost(form, body) {
@@ -809,16 +825,57 @@ function intQuoteSaveBody(form) {
 
 function intQuoteSaveNow(form) {
     window.clearTimeout(intQuoteSaveTimer);
-    return intQuoteEnqueue(() => intQuotePost(form, intQuoteSaveBody(form)));
+    const started = form.dataset.dirtyAt || "";
+    return intQuoteEnqueue(() => intQuotePost(form, intQuoteSaveBody(form))).then((data) => {
+        if ((form.dataset.dirtyAt || "") === started) {
+            intQuoteMarkClean(form);
+        }
+        return data;
+    });
 }
 
-function intQuoteScheduleSave(form) {
-    window.clearTimeout(intQuoteSaveTimer);
-    intQuoteSaveTimer = window.setTimeout(() => {
-        intQuoteSaveNow(form).catch((error) => {
-            intQuoteShowError(form, error.message || "Could not update the quote.");
-        });
-    }, 400);
+function intQuoteDisarm(form) {
+    if (form.dataset.armed !== "1" || form.dataset.dirty === "1") {
+        return;
+    }
+    form.dataset.armed = "";
+    form.dataset.ignorePop = "1";
+    history.back();
+}
+
+function intQuoteSendCart(mode) {
+    const cartForm = document.querySelector(".js-int-quote-cart-form");
+    if (!cartForm) {
+        return;
+    }
+    const input = cartForm.querySelector(".js-int-quote-cart-mode");
+    if (input) {
+        input.value = mode;
+    }
+    const form = document.querySelector(".js-int-quote-edit");
+    if (form) {
+        intQuoteMarkClean(form);
+    }
+    cartForm.submit();
+}
+
+let intQuoteLeaveGo = null;
+
+function intQuoteAskLeave(form, go) {
+    const dialog = document.querySelector(".js-int-quote-leave");
+    intQuoteLeaveGo = go;
+    if (dialog && typeof dialog.showModal === "function") {
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        return;
+    }
+    intQuoteSaveNow(form).then(() => {
+        intQuoteMarkClean(form);
+        go();
+    }).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not update the quote.");
+    });
 }
 
 document.addEventListener("click", (ev) => {
@@ -866,10 +923,170 @@ document.addEventListener("submit", (ev) => {
         intQuoteAddFee(form);
         return;
     }
-    intQuoteSaveNow(form).catch((error) => {
+    intQuoteSaveNow(form).then(() => {
+        const note = form.querySelector(".js-int-quote-saved");
+        if (note && form.dataset.dirty !== "1") {
+            note.textContent = "Saved";
+        }
+        intQuoteDisarm(form);
+    }).catch((error) => {
         intQuoteShowError(form, error.message || "Could not update the quote.");
     });
 });
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-quote-leave-save, .js-int-quote-leave-discard, .js-int-quote-leave-stay");
+    if (!button) {
+        return;
+    }
+    const dialog = document.querySelector(".js-int-quote-leave");
+    const form = document.querySelector(".js-int-quote-edit");
+    if (button.classList.contains("js-int-quote-leave-stay")) {
+        intQuoteLeaveGo = null;
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+        return;
+    }
+    const go = intQuoteLeaveGo;
+    intQuoteLeaveGo = null;
+    if (dialog && dialog.open) {
+        dialog.close();
+    }
+    if (!form) {
+        return;
+    }
+    if (button.classList.contains("js-int-quote-leave-discard")) {
+        intQuoteMarkClean(form);
+        if (go) {
+            go();
+        }
+        return;
+    }
+    intQuoteSaveNow(form).then(() => {
+        if (go) {
+            go();
+        }
+    }).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not update the quote.");
+    });
+});
+
+document.addEventListener("click", (ev) => {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+        return;
+    }
+    const link = ev.target.closest("a[href]");
+    const form = document.querySelector(".js-int-quote-edit");
+    if (!link || !form || form.dataset.dirty !== "1") {
+        return;
+    }
+    if (link.classList.contains("js-int-quote-pdf") || link.target === "_blank" || link.hasAttribute("download")) {
+        return;
+    }
+    const href = link.getAttribute("href") || "";
+    if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("javascript:")) {
+        return;
+    }
+    ev.preventDefault();
+    intQuoteAskLeave(form, () => {
+        window.location.assign(link.href);
+    });
+});
+
+window.addEventListener("popstate", () => {
+    const form = document.querySelector(".js-int-quote-edit");
+    if (!form) {
+        return;
+    }
+    if (form.dataset.ignorePop === "1") {
+        form.dataset.ignorePop = "";
+        return;
+    }
+    if (form.dataset.dirty !== "1") {
+        return;
+    }
+    history.pushState({ intQuoteGuard: 1 }, "");
+    form.dataset.armed = "1";
+    intQuoteAskLeave(form, () => {
+        intQuoteMarkClean(form);
+        form.dataset.armed = "";
+        form.dataset.ignorePop = "1";
+        history.go(-2);
+    });
+});
+
+window.addEventListener("beforeunload", (ev) => {
+    const form = document.querySelector(".js-int-quote-edit");
+    if (form && form.dataset.dirty === "1") {
+        ev.preventDefault();
+        ev.returnValue = "";
+    }
+});
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-quote-cart, .js-int-quote-cart-replace, .js-int-quote-cart-combine, .js-int-quote-cart-cancel");
+    if (!button) {
+        return;
+    }
+    const dialog = document.querySelector(".js-int-quote-cart-dialog");
+    if (button.classList.contains("js-int-quote-cart-cancel")) {
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+        return;
+    }
+    if (button.classList.contains("js-int-quote-cart-replace")) {
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+        intQuoteSendCart("replace");
+        return;
+    }
+    if (button.classList.contains("js-int-quote-cart-combine")) {
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+        intQuoteSendCart("combine");
+        return;
+    }
+    const form = button.closest(".js-int-quote-edit");
+    if (!form) {
+        return;
+    }
+    const openCart = () => {
+        const count = Number(form.dataset.cartCount || 0);
+        if (count > 0 && dialog && typeof dialog.showModal === "function") {
+            dialog.showModal();
+            return;
+        }
+        intQuoteSendCart("combine");
+    };
+    if (form.dataset.dirty === "1") {
+        intQuoteSaveNow(form).then(openCart).catch((error) => {
+            intQuoteShowError(form, error.message || "Could not update the quote.");
+        });
+        return;
+    }
+    openCart();
+});
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", intQuoteOpenCartChoice);
+} else {
+    intQuoteOpenCartChoice();
+}
+
+function intQuoteOpenCartChoice() {
+    const form = document.querySelector(".js-int-quote-edit");
+    if (!form || form.dataset.cartChoice !== "1") {
+        return;
+    }
+    const dialog = document.querySelector(".js-int-quote-cart-dialog");
+    if (dialog && typeof dialog.showModal === "function" && !dialog.open) {
+        dialog.showModal();
+    }
+}
 
 document.addEventListener("toggle", (ev) => {
     if (ev.target.classList && ev.target.classList.contains("js-int-quote-fees")) {

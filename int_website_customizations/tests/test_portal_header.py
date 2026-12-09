@@ -33,6 +33,7 @@ class TestPortalHeader(HttpCase):
         page = self.url_open("/my-portal")
         self.assertEqual(page.status_code, 200)
         self.assertIn("o_int_my_portal_item", page.text)
+        self.assertIn("o_int_my_portal_menu", page.text)
         self.assertIn('href="/my-portal"', page.text)
         self.assertNotIn("js_usermenu", page.text)
         self.assertIn("o_int_sign_out", page.text)

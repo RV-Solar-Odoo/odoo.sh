@@ -113,10 +113,6 @@
                                 <span class="o_int_fav_count" t-out="fav._int_count_label()"/>
                                 <span class="o_int_fav_total" t-out="int_totals.get(fav.id, 0)" t-options="{'widget': 'monetary', 'display_currency': website.currency_id}"/>
                             </span>
-                            <form t-if="int_can_order" t-attf-action="/my/favorites/{{ fav.id }}/cart" method="post" class="o_int_fav_reorder">
-                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                <button type="submit" class="btn btn-primary">Reorder</button>
-                            </form>
                             <button type="button" class="o_int_fav_chevron" data-bs-toggle="collapse"
                                     t-attf-data-bs-target="#int_fav_{{ fav.id }}" t-att-aria-expanded="'true' if is_open else 'false'"
                                     t-attf-aria-controls="int_fav_{{ fav.id }}" t-attf-aria-label="Show the products in {{ fav.name }}">

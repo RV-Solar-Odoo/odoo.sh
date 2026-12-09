@@ -79,6 +79,7 @@
                                 <th>Price</th>
                                 <th>Valid until</th>
                                 <th class="text-end">Total</th>
+                                <th class="text-end"><span class="visually-hidden">Delete</span></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -89,6 +90,14 @@
                                 <td><span t-field="int_quote.valid_until"/></td>
                                 <td class="text-end">
                                     <span t-field="int_quote.amount_untaxed" t-options='{"widget": "monetary", "display_currency": int_quote.currency_id}'/>
+                                </td>
+                                <td class="text-end">
+                                    <form t-attf-action="/my/customer-quotes/{{ int_quote.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Delete this quote?');">
+                                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                        <button type="submit" class="btn btn-link p-0 text-danger" aria-label="Delete" t-attf-title="Delete {{ int_quote.name }}">
+                                            <i class="fa fa-trash-o" aria-hidden="true"/>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         </tbody>
@@ -346,7 +355,9 @@
                 <form t-attf-action="/my/customer-quotes/{{ quote.id }}" method="post" class="o_int_quote_edit o_int_show_dealer js-int-quote-edit" t-att-data-quote-id="quote.id" t-att-data-basis="quote.price_basis" t-att-data-discount="quote.discount_percent or 0"
                       t-att-data-currency-symbol="quote.currency_id.symbol"
                       t-att-data-currency-position="quote.currency_id.position"
-                      t-att-data-currency-digits="quote.currency_id.decimal_places">
+                      t-att-data-currency-digits="quote.currency_id.decimal_places"
+                      t-att-data-cart-count="int_cart_count or 0"
+                      t-att-data-cart-choice="'1' if int_cart_choice else '0'">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <input type="hidden" name="add_product" class="js-int-quote-add" value=""/>
                     <input type="hidden" name="product_id" class="js-int-quote-product" value=""/>
@@ -508,16 +519,44 @@
                         <a class="btn btn-primary js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
                     </div>
 
-                    <!-- Sticky action bar -->
+                    <!-- Sticky action bar. Save sits at the right. -->
                     <div class="o_int_quote_bar">
                         <div class="o_int_quote_bar_total">
                             <span>Customer total</span>
                             <strong class="js-int-quote-total" t-field="quote.amount_total" t-options="int_money"/>
                         </div>
-                        <a class="btn btn-outline-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="print" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf" target="_blank" rel="noopener"><i class="fa fa-print" aria-hidden="true"/> Print</a>
-                        <a class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
+                        <div class="o_int_quote_bar_actions">
+                            <a class="btn btn-outline-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="print" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf" target="_blank" rel="noopener"><i class="fa fa-print" aria-hidden="true"/> Print</a>
+                            <a class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
+                            <button t-if="request.env.user.int_portal_can('place_orders')" type="button" class="btn btn-outline-primary js-int-quote-cart">Add to cart</button>
+                            <button type="submit" class="btn btn-primary js-int-quote-save">Save</button>
+                            <span class="js-int-quote-saved" role="status"/>
+                        </div>
                     </div>
                 </form>
+                <form t-if="request.env.user.int_portal_can('place_orders')" t-attf-action="/my/customer-quotes/{{ quote.id }}/cart" method="post" class="d-none js-int-quote-cart-form">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="mode" class="js-int-quote-cart-mode" value=""/>
+                </form>
+                <dialog class="o_int_quote_dialog js-int-quote-leave">
+                    <h2>Save this quote?</h2>
+                    <p>You have changes that aren't saved yet.</p>
+                    <div class="o_int_quote_dialog_actions">
+                        <button type="button" class="btn btn-link js-int-quote-leave-stay">Stay</button>
+                        <button type="button" class="btn btn-outline-secondary js-int-quote-leave-discard">Don't save</button>
+                        <button type="button" class="btn btn-primary js-int-quote-leave-save">Save</button>
+                    </div>
+                </dialog>
+                <dialog t-if="request.env.user.int_portal_can('place_orders')" class="o_int_quote_dialog js-int-quote-cart-dialog">
+                    <h2>Your cart already has items</h2>
+                    <p>Replace the cart with this quote, or add this quote's products to what's already there.</p>
+                    <p t-if="quote._int_fee_lines()">Labor and other charges stay on the quote. Only the products go in the cart.</p>
+                    <div class="o_int_quote_dialog_actions">
+                        <button type="button" class="btn btn-link js-int-quote-cart-cancel">Cancel</button>
+                        <button type="button" class="btn btn-outline-primary js-int-quote-cart-combine">Combine</button>
+                        <button type="button" class="btn btn-primary js-int-quote-cart-replace">Replace</button>
+                    </div>
+                </dialog>
             </div>
         </t>
     </template>

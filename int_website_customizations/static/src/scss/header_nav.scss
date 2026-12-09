@@ -37,6 +37,11 @@ header#top {
     }
 }
 
+// Phones: My Portal is a full row in the menu. Hide the small copy at the bottom of the hamburger.
+.o_header_mobile .offcanvas-body > ul.navbar-nav.gap-2 .o_int_my_portal_item {
+    display: none !important;
+}
+
 // Phones: the My Portal icon beside the cart, accent blue on hover and on My Portal pages.
 .o_int_my_portal_mobile > a {
     transition: color 0.15s ease;

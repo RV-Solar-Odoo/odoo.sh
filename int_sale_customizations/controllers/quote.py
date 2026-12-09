@@ -2,7 +2,7 @@ import re
 from urllib.parse import quote as url_quote
 
 from odoo import _
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request, route
 from odoo.tools.image import image_data_uri
 from odoo.tools.misc import formatLang
@@ -167,6 +167,67 @@ class IntCustomerQuotePortal(CustomerPortal):
             quote, "pdf", "int_sale_customizations.action_report_int_dealer_quote", download=bool(download),
         )
 
+    def _int_cart_product_lines(self, cart):
+        """Product lines already in the website cart. Delivery is not one of them."""
+        if not cart:
+            return request.env["sale.order.line"]
+        return cart.order_line.filtered(
+            lambda line: line.product_id and not line.display_type and not line.is_delivery
+        )
+
+    @route(
+        "/my/customer-quotes/<int:quote_id>/delete",
+        type="http", auth="user", website=True, methods=["POST"], sitemap=False,
+    )
+    def int_customer_quote_delete(self, quote_id, **post):
+        user = self._int_quote_user()
+        if not user:
+            return request.redirect("/my")
+        quote = request.env["int.dealer.quote"]._int_for_user(
+            user, self._int_quote_company(), quote_id,
+        )
+        if quote:
+            quote.sudo().unlink()
+        return request.redirect("/my/customer-quotes")
+
+    @route(
+        "/my/customer-quotes/<int:quote_id>/cart",
+        type="http", auth="user", website=True, methods=["POST"], sitemap=False,
+    )
+    def int_customer_quote_cart(self, quote_id, mode=None, **post):
+        """Put the quote's products in the dealer cart. Labor and other charges stay on the quote."""
+        user = self._int_quote_user()
+        path = "/my/customer-quotes/%s" % quote_id
+        if not user:
+            return request.redirect("/my")
+        if not user.int_portal_can("place_orders"):
+            return _int_redirect(path, _("You can't add quotes to the cart."))
+        quote = request.env["int.dealer.quote"]._int_for_user(
+            user, self._int_quote_company(), quote_id,
+        )
+        if not quote:
+            return request.redirect("/my/customer-quotes")
+        products = quote._int_product_lines().filtered(
+            lambda line: line.product_id and line.quantity > 0
+        )
+        if not products:
+            return _int_redirect(path, _("Add a product to this quote before adding it to the cart."))
+        website = request.website
+        cart = website._get_and_cache_current_cart()
+        existing = self._int_cart_product_lines(cart)
+        if existing and mode not in ("replace", "combine"):
+            return request.redirect("%s?cart=choose" % path)
+        try:
+            if not cart:
+                cart = website._create_cart()
+            if mode == "replace":
+                existing.sudo().unlink()
+            for line in products:
+                cart._cart_add(product_id=line.product_id.id, quantity=line.quantity)
+        except (UserError, AccessError, ValidationError) as exc:
+            return _int_redirect(path, exc.args[0] if exc.args else _("Could not add this quote to the cart."))
+        return request.redirect("/shop/cart")
+
     @route(
         "/my/customer-quotes/<int:quote_id>",
         type="http", auth="user", website=True, methods=["GET", "POST"], sitemap=False,
@@ -214,4 +275,6 @@ class IntCustomerQuotePortal(CustomerPortal):
             "addresses": Quote._int_customer_addresses(quote.partner_id),
             "int_show_tutorial": not user.int_quote_tutorial_done,
             "int_error": post.get("int_error") or "",
+            "int_cart_count": len(self._int_cart_product_lines(request.website._get_and_cache_current_cart())),
+            "int_cart_choice": post.get("cart") == "choose",
         })

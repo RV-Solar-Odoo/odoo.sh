@@ -590,6 +590,52 @@ $int-q-field: #c9d6ea;
     }
 }
 
+.o_int_quote_bar_actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-left: auto;
+
+    .js-int-quote-saved:not(:empty) {
+        color: $int-q-body;
+        font-size: 0.85rem;
+    }
+}
+
+.o_int_quote_dialog:not([open]) {
+    display: none;
+}
+
+.o_int_quote_dialog {
+    border: 0;
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    max-width: 26rem;
+
+    &::backdrop {
+        background: rgba(22, 27, 46, 0.45);
+    }
+
+    h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.2rem;
+    }
+
+    p {
+        margin: 0 0 0.75rem;
+    }
+}
+
+.o_int_quote_dialog_actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
 .o_int_quote_bar_total {
     display: flex;
     flex-direction: column;

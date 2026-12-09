@@ -688,9 +688,9 @@ $int-fav-gold: #e0a100;
     }
 }
 
-// Phones and small tablets: every card has the same three rows, whatever the name or the
+// Phones and small tablets: every card has the same two rows, whatever the name or the
 // number of products. 1) star, name (two lines at most) and date line, arrow on the right;
-// 2) pictures on the left, item count over the total on the right; 3) Reorder, full width.
+// 2) pictures on the left, item count over the total on the right.
 @media (max-width: 767.98px) {
     .o_int_fav_head {
         display: grid;
