@@ -1,4 +1,7 @@
+from markupsafe import Markup, escape
+
 from odoo import api, fields, models
+from odoo.tools import html2plaintext
 
 # The business address is the lead's own address. Odoo copies it to the contact on conversion.
 ADDRESS_FIELDS = ("street", "street2", "city", "zip", "state_id", "country_id")
@@ -114,6 +117,119 @@ class CrmLead(models.Model):
         except (TypeError, ValueError):
             return self.env["res.country.state"]
         return self.env["res.country.state"].sudo().search([("id", "=", state_id)] + US_STATE_DOMAIN, limit=1)
+
+    def _int_notify_application(self, extras=None):
+        """Email the same people the new-lead notice goes to, with what was submitted.
+
+        The automatic notice only says a lead was created. This replaces it for a
+        dealer application (the form turns that one off) and stays on the lead.
+        """
+        self.ensure_one()
+        who = self.partner_name or self.contact_name or self.email_from or self.name
+        subtype = self._creation_subtype()
+        self.sudo().message_post(
+            body=self._int_application_notice(extras),
+            subject=self.env._("Dealer application: %s", who),
+            subtype_id=subtype.id if subtype else False,
+            message_type="notification",
+        )
+
+    def _int_application_notice(self, extras=None):
+        """The application, as a short table for the notification and the chatter."""
+        self.ensure_one()
+        rows = []
+
+        def add(label, value):
+            text = self._int_notice_text(value)
+            if text:
+                rows.append((label, text))
+
+        add(self.env._("Company"), self.partner_name)
+        add(self.env._("Contact"), self.contact_name)
+        add(self.env._("Email"), self.email_from)
+        add(self.env._("Phone"), self.phone)
+        add(self.env._("Website"), self.website)
+        add(self.env._("Business address"), self._int_notice_address(
+            self.street, self.street2, self.city, self.state_id, self.zip, self.country_id,
+        ))
+        if self.int_billing_different:
+            add(self.env._("Billing address"), self._int_notice_address(
+                self.int_billing_street, self.int_billing_street2, self.int_billing_city,
+                self.int_billing_state_id, self.int_billing_zip, self.int_billing_country_id,
+            ))
+        for name, label in (
+            ("x_studio_industry", self.env._("Industry")),
+            ("x_industry", self.env._("Industry")),
+            ("x_studio_type_of_business", self.env._("Type of business")),
+            ("x_studio_business_license_number", self.env._("Business license number")),
+            ("x_studio_resale_certificate_number", self.env._("Resale certificate number")),
+        ):
+            add(label, self._int_notice_field(name))
+        for name, label in (
+            ("int_facebook", self.env._("Facebook")),
+            ("int_instagram", self.env._("Instagram")),
+            ("int_tiktok", self.env._("TikTok")),
+            ("int_linkedin", self.env._("LinkedIn")),
+        ):
+            add(label, self[name])
+        add(self.env._("Tax exempt"), self.env._("Yes") if self.x_is_tax_exempt else self.env._("No"))
+        if self.x_is_tax_exempt:
+            add(self.env._("Tax exemption reason"), self._int_tax_exemption_reason_label())
+        files = []
+        for document in self.int_document_ids:
+            label = document.label_id.name or ""
+            filename = document.name or ""
+            files.append(f"{label}: {filename}" if label else filename)
+        add(self.env._("Files"), "\n".join(name for name in files if name))
+        add(self.env._("Comments"), html2plaintext(self.description or ""))
+        seen = {label.strip().lower() for label, _value in rows}
+        for label, value in extras or []:
+            if str(label).strip().lower() in seen:
+                continue
+            add(label, value)
+        rendered = []
+        for label, value in rows:
+            lines = Markup("<br/>").join(escape(line) for line in value.splitlines())
+            rendered.append(Markup(
+                '<tr><td style="padding:2px 16px 2px 0;vertical-align:top"><strong>%s</strong></td><td>%s</td></tr>'
+            ) % (label, lines))
+        return Markup("<p>%s</p><table>%s</table>") % (
+            self.env._("A dealer application was submitted."),
+            Markup("").join(rendered),
+        )
+
+    def _int_notice_text(self, value):
+        if value in (None, False):
+            return ""
+        return str(value).strip()
+
+    def _int_notice_address(self, street, street2, city, state, zip_code, country):
+        city_line = " ".join(part for part in (
+            city or "",
+            state.display_name if state else "",
+            zip_code or "",
+        ) if part)
+        return ", ".join(part for part in (
+            street, street2, city_line, country.display_name if country else "",
+        ) if part)
+
+    def _int_notice_field(self, name):
+        """A Studio or plain field's readable value, or nothing when this database has no such field."""
+        if name not in self._fields or not self[name]:
+            return ""
+        field = self._fields[name]
+        value = self[name]
+        if field.type == "many2one":
+            return value.display_name
+        if field.type in ("many2many", "one2many"):
+            return ", ".join(value.mapped("display_name"))
+        if field.type == "selection":
+            return dict(field._description_selection(self.env)).get(value) or ""
+        if field.type == "boolean":
+            return self.env._("Yes") if value else ""
+        if field.type == "html":
+            return html2plaintext(value)
+        return value
 
     # Contact
 

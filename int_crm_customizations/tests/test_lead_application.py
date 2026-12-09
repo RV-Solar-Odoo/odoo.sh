@@ -1,6 +1,11 @@
+import base64
+
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.int_crm_customizations.controllers.main import int_application_extras
 from odoo.addons.int_crm_customizations.models.lead_application import APPLICATION_FORM_FIELDS
+
+PDF_B64 = base64.b64encode(b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
 
 
 @tagged("post_install", "-at_install")
@@ -207,3 +212,69 @@ class TestApplicationFormCleanup(TransactionCase):
         # Other templates with their own o_int_addr_* classes are left alone; a second run changes nothing.
         self.assertEqual(portal.arch_db, portal_arch)
         self.assertFalse(clean_views(self.env))
+
+
+@tagged("post_install", "-at_install")
+class TestApplicationNotice(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.us = cls.env.ref("base.us")
+        cls.texas = cls.env["res.country.state"].search([("country_id", "=", cls.us.id), ("code", "=", "TX")])
+
+    def test_the_notice_lists_what_was_submitted_and_skips_blanks(self):
+        lead = self.env["crm.lead"].create({
+            "name": "Dealer Application",
+            "contact_name": "Sam Applicant",
+            "partner_name": "Sunny RV Co",
+            "email_from": "apply@example.com",
+            "phone": "555-0100",
+            "website": "https://sunny.example",
+            "street": "1 Main St",
+            "city": "Austin",
+            "zip": "78701",
+            "state_id": self.texas.id,
+            "country_id": self.us.id,
+            "description": "<p>We install systems.</p>",
+            "x_is_tax_exempt": True,
+            "x_tax_exemption_reason": "resale",
+            "int_instagram": "@sunnyrv",
+        })
+        label = self.env["int.lead.document.label"]._int_by_code("business_license")
+        self.env["int.lead.document"].create({
+            "lead_id": lead.id,
+            "label_id": label.id,
+            "upload": PDF_B64,
+            "upload_name": "license.pdf",
+        })
+        body = str(lead._int_application_notice([("If Other, please describe", "Mobile install van")]))
+        for part in (
+            "Sunny RV Co", "Sam Applicant", "apply@example.com", "555-0100", "https://sunny.example",
+            "1 Main St", "Austin", "Texas", "78701", "@sunnyrv", "Copy of Business License", "license.pdf",
+            "We install systems.", "Mobile install van", "Yes", "Resale",
+        ):
+            self.assertIn(part, body)
+        self.assertNotIn("Billing address", body)
+        self.assertNotIn("Facebook", body)
+        self.assertNotIn("<p>We install", body)
+        # A company name with a percent sign stays literal.
+        lead.partner_name = "100% Solar"
+        self.assertIn("100% Solar", str(lead._int_application_notice()))
+
+        lead._int_notify_application()
+        note = lead.message_ids.filtered(lambda message: "Dealer application" in (message.subject or ""))
+        self.assertEqual(len(note), 1)
+        self.assertEqual(note.subject, "Dealer application: 100% Solar")
+        self.assertIn("Sam Applicant", note.body)
+
+    def test_custom_answers_are_kept_and_ids_and_files_are_not(self):
+        extras = int_application_extras(self.env, {
+            "If Other, please describe": "Boat repair",
+            "email_from": "already@example.com",
+            "int_state_id": "9",
+            "x_studio_tax_exempt": "Yes",
+            "csrf_token": "secret",
+            "empty": "  ",
+        })
+        self.assertEqual(extras, [("If Other, please describe", "Boat repair")])

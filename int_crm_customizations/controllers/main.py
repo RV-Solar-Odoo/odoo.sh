@@ -96,6 +96,29 @@ def int_tax_exemption_error(env, params):
     return None
 
 
+# Posted with the application but not answers. A bare number is a record id, not something to quote.
+APPLICATION_EXTRA_SKIP = {"csrf_token", "model_name", "website_form_signature", "user_id", "team_id", STUDIO_EXEMPT_FIELD}
+
+
+def int_application_extras(env, params):
+    """Answers the form kept as custom text, such as "If Other, please describe".
+
+    Real lead fields are already on the record. Files are on the Documents tab.
+    """
+    fields = env["crm.lead"]._fields
+    extras = []
+    for key, value in params.items():
+        if key in fields or key in APPLICATION_EXTRA_SKIP or hasattr(value, "read"):
+            continue
+        if isinstance(value, (list, tuple)):
+            continue
+        text = str(value or "").strip()
+        if not text or text.isdigit() or text.lower() in {"false", "undefined", "on"}:
+            continue
+        extras.append((key.strip(), text[:2000]))
+    return extras
+
+
 class IntTaxExemptionForm(WebsiteForm):
 
     @http.route()
@@ -105,12 +128,18 @@ class IntTaxExemptionForm(WebsiteForm):
             error = int_tax_exemption_error(request.env, request.params)
             if error:
                 return json.dumps({"error": error})
+        if application:
+            # The automatic notice only says a lead was created. The summary below replaces it.
+            request.update_env(context=dict(request.env.context, mail_create_nolog=True))
         res = super().website_form(model_name, **kwargs)
         if application:
             lead_id = int_form_record_id(res)
             if lead_id:
                 # The thank-you page offers this applicant an account, filled in from the lead.
                 request.session[APPLICATION_SESSION_KEY] = lead_id
+                lead = request.env["crm.lead"].sudo().browse(lead_id).exists()
+                if lead:
+                    lead._int_notify_application(int_application_extras(request.env, request.params))
         return res
 
     def insert_attachment(self, model_sudo, id_record, files):
