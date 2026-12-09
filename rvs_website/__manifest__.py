@@ -1,6 +1,6 @@
 {
     'name': "RV Solar Website",
-    'version': "19.0.1.15.0",
+    'version': "19.0.1.16.0",
     'category': "Website",
     'summary': "RV Solar website styling and frontend customizations",
     'author': "Internal",
