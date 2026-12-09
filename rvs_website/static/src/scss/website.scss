@@ -476,6 +476,24 @@
     .fa, .o_label { color: #fff !important; }
     .o_label { display: inline !important; font-size: 15px; }
   }
+  /* Without Add to Saved Order (retail, visitors): the wishlist heart stays a 44px square
+     beside Add to Cart, which takes the rest of the row. Stacked, Odoo's square shape made it
+     as big as the card. */
+  .o_wsale_product_btn:has(.o_wsale_product_btn_primary):not(:has(.o_int_saved_add)) {
+    flex-direction: row !important;
+    align-items: stretch;
+
+    .o_wsale_product_btn_primary { flex: 1 1 auto !important; width: auto !important; min-width: 0; }
+    .o_add_wishlist {
+      flex: 0 0 44px !important;
+      width: 44px !important;
+      height: auto !important;
+      min-height: 44px;
+      aspect-ratio: auto !important;
+      margin: 0 !important;
+      border-radius: 8px;
+    }
+  }
 }
 
 /* Slashed price: grey text with a red line through the middle, on cards and the product
