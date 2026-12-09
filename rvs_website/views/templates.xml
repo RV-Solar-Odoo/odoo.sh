@@ -20,6 +20,17 @@
                             item_class.f="nav-item"
                             link_class.f="nav-link"/>
                     </t>
+                    <t t-set="show_legal" t-value="website and ('rvsolarandbattery.com' in (website.domain or '') or 'RV Solar' in (website.name or ''))"/>
+                    <li t-if="show_legal" role="presentation" class="nav-item">
+                        <a role="menuitem" href="/privacy" t-attf-class="nav-link #{(request.httprequest.path or '').rstrip('/') == '/privacy' and 'active' or ''}">
+                            <span>Privacy Policy</span>
+                        </a>
+                    </li>
+                    <li t-if="show_legal" role="presentation" class="nav-item">
+                        <a role="menuitem" href="/terms" t-attf-class="nav-link #{(request.httprequest.path or '').rstrip('/') == '/terms' and 'active' or ''}">
+                            <span>Terms of Service</span>
+                        </a>
+                    </li>
                 </ul>
             </nav>
         </xpath>

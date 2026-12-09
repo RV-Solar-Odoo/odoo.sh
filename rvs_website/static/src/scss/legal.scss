@@ -1,0 +1,48 @@
+/* Privacy Policy and Terms of Service */
+.o_rvs_legal {
+  padding: 56px 0 80px;
+  color: var(--ink);
+
+  h1 {
+    margin-bottom: 8px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-size: clamp(32px, 4vw, 44px);
+    color: #111111;
+  }
+
+  .o_rvs_legal_updated {
+    margin-bottom: 28px;
+    color: var(--ink-muted);
+  }
+
+  h2 {
+    margin: 28px 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #111111;
+  }
+
+  p, li {
+    max-width: 42rem;
+    line-height: 1.6;
+  }
+
+  p { margin-bottom: 12px; }
+
+  ul {
+    max-width: 42rem;
+    margin-bottom: 12px;
+    padding-left: 1.2rem;
+  }
+
+  li { margin-bottom: 8px; }
+
+  a { color: var(--brand-blue); }
+}
+
+@media (max-width: 767.98px) {
+  .o_rvs_legal { padding: 36px 0 56px; }
+}

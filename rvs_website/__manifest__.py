@@ -1,6 +1,6 @@
 {
     'name': "RV Solar Website",
-    'version': "19.0.1.14.0",
+    'version': "19.0.1.15.0",
     'category': "Website",
     'summary': "RV Solar website styling and frontend customizations",
     'author': "Internal",
@@ -9,10 +9,12 @@
     'data': [
         'views/templates.xml',
         'views/about_us.xml',
+        'views/legal.xml',
     ],
     'assets': {
         'web.assets_frontend': [
             'rvs_website/static/src/scss/website.scss',
+            'rvs_website/static/src/scss/legal.scss',
         ],
     },
     'installable': True,
