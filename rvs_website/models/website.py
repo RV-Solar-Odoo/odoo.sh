@@ -57,8 +57,11 @@ class Website(models.Model):
                 "website_indexed": True,
                 "track": True,
             })
-        self.env.registry.clear_cache("templates")
-        self.env.registry.clear_cache("templates.cached_values")
+        for cache_name in ("templates", "templates.cached_values"):
+            try:
+                self.env.registry.clear_cache(cache_name)
+            except Exception:
+                pass
 
     def _rvs_views_with_placeholder(self, View, names):
         """Views that still show Odoo's stock terms text.
