@@ -78,6 +78,14 @@ Sets the company contact's payment terms, Net 10th by default (`int_account_cust
 due the 10th of the month after the invoice). Clearing the field leaves the contact's terms as they are. With terms
 and a credit limit, the dealer can use Place Order on Account at checkout (SPEC decision 37).
 
+## Dealer application: notification
+
+The sales team's new-lead email for an application says who applied, instead of only that a lead
+was created. It lists the company, contact, email, phone, website, business and billing addresses,
+industry, type of business, license and resale numbers, social links, tax exemption, uploaded files,
+comments, and any other answer such as "If Other, please describe". Studio fields are included when
+this database has them. The same note is on the lead. A contact-form lead is unchanged.
+
 ## Dealer application: accounts
 
 - Visitors who aren't signed in see "Already have an account with us? Sign in first" above the application form,
