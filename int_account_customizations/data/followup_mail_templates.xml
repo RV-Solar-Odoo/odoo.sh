@@ -7,56 +7,6 @@
          The interest sentences show only for customers on Net 10th. Kept in code: edits made
          in Odoo are replaced on the next module update. -->
 
-    <!-- Shared by the four emails: total, invoice table, Pay Now and View Your Account. -->
-    <template id="followup_email_invoices" name="Payment reminder: invoices and buttons">
-        <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
-        <t t-if="int_invoices">
-            <p style="margin: 16px 0 8px 0; font-size: 16px;">
-                <t t-out="int_total_label"/>: <strong t-out="object._int_followup_total(int_invoices)"/>
-            </p>
-            <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                <thead>
-                    <tr style="background-color: #f2f4f8;">
-                        <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
-                        <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
-                        <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
-                        <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr t-foreach="int_invoices" t-as="int_inv">
-                        <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
-                            <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
-                        </td>
-                        <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
-                        <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
-                        <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
-                            t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
-                    </tr>
-                </tbody>
-            </table>
-            <p style="margin: 20px 0 8px 0;">
-                <a t-att-href="object._int_followup_pay_url(int_invoices)"
-                   style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
-            </p>
-            <p style="margin: 0 0 16px 0; font-size: 13px;">
-                <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
-                to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
-            </p>
-        </t>
-    </template>
-
-    <template id="followup_email_signoff" name="Payment reminder: sign-off">
-        <p style="margin: 16px 0 0 0;">
-            If you've already sent payment, thank you, and please disregard this email.
-            Questions about an invoice? Just reply to this email.
-        </p>
-        <p style="margin: 16px 0 0 0;">
-            Thank you,<br/>
-            <t t-out="object.env.company.name"/> Accounts
-        </p>
-    </template>
-
     <!-- 0 days: due today -->
     <record id="mail_template_followup_due" model="mail.template">
         <field name="name">Payment Reminder: Payment Due</field>
@@ -70,9 +20,49 @@
 <div style="margin: 0; padding: 0; font-size: 14px;">
     <p style="margin: 0 0 12px 0;">Hello <t t-out="object._int_followup_greeting()"/>,</p>
     <p style="margin: 0;">This is a friendly reminder that payment on your account is due today.</p>
-    <t t-set="int_total_label">Total due</t>
-    <t t-call="int_account_customizations.followup_email_invoices"/>
-    <t t-call="int_account_customizations.followup_email_signoff"/>
+    <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Total due: <strong t-out="object._int_followup_total(int_invoices)"/>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard this email.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
 </div>
         </field>
     </record>
@@ -91,12 +81,51 @@
     <p style="margin: 0 0 12px 0;">Hello <t t-out="object._int_followup_greeting()"/>,</p>
     <p style="margin: 0;">
         We haven't received payment for the invoices below, and they are now past due.
-        Paying on account at checkout is paused until the balance is paid, so please pay today
-        to keep ordering on your terms.
+        Please pay at your earliest convenience.
     </p>
-    <t t-set="int_total_label">Total past due</t>
-    <t t-call="int_account_customizations.followup_email_invoices"/>
-    <t t-call="int_account_customizations.followup_email_signoff"/>
+    <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Total past due: <strong t-out="object._int_followup_total(int_invoices)"/>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard this email.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
 </div>
         </field>
     </record>
@@ -114,15 +143,54 @@
 <div style="margin: 0; padding: 0; font-size: 14px;">
     <p style="margin: 0 0 12px 0;">Hello <t t-out="object._int_followup_greeting()"/>,</p>
     <p style="margin: 0;">
-        This is a reminder that the balance below is still past due. Paying on account at
-        checkout stays paused until it's paid.
+        This is a reminder that the balance below is still past due.
     </p>
     <p t-if="object._int_followup_on_net_10th()" style="margin: 12px 0 0 0;">
         Under your Net 10th terms, 1.5% interest is applied on the 1st of each month to any outstanding balance.
     </p>
-    <t t-set="int_total_label">Total past due</t>
-    <t t-call="int_account_customizations.followup_email_invoices"/>
-    <t t-call="int_account_customizations.followup_email_signoff"/>
+    <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Total past due: <strong t-out="object._int_followup_total(int_invoices)"/>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard this email.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
 </div>
         </field>
     </record>
@@ -146,9 +214,49 @@
     <p t-if="object._int_followup_on_net_10th()" style="margin: 12px 0 0 0;">
         If the balance isn't paid by the 1st, 1.5% interest will be applied to it on the 1st.
     </p>
-    <t t-set="int_total_label">Total past due</t>
-    <t t-call="int_account_customizations.followup_email_invoices"/>
-    <t t-call="int_account_customizations.followup_email_signoff"/>
+    <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Total past due: <strong t-out="object._int_followup_total(int_invoices)"/>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard this email.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
 </div>
         </field>
     </record>
