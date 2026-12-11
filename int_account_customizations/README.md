@@ -18,6 +18,23 @@ Sales tax threshold emails, the credit card on My Portal, dealer payment terms, 
 
 ## Decisions made during build
 
+- Payment reminder emails (SPEC decision 77) are four email templates in code; staff create the follow-up levels by hand, because levels belong to one company and creating them in code would mean picking a company by ID. Each email finds its own invoices (posted, unpaid, due today or earlier, on the current company), total and links instead of relying on what Odoo's follow-up passes in, since the Enterprise follow-up source wasn't available to check. Net 10th is matched by its XML ID, `int_account_customizations.payment_term_net_10th`.
 - Due Now is "due this calendar month" rather than a fixed number of days, so Net 10th invoices turn Due Now on the 1st and Overdue on the 11th, matching the planned 1st-of-month statement (SPEC decision 62).
 - Pay Selected uses Odoo's multi-invoice transaction (the same one as its own Pay Overdue page) instead of custom reconciliation. The amount is always the sum of the balances, recomputed on the server.
 - An order over the available credit is paid by card. A temporary override is parked until after go-live (SPEC Section 11).
+
+## Payment reminder emails (manual setup)
+
+Templates: Payment Reminder: Payment Due / Past Due / Past Due Reminder / Final Notice
+(model Contact). In Accounting → Configuration → Follow-up Levels, for RV Solar & Battery:
+
+| Description | Remind (days after due date) | Email Template |
+|---|---|---|
+| Payment Due | 0 | Payment Reminder: Payment Due |
+| Past Due | 1 | Payment Reminder: Past Due |
+| Past Due Reminder | 6 | Payment Reminder: Past Due Reminder |
+| Second Past Due Reminder | 11 | Payment Reminder: Past Due Reminder |
+| Final Notice | 18 | Payment Reminder: Final Notice |
+
+Tick Email and Automatic on each. Templates are kept in code: edits made in Odoo are replaced
+on the next module update, so change `data/followup_mail_templates.xml` instead.
