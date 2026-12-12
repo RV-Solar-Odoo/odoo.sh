@@ -80,8 +80,8 @@ class StockPicking(models.Model):
     def _int_apply_victron_shipment(self, packing, serials, files):
         """Fill this receipt from a Victron packing list and serial file.
 
-        Products on the receipt that this shipment does not include are left
-        alone, so validating still backorders them. The receipt is not validated.
+        Products on the receipt that this shipment does not include are set to
+        0, so validating puts them on a backorder. The receipt is not validated.
         """
         self.ensure_one()
         if self.state in ("done", "cancel") or self.picking_type_code != "incoming":
@@ -103,6 +103,7 @@ class StockPicking(models.Model):
         received = []
         missing = []
         warnings = []
+        touched = self.env["stock.move"]
         skus = []
         for line in packing.get("lines") or []:
             if line["sku"] not in skus:
@@ -133,7 +134,7 @@ class StockPicking(models.Model):
             if product.tracking == "serial":
                 if not rows:
                     warnings.append(self.env._(
-                        "%(sku)s is on the packing list for %(qty)s, but the serial file has none, so it was left off this receipt.",
+                        "%(sku)s is on the packing list for %(qty)s, but the serial file has none, so its quantity was set to 0.",
                         sku=sku,
                         qty=qty,
                     ))
@@ -146,6 +147,7 @@ class StockPicking(models.Model):
                         count=len(rows),
                     ))
                 self._int_receive_serials(move, rows)
+                touched |= move
                 received.append({"sku": sku, "name": label, "qty": float(len(rows)), "serials": len(rows)})
                 continue
             if rows:
@@ -155,6 +157,7 @@ class StockPicking(models.Model):
                     count=len(rows),
                 ))
             self._int_receive_quantity(move, qty)
+            touched |= move
             received.append({"sku": sku, "name": label, "qty": qty, "serials": 0})
         if not received:
             detail = ", ".join(item["sku"] for item in missing) or self.env._("nothing matched")
@@ -162,13 +165,16 @@ class StockPicking(models.Model):
                 "None of these products are on this receipt (%(detail)s).",
                 detail=detail,
             ))
+        held = self.move_ids.filtered(lambda move: move.state not in ("done", "cancel")) - touched
+        for move in held:
+            self._int_receive_quantity(move, 0)
         self._int_victron_shipment_note(
             order_number, shipment_number, packing.get("shipped_via") or "",
-            received, missing, warnings, files,
+            received, missing, warnings, files, held,
         )
         return {"received": received, "missing": missing, "warnings": warnings}
 
-    def _int_victron_shipment_note(self, order_number, shipment_number, shipped_via, received, missing, warnings, files):
+    def _int_victron_shipment_note(self, order_number, shipment_number, shipped_via, received, missing, warnings, files, held):
         title = self.env._("Victron shipment %(shipment)s for order %(order)s.", shipment=shipment_number or "—", order=order_number or "—")
         if shipped_via:
             title = f"{title} {self.env._('Shipped via %(carrier)s.', carrier=shipped_via)}"
@@ -191,11 +197,26 @@ class StockPicking(models.Model):
                 escape(self.env._("These are not on this receipt, so they were not received:")),
                 missing_items,
             )
+        if held:
+            held_items = Markup("").join(
+                Markup("<li>%s — %s</li>") % (
+                    escape(move.product_id.default_code or move.product_id.display_name),
+                    escape(move.product_id.display_name),
+                )
+                for move in held
+            )
+            body += Markup("<p>%s</p><ul>%s</ul>") % (
+                escape(self.env._(
+                    "These are not in this shipment, so the quantity was set to 0. "
+                    "Validate the receipt to put them on a backorder:"
+                )),
+                held_items,
+            )
         if warnings:
             warning_items = Markup("").join(Markup("<li>%s</li>") % escape(warning) for warning in warnings)
             body += Markup("<ul>%s</ul>") % warning_items
         body += Markup("<p>%s</p>") % escape(self.env._(
-            "The receipt was not validated. Check the quantities, then receive it."
+            "The receipt was not validated. Lines at 0 go on a backorder when you receive it."
         ))
         attachments = self.env["ir.attachment"]
         for filename, raw, mimetype in files or []:

@@ -172,10 +172,13 @@ BPP900450130 Cerbo GX MK3 HQ2636C6ZHZ 1 Each .45
         self.assertEqual(lots[0].int_vrm_portal_id, "c061aaa")
         self.assertEqual(lots[0].int_openpaygo_starting_code, "111")
         self.assertFalse(lots[1].int_openpaygo_private_key)
-        self.assertFalse(later_move.picked)
+        self.assertTrue(later_move.picked)
+        self.assertEqual(later_move.quantity, 0.0)
         note = "\n".join(receipt.message_ids.mapped("body"))
         self.assertIn("ZZZ999999", note)
         self.assertIn("was not validated", note)
+        self.assertIn("LATER-1", note)
+        self.assertIn("set to 0", note)
 
     def test_upload_finds_the_receipt_for_that_order_number(self):
         self.assertTrue(order_number_in_ref("8829674", "8829674"))
