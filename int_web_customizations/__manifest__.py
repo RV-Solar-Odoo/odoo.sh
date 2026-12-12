@@ -8,12 +8,13 @@ Re-colors the Odoo back office:
 * Nomadiq blue (#3a4efd, same as the website) for primary buttons, links, checkboxes,
   focused inputs, selected rows, active filters and the active tab
 * Charcoal highlight for the current pipeline step
+* Save and Discard on forms are written-out buttons (blue Save, gray Discard) with their icons
 * Everything else stays light gray and white so lists and forms read like stock Odoo
 
 Colors live at the top of static/src/scss/primary_variables.scss and
 static/src/scss/theme.scss. Uninstalling returns the stock look.
 """,
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Themes/Backend",
     "author": "Internal",
     "license": "LGPL-3",
@@ -26,6 +27,7 @@ static/src/scss/theme.scss. Uninstalling returns the stock look.
         ],
         "web.assets_backend": [
             "int_web_customizations/static/src/scss/theme.scss",
+            "int_web_customizations/static/src/xml/form_status_indicator.xml",
         ],
     },
     "images": ["static/description/icon.png"],
