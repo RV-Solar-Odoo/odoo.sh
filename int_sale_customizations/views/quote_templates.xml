@@ -553,7 +553,7 @@
                     <p t-if="quote._int_fee_lines()">Labor and other charges stay on the quote. Only the products go in the cart.</p>
                     <div class="o_int_quote_dialog_actions">
                         <button type="button" class="btn btn-link js-int-quote-cart-cancel">Cancel</button>
-                        <button type="button" class="btn btn-outline-primary js-int-quote-cart-combine">Combine</button>
+                        <button type="button" class="btn btn-outline-primary js-int-quote-cart-combine">Add</button>
                         <button type="button" class="btn btn-primary js-int-quote-cart-replace">Replace</button>
                     </div>
                 </dialog>
