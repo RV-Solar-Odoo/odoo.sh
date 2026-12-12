@@ -9,6 +9,10 @@ from odoo.addons.int_victron_stock.models.victron_receipt import (
     parse_victron_packing_list,
     parse_victron_serials,
 )
+from odoo.addons.int_victron_stock.models.victron_upload import (
+    classify_victron_file,
+    order_number_in_ref,
+)
 
 PACKING = os.path.join(os.path.dirname(__file__), "fixtures", "victron_packing_list.txt")
 PACKING_SERIALS = os.path.join(os.path.dirname(__file__), "fixtures", "victron_packing_list_serials.txt")
@@ -148,6 +152,21 @@ class TestVictronReceipt(TransactionCase):
         note = "\n".join(receipt.message_ids.mapped("body"))
         self.assertIn("ZZZ999999", note)
         self.assertIn("was not validated", note)
+
+    def test_upload_finds_the_receipt_for_that_order_number(self):
+        self.assertTrue(order_number_in_ref("8829674", "8829674"))
+        self.assertFalse(order_number_in_ref("8829674", "882967"))
+        self.assertEqual(classify_victron_file(SHORT_SERIALS.encode(), "serials_8829674_26098528.csv"), "serials")
+        self.assertIsNone(classify_victron_file(b"not a victron file", "note.txt"))
+        cable = self._product("Listed cable", "ASS030530250")
+        receipt = self._receipt([(cable, 5)], "8829673")
+        self.env["ir.config_parameter"].sudo().set_param(
+            "int_victron.vendor_partner_id", str(receipt.partner_id.id),
+        )
+        found = self.env["purchase.order"]._int_receipt_for_victron_order("8829673")
+        self.assertEqual(found, receipt)
+        with self.assertRaises(UserError):
+            self.env["purchase.order"]._int_receipt_for_victron_order("882967")
 
     def test_a_different_order_number_is_refused(self):
         cable = self._product("Other cable", "ASS030530250")

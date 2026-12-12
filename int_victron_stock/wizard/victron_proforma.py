@@ -9,6 +9,8 @@ from odoo.addons.int_victron_stock.models.victron_proforma import (
     parse_victron_proforma,
     proforma_text_from_pdf,
 )
+from odoo.addons.int_victron_stock.models.victron_receipt import VictronReceiptError
+from odoo.addons.int_victron_stock.models.victron_upload import classify_victron_file
 
 MAX_PROFORMA_BYTES = 15 * 1024 * 1024
 
@@ -17,8 +19,10 @@ class VictronProformaWizard(models.TransientModel):
     _name = "int.victron.proforma.wizard"
     _description = "Upload a Victron proforma"
 
-    data_file = fields.Binary(string="Proforma PDF", required=True)
+    data_file = fields.Binary(string="Victron PDF")
     filename = fields.Char()
+    serial_file = fields.Binary(string="Serial numbers CSV")
+    serial_filename = fields.Char()
     order_number = fields.Char(string="Victron order", readonly=True)
     order_date = fields.Date(string="Order date", readonly=True)
     payment_terms = fields.Char(readonly=True)
@@ -51,6 +55,35 @@ class VictronProformaWizard(models.TransientModel):
 
     def action_read(self):
         self.ensure_one()
+        if not self.data_file and not self.serial_file:
+            raise UserError(self.env._("Choose a Victron proforma or packing list."))
+        raw = base64.b64decode(self.data_file) if self.data_file else b""
+        try:
+            kind = classify_victron_file(raw, self.filename) if raw else None
+        except (VictronProformaError, VictronReceiptError) as exc:
+            raise UserError(str(exc)) from exc
+        if kind == "proforma" and self.serial_file:
+            raise UserError(self.env._("A proforma does not use a serial file."))
+        if kind == "proforma":
+            return self._int_show_proforma()
+        files = []
+        if raw:
+            if kind is None:
+                raise UserError(self.env._("This file is not a Victron proforma or packing list."))
+            files.append((self.filename or "packing-list.pdf", raw, kind))
+        if self.serial_file:
+            serial_raw = base64.b64decode(self.serial_file)
+            try:
+                serial_kind = classify_victron_file(serial_raw, self.serial_filename or "serials.csv")
+            except VictronReceiptError as exc:
+                raise UserError(str(exc)) from exc
+            if serial_kind != "serials":
+                raise UserError(self.env._("The second file needs to be the serial number CSV."))
+            files.append((self.serial_filename or "serials.csv", serial_raw, "serials"))
+        return self.env["purchase.order"]._int_open_shipment_upload(files)
+
+    def _int_show_proforma(self):
+        self.ensure_one()
         _raw, parsed = self._int_parsed()
         self.line_ids.unlink()
         orders = self.env["purchase.order"]
@@ -81,7 +114,7 @@ class VictronProformaWizard(models.TransientModel):
         })
         return {
             "type": "ir.actions.act_window",
-            "name": self.env._("Upload Victron Proforma"),
+            "name": self.env._("Upload Victron"),
             "res_model": self._name,
             "res_id": self.id,
             "view_mode": "form",

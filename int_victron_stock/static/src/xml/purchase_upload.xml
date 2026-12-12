@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <t t-name="int_victron_stock.DocumentFileUploader" t-inherit="purchase.DocumentFileUploader" t-inherit-mode="extension">
+        <xpath expr="//button" position="replace">
+            <button type="button" class="btn btn-secondary" data-hotkey="shift+i" title="Victron proforma, packing list, or a vendor bill">
+                Upload
+            </button>
+        </xpath>
+    </t>
+</templates>

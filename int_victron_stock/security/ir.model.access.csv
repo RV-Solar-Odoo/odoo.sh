@@ -4,4 +4,6 @@ access_int_victron_feed_manager,int.victron.feed.manager,model_int_victron_feed,
 access_int_victron_proforma_wizard,int.victron.proforma.wizard,model_int_victron_proforma_wizard,purchase.group_purchase_user,1,1,1,1
 access_int_victron_proforma_wizard_line,int.victron.proforma.wizard.line,model_int_victron_proforma_wizard_line,purchase.group_purchase_user,1,1,1,1
 access_int_victron_receipt_wizard,int.victron.receipt.wizard,model_int_victron_receipt_wizard,stock.group_stock_user,1,1,1,1
+access_int_victron_receipt_wizard_purchase,int.victron.receipt.wizard.purchase,model_int_victron_receipt_wizard,purchase.group_purchase_user,1,1,1,1
 access_int_victron_receipt_wizard_line,int.victron.receipt.wizard.line,model_int_victron_receipt_wizard_line,stock.group_stock_user,1,1,1,1
+access_int_victron_receipt_wizard_line_purchase,int.victron.receipt.wizard.line.purchase,model_int_victron_receipt_wizard_line,purchase.group_purchase_user,1,1,1,1

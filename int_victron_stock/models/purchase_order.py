@@ -8,6 +8,14 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
+from .victron_proforma import VictronProformaError, proforma_text_from_pdf
+from .victron_receipt import (
+    VictronReceiptError,
+    order_number_from_filename,
+    parse_victron_packing_list,
+)
+from .victron_upload import classify_victron_file, order_number_in_ref
+
 _logger = logging.getLogger(__name__)
 
 ACTIVITY_SUMMARY = "Finish PO and send to Victron"
@@ -428,6 +436,132 @@ class PurchaseOrder(models.Model):
         )
         po._int_victron_schedule_activity(buyer)
         return po
+
+    def action_int_route_uploaded_files(self, attachment_ids):
+        """The purchase list Upload button.
+
+        A Victron proforma drafts a purchase order. A packing list, with or without
+        serials printed on it, fills the open receipt. Any other file stays a vendor bill.
+        """
+        attachments = self.env["ir.attachment"].browse(attachment_ids).exists()
+        victron = []
+        other = False
+        for attachment in attachments:
+            raw = base64.b64decode(attachment.datas or b"")
+            if len(raw) > 15 * 1024 * 1024:
+                raise UserError(self.env._("That file is too large."))
+            try:
+                kind = classify_victron_file(raw, attachment.name)
+            except (VictronProformaError, VictronReceiptError) as exc:
+                raise UserError(str(exc)) from exc
+            if kind:
+                victron.append((attachment.name, raw, kind))
+            else:
+                other = True
+        if not victron:
+            return self.action_create_invoice(attachment_ids)
+        if other:
+            raise UserError(self.env._(
+                "Upload the Victron file on its own. A vendor bill is a separate upload."
+            ))
+        return self._int_victron_upload_action(victron)
+
+    def _int_victron_upload_action(self, files):
+        """Open the preview for these already classified ``(name, raw, kind)`` files."""
+        kinds = {kind for _name, _raw, kind in files}
+        if "proforma" in kinds:
+            if kinds != {"proforma"} or len(files) != 1:
+                raise UserError(self.env._(
+                    "Upload one proforma at a time, without a packing list or serial file."
+                ))
+            name, raw, _kind = files[0]
+            wizard = self.env["int.victron.proforma.wizard"].create({
+                "data_file": base64.b64encode(raw).decode(),
+                "filename": name,
+            })
+            return wizard.action_read()
+        return self._int_open_shipment_upload(files)
+
+    def _int_open_shipment_upload(self, files):
+        packing = [item for item in files if item[2] == "packing"]
+        serials = [item for item in files if item[2] == "serials"]
+        if len(packing) > 1 or len(serials) > 1 or (not packing and not serials):
+            raise UserError(self.env._(
+                "Upload one packing list and, if the serials are not on it, one serial file."
+            ))
+        order_number = ""
+        if packing:
+            try:
+                parsed = parse_victron_packing_list(proforma_text_from_pdf(packing[0][1]))
+            except (VictronProformaError, VictronReceiptError) as exc:
+                raise UserError(str(exc)) from exc
+            order_number = parsed["order_number"]
+        else:
+            order_number, _shipment = order_number_from_filename(serials[0][0])
+            if not order_number:
+                raise UserError(self.env._(
+                    "Name the serial file with the Victron order number, like serials_8829674_26098528.csv, "
+                    "or upload the packing list with it."
+                ))
+        picking = self._int_receipt_for_victron_order(order_number)
+        values = {"picking_id": picking.id}
+        if packing:
+            values["packing_file"] = base64.b64encode(packing[0][1]).decode()
+            values["packing_filename"] = packing[0][0]
+        if serials:
+            values["serial_file"] = base64.b64encode(serials[0][1]).decode()
+            values["serial_filename"] = serials[0][0]
+        wizard = self.env["int.victron.receipt.wizard"].create(values)
+        return wizard.action_read()
+
+    def _int_receipt_for_victron_order(self, order_number):
+        vendor, _buyer = self.env["sale.order"]._int_victron_parties()
+        if not vendor:
+            raise UserError(self.env._(
+                "Set the Victron vendor under Inventory → Settings → Victron E-Order "
+                "before uploading a packing list."
+            ))
+        orders = self.search([
+            ("partner_id", "=", vendor.id),
+            ("company_id", "in", self.env.companies.ids),
+            ("state", "!=", "cancel"),
+            ("partner_ref", "ilike", order_number),
+        ]).filtered(lambda order: order_number_in_ref(order.partner_ref, order_number))
+        if not orders:
+            raise UserError(self.env._(
+                "There is no purchase order for Victron order %(number)s. Upload the proforma first.",
+                number=order_number,
+            ))
+        if len(orders) > 1:
+            names = ", ".join(orders.mapped("name"))
+            raise UserError(self.env._(
+                "More than one purchase order has Victron order %(number)s (%(orders)s).",
+                number=order_number,
+                orders=names,
+            ))
+        order = orders[0]
+        if order.state not in ("purchase", "done"):
+            raise UserError(self.env._(
+                "Confirm %(po)s first. The packing list fills the receipt, and the receipt "
+                "is created when the purchase order is confirmed.",
+                po=order.name,
+            ))
+        pickings = order.picking_ids.filtered(
+            lambda picking: picking.picking_type_code == "incoming" and picking.state not in ("done", "cancel")
+        )
+        if not pickings:
+            raise UserError(self.env._(
+                "%(po)s has no open receipt for this shipment.",
+                po=order.name,
+            ))
+        if len(pickings) > 1:
+            raise UserError(self.env._(
+                "Victron order %(number)s has more than one open receipt (%(receipts)s). "
+                "Open the receipt and upload the packing list there.",
+                number=order_number,
+                receipts=", ".join(pickings.mapped("name")),
+            ))
+        return pickings
 
 
 class PurchaseOrderLine(models.Model):
