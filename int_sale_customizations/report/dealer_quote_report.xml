@@ -60,17 +60,12 @@
                 <table class="table-borderless" style="width: 100%; border-collapse: collapse; margin-bottom: 28px;">
                     <tr>
                         <td style="width: 58%; vertical-align: top; padding: 0;">
-                            <table class="table-borderless" style="border-collapse: collapse;">
-                                <tr>
-                                    <td t-if="dealer.image_1920" style="vertical-align: middle; padding: 0 14px 0 0;">
-                                        <img t-att-src="image_data_uri(dealer.image_512)" alt="" style="max-height: 64px; max-width: 200px;"/>
-                                    </td>
-                                    <td style="vertical-align: middle; padding: 0;">
-                                        <div style="font-size: 20px; font-weight: bold; letter-spacing: -0.2px;" t-out="dealer.name"/>
-                                        <div t-if="dealer.int_quote_subheading" style="font-size: 10.5px; letter-spacing: 0.5px; text-transform: uppercase; color: #6b7080;" t-out="dealer.int_quote_subheading"/>
-                                    </td>
-                                </tr>
-                            </table>
+                            <!-- Logo on top, the company name under it. -->
+                            <div t-if="dealer.image_1920" style="margin-bottom: 8px;">
+                                <img t-att-src="image_data_uri(dealer.image_512)" alt="" style="max-height: 64px; max-width: 200px;"/>
+                            </div>
+                            <div style="font-size: 20px; font-weight: bold; letter-spacing: -0.2px;" t-out="dealer.name"/>
+                            <div t-if="dealer.int_quote_subheading" style="font-size: 10.5px; letter-spacing: 0.5px; text-transform: uppercase; color: #6b7080;" t-out="dealer.int_quote_subheading"/>
                         </td>
                         <td style="width: 42%; vertical-align: top; text-align: right; padding: 0;">
                             <div t-att-style="'font-size: 10.5px; font-weight: bold; letter-spacing: 1.7px; color: %s;' % accent_text">QUOTE</div>
