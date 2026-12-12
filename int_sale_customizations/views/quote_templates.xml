@@ -516,7 +516,7 @@
 
                     <div class="o_int_quote_exports d-sm-none">
                         <a class="btn btn-outline-primary js-int-quote-pdf" data-int-pdf="print" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf" target="_blank" rel="noopener"><i class="fa fa-print" aria-hidden="true"/> Print</a>
-                        <a class="btn btn-primary js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
+                        <a class="btn btn-outline-primary js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
                     </div>
 
                     <!-- Sticky action bar. Save sits at the right. -->
@@ -527,7 +527,7 @@
                         </div>
                         <div class="o_int_quote_bar_actions">
                             <a class="btn btn-outline-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="print" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf" target="_blank" rel="noopener"><i class="fa fa-print" aria-hidden="true"/> Print</a>
-                            <a class="btn btn-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
+                            <a class="btn btn-outline-primary d-none d-sm-inline-flex js-int-quote-pdf" data-int-pdf="download" t-attf-href="/my/customer-quotes/{{ quote.id }}/pdf?download=1"><i class="fa fa-download" aria-hidden="true"/> Download PDF</a>
                             <button t-if="request.env.user.int_portal_can('place_orders')" type="button" class="btn btn-outline-primary js-int-quote-cart">Add to cart</button>
                             <!-- Blue Save while there are changes; grey Saved with a check once stored. -->
                             <button type="submit" class="btn btn-primary js-int-quote-save is-saved" disabled="disabled"><i class="fa fa-check" aria-hidden="true"/> <span class="js-int-quote-save-label">Saved</span></button>

@@ -606,17 +606,21 @@ $int-q-field: #c9d6ea;
         }
     }
 
-    // Nothing to save: grey outline, check mark, no hover.
+    // Nothing to save: a quiet "Saved" with a green check in the button's place,
+    // same width so the bar does not shift when it turns back into Save.
     .js-int-quote-save.is-saved,
     .js-int-quote-save.is-saved:disabled {
-        background: $int-q-soft;
-        border-color: $int-q-line;
+        background: transparent;
+        border-color: transparent;
+        box-shadow: none;
         color: $int-q-muted;
+        font-weight: 500;
         opacity: 1;
         cursor: default;
 
         .fa-check {
             display: inline-block;
+            color: #2e8540;
         }
     }
 }
