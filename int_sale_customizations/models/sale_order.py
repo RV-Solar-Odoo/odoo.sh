@@ -1,6 +1,7 @@
 import csv
 import io
 import logging
+import os
 from datetime import datetime, timedelta
 
 from odoo import _, api, fields, models
@@ -877,7 +878,13 @@ class SaleOrder(models.Model):
         return po_number, self._int_po_public_lines(lines)
 
     def _int_po_anthropic_key(self):
-        return (self.env["ir.config_parameter"].sudo().get_param("int_sale.anthropic_api_key") or "").strip()
+        """The AI settings key, then the website purchase-order key."""
+        params = self.env["ir.config_parameter"].sudo()
+        for name in ("ai.anthropic_key", "int_sale.anthropic_api_key"):
+            value = (params.get_param(name) or "").strip()
+            if value:
+                return value
+        return (os.getenv("ODOO_AI_ANTHROPIC_TOKEN") or "").strip()
 
     def _int_po_claude_blocks(self, raw, filename):
         """File blocks for a PDF or photo, or the cells of a spreadsheet."""

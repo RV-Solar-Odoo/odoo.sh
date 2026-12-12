@@ -1,18 +1,15 @@
 import base64
+import json
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
-from odoo.addons.int_victron_stock.models.victron_proforma import (
-    VictronProformaError,
-    proforma_text_from_pdf,
-)
+from odoo.addons.int_victron_stock.models.victron_proforma import VictronProformaError
 from odoo.addons.int_victron_stock.models.victron_receipt import (
     VictronReceiptError,
     order_number_from_filename,
     merge_victron_serials,
-    parse_victron_packing_list,
     parse_victron_serials,
 )
 
@@ -35,6 +32,7 @@ class VictronReceiptWizard(models.TransientModel):
     order_number = fields.Char(string="Victron order", readonly=True)
     shipment_number = fields.Char(string="Shipment", readonly=True)
     line_ids = fields.One2many("int.victron.receipt.wizard.line", "wizard_id")
+    parsed_payload = fields.Text(copy=False)
     missing_count = fields.Integer(compute="_compute_missing_count")
     receipt_product_ids = fields.Many2many(
         "product.product",
@@ -78,6 +76,8 @@ class VictronReceiptWizard(models.TransientModel):
 
     def _int_read_files(self):
         self.ensure_one()
+        if self.parsed_payload and self.env.context.get("int_victron_use_cache"):
+            return self._int_cached_read()
         packing = None
         serials = None
         files = []
@@ -90,7 +90,9 @@ class VictronReceiptWizard(models.TransientModel):
             if not raw.startswith(b"%PDF"):
                 raise UserError(self.env._("The packing list needs to be the PDF from Victron."))
             try:
-                packing = parse_victron_packing_list(proforma_text_from_pdf(raw))
+                packing = self.env["purchase.order"]._int_read_victron_packing_pdf(
+                    raw, self.packing_filename,
+                )
             except (VictronReceiptError, VictronProformaError) as exc:
                 raise UserError(str(exc)) from exc
             files.append((self.packing_filename or "packing-list.pdf", raw, "application/pdf"))
@@ -125,7 +127,27 @@ class VictronReceiptWizard(models.TransientModel):
                 "shipped_via": "",
                 "lines": [],
             }
+        self.parsed_payload = json.dumps({"packing": packing, "serials": serials}, default=str)
         return packing, serials, files
+
+    def _int_cached_read(self):
+        """The preview already read this file. Fill the receipt from that JSON."""
+        self.ensure_one()
+        saved = json.loads(self.parsed_payload)
+        files = []
+        if self.packing_file:
+            files.append((
+                self.packing_filename or "packing-list.pdf",
+                base64.b64decode(self.packing_file),
+                "application/pdf",
+            ))
+        if self.serial_file:
+            files.append((
+                self.serial_filename or "serials.csv",
+                base64.b64decode(self.serial_file),
+                "text/csv",
+            ))
+        return saved.get("packing"), saved.get("serials"), files
 
     def _int_preview_lines(self, packing, serials):
         packing_lines = {line["sku"]: line for line in (packing or {}).get("lines") or []}
@@ -178,7 +200,7 @@ class VictronReceiptWizard(models.TransientModel):
 
     def action_apply(self):
         self.ensure_one()
-        packing, serials, files = self._int_read_files()
+        packing, serials, files = self.with_context(int_victron_use_cache=True)._int_read_files()
         self.picking_id._int_apply_victron_shipment(
             packing, serials, files, products=self._int_line_products(),
         )

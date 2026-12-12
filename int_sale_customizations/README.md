@@ -50,7 +50,7 @@ Depends on Victron Stock (backorder lines) and Shippo Customizations (shipping q
 
 ## Purchase order upload
 
-Upload a PO reviews the lines before anything is added to the cart. With an Anthropic API key in Settings → Website (`int_sale.anthropic_api_key`), the file is read by Claude Haiku 5.5 (`claude-haiku-5-5`). The model returns a PO number and lines (`sku`, `qty`, `description`). Those lines are matched to the catalog the same way as a spreadsheet, and the dealer still confirms them. A PDF or a photo is sent as the file. A spreadsheet is sent as its cell text. If the key is empty, or Claude returns nothing, the built-in reader is used. A scanned PDF that neither can read still goes to the salesperson.
+Upload a PO reviews the lines before anything is added to the cart. With an Anthropic API key in AI → Settings (`ai.anthropic_key`) or Settings → Website (`int_sale.anthropic_api_key`), the file is read by Claude Haiku 5.5 (`claude-haiku-5-5`). The model returns a PO number and lines (`sku`, `qty`, `description`). Those lines are matched to the catalog the same way as a spreadsheet, and the dealer still confirms them. A PDF or a photo is sent as the file. A spreadsheet is sent as its cell text. If the key is empty, or Claude returns nothing, the built-in reader is used. A scanned PDF that neither can read still goes to the salesperson.
 
 ## Dealer Prices on products
 

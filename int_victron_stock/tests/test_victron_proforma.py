@@ -1,10 +1,17 @@
+import json
 import os
 from datetime import date
+from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.int_victron_stock.models.victron_claude import (
+    VictronReadError,
+    order_from_payload,
+    packing_from_payload,
+)
 from odoo.addons.int_victron_stock.models.victron_proforma import (
     VictronProformaError,
     parse_victron_proforma,
@@ -195,3 +202,85 @@ class TestVictronProforma(TransactionCase):
             1 MISSING999 Unknown widget India 8504.40.95-80 5,00 5,000 5,00 2 USD
             99,00
             """)
+
+    def test_claude_json_fills_a_victron_purchase_and_a_packing_list(self):
+        parsed = order_from_payload({
+            "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": json.dumps({
+                "order_number": "Order 8829673",
+                "invoice_number": "26097879",
+                "order_date": "2026-12-08",
+                "payment_terms": "100 % Prepayment",
+                "ship_terms": "DDP",
+                "your_order": "LPM-Mike",
+                "lines": [
+                    {"nbr": 1, "sku": "ASS 030530250", "name": "VE.Direct Cable 5m", "qty": 5, "price": "13,000", "amount": "65,00"},
+                    {"nbr": 2, "sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 10, "price": "196,000", "amount": "1.960,00"},
+                ],
+            })}],
+        })
+        self.assertEqual(parsed["document"], "invoice")
+        self.assertEqual(parsed["order_number"], "8829673")
+        self.assertEqual(parsed["invoice_number"], "26097879")
+        self.assertEqual(parsed["your_order"], "LPM-Mike")
+        self.assertEqual(parsed["order_date"], date(2026, 12, 8))
+        self.assertEqual(parsed["lines"][0]["sku"], "ASS030530250")
+        self.assertEqual(parsed["lines"][0]["price"], 13.0)
+        self.assertEqual(parsed["lines"][0]["amount"], 65.0)
+        self.assertEqual(parsed["lines"][1]["amount"], 1960.0)
+        packing = packing_from_payload({
+            "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": json.dumps({
+                "order_number": "8829674/26098528",
+                "shipment_number": "26098528",
+                "shipped_via": "Estes",
+                "lines": [{
+                    "sku": "BPP900451100",
+                    "name": "Cerbo GX",
+                    "qty": 2,
+                    "pallet": "56565",
+                    "serials": ["hq1", "HQ1", "HQ2"],
+                }],
+            })}],
+        })
+        self.assertEqual(packing["order_number"], "8829674")
+        self.assertEqual(packing["shipment_number"], "26098528")
+        self.assertEqual(packing["lines"][0]["serials"], ["HQ1", "HQ2"])
+        self.assertEqual(packing["serials"]["by_sku"]["BPP900451100"][0]["vrm"], "")
+        with self.assertRaises(VictronReadError):
+            order_from_payload({"stop_reason": "max_tokens", "content": []})
+
+    def test_claude_reads_the_purchase_pdf_when_the_key_is_set(self):
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("ai.anthropic_key", "sk-victron")
+        expected = order_from_payload({
+            "stop_reason": "end_turn",
+            "content": [{"type": "text", "text": json.dumps({
+                "order_number": "8829673",
+                "invoice_number": "",
+                "order_date": "2026-12-08",
+                "payment_terms": "",
+                "ship_terms": "DDP",
+                "your_order": "",
+                "lines": [{
+                    "nbr": 1, "sku": "BPP900450130", "name": "Cerbo GX MK3",
+                    "qty": 2, "price": 176.4, "amount": 352.8,
+                }],
+            })}],
+        })
+
+        def fake(raw, filename, key, poster=None):
+            self.assertEqual(key, "sk-victron")
+            self.assertNotIn("sk-victron", raw.decode("latin1", errors="replace"))
+            return expected
+
+        with patch("odoo.addons.int_victron_stock.models.purchase_order.read_victron_order", fake):
+            parsed = self.env["purchase.order"]._int_read_victron_purchase_pdf(b"%PDF-1.4", "order.pdf")
+        self.assertEqual(parsed["lines"][0]["sku"], "BPP900450130")
+        self.assertEqual(parsed["lines"][0]["date"], date(2026, 12, 8))
+        params.set_param("ai.anthropic_key", "")
+        params.set_param("int_sale.anthropic_api_key", "")
+        with patch.dict("os.environ", {"ODOO_AI_ANTHROPIC_TOKEN": ""}):
+            with patch("odoo.addons.int_victron_stock.models.purchase_order.read_victron_order", fake):
+                with self.assertRaises(VictronProformaError):
+                    self.env["purchase.order"]._int_read_victron_purchase_pdf(b"not-a-pdf", "note.pdf")

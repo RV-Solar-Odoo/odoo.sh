@@ -31,10 +31,18 @@ def classify_victron_file(raw, filename=""):
             return None
         lowered = text.lower()
         if "order nbr" in lowered or "articlenumber" in lowered or "article number" in lowered:
-            parse_victron_proforma(text)
+            # A layout the built-in reader cannot parse is still a Victron purchase
+            # document. Claude reads the PDF in the wizard.
+            try:
+                parse_victron_proforma(text)
+            except VictronProformaError:
+                pass
             return "proforma"
         if "packing slip" in lowered or ("ref. number" in lowered and "shipped via" in lowered):
-            parse_victron_packing_list(text)
+            try:
+                parse_victron_packing_list(text)
+            except VictronReceiptError:
+                pass
             return "packing"
         return None
     if not filename.lower().endswith(".csv") and b"," not in raw[:800]:

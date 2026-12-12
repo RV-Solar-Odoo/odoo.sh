@@ -559,13 +559,16 @@ class TestPortalOrders(TransactionCase):
 
     def test_claude_is_skipped_without_a_key_and_after_a_failure(self):
         SaleOrder = self.env["sale.order"]
-        self.env["ir.config_parameter"].sudo().set_param("int_sale.anthropic_api_key", "")
+        params = self.env["ir.config_parameter"].sudo()
+        params.set_param("ai.anthropic_key", "")
+        params.set_param("int_sale.anthropic_api_key", "")
 
         def explode(*args, **kwargs):
             raise AssertionError("Claude was called")
 
-        with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", explode):
-            self.assertIsNone(SaleOrder._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False))
+        with patch.dict("os.environ", {"ODOO_AI_ANTHROPIC_TOKEN": ""}):
+            with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", explode):
+                self.assertIsNone(SaleOrder._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False))
         self.env["ir.config_parameter"].sudo().set_param("int_sale.anthropic_api_key", "sk-test")
 
         def fail(*args, **kwargs):
@@ -573,6 +576,8 @@ class TestPortalOrders(TransactionCase):
 
         with patch("odoo.addons.int_sale_customizations.models.sale_order.read_purchase_order", fail):
             self.assertIsNone(SaleOrder._int_po_from_claude(b"%PDF-1.4", "Order.pdf", False))
+        params.set_param("ai.anthropic_key", "sk-ai")
+        self.assertEqual(SaleOrder._int_po_anthropic_key(), "sk-ai")
         blocks = SaleOrder._int_po_claude_blocks(b"SKU,Qty\nINT-PORTAL-SVC,2\n", "order.csv")
         self.assertEqual(blocks[0]["type"], "text")
         self.assertIn("INT-PORTAL-SVC", blocks[0]["text"])

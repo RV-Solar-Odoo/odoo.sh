@@ -1,14 +1,12 @@
 import base64
+import json
+from datetime import date, datetime
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
-from odoo.addons.int_victron_stock.models.victron_proforma import (
-    VictronProformaError,
-    parse_victron_proforma,
-    proforma_text_from_pdf,
-)
+from odoo.addons.int_victron_stock.models.victron_proforma import VictronProformaError
 from odoo.addons.int_victron_stock.models.victron_receipt import VictronReceiptError
 from odoo.addons.int_victron_stock.models.victron_upload import classify_victron_file
 
@@ -30,6 +28,7 @@ class VictronProformaWizard(models.TransientModel):
     stated_total = fields.Monetary(string="Total", readonly=True, currency_field="currency_id")
     currency_id = fields.Many2one("res.currency", default=lambda self: self.env.company.currency_id)
     line_ids = fields.One2many("int.victron.proforma.wizard.line", "wizard_id")
+    parsed_payload = fields.Text(copy=False)
     unmatched_count = fields.Integer(compute="_compute_unmatched_count")
 
     @api.depends("line_ids.product_id")
@@ -46,11 +45,13 @@ class VictronProformaWizard(models.TransientModel):
             raise UserError(self.env._("That file is too large."))
         if not raw.startswith(b"%PDF"):
             raise UserError(self.env._("Upload the Victron proforma as a PDF."))
+        if self.parsed_payload and self.env.context.get("int_victron_use_cache"):
+            return raw, _order_from_cache(self.parsed_payload)
         try:
-            text = proforma_text_from_pdf(raw)
-            parsed = parse_victron_proforma(text)
+            parsed = self.env["purchase.order"]._int_read_victron_purchase_pdf(raw, self.filename)
         except VictronProformaError as exc:
             raise UserError(str(exc)) from exc
+        self.parsed_payload = _cache_order(parsed)
         return raw, parsed
 
     def action_read(self):
@@ -124,7 +125,7 @@ class VictronProformaWizard(models.TransientModel):
 
     def action_create(self):
         self.ensure_one()
-        raw, parsed = self._int_parsed()
+        raw, parsed = self.with_context(int_victron_use_cache=True)._int_parsed()
         po = self.env["purchase.order"]._int_create_from_victron_proforma(
             parsed, self.filename, raw,
         )
@@ -137,6 +138,34 @@ class VictronProformaWizard(models.TransientModel):
             "views": [(False, "form")],
             "target": "current",
         }
+
+
+def _cache_order(parsed):
+    def convert(value):
+        if isinstance(value, (date, datetime)):
+            return value.isoformat()
+        if isinstance(value, dict):
+            return {key: convert(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [convert(item) for item in value]
+        return value
+
+    return json.dumps(convert(parsed))
+
+
+def _order_from_cache(payload):
+    data = json.loads(payload)
+
+    def restore(value, key=""):
+        if key in {"order_date", "date"} and isinstance(value, str) and len(value) >= 10:
+            return date.fromisoformat(value[:10])
+        if isinstance(value, dict):
+            return {item_key: restore(item, item_key) for item_key, item in value.items()}
+        if isinstance(value, list):
+            return [restore(item) for item in value]
+        return value
+
+    return restore(data)
 
 
 class VictronProformaWizardLine(models.TransientModel):

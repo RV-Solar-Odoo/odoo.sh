@@ -1,5 +1,6 @@
 import base64
 import logging
+import os
 from datetime import datetime, time
 
 from markupsafe import Markup, escape
@@ -8,7 +9,8 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
-from .victron_proforma import VictronProformaError, proforma_text_from_pdf
+from .victron_claude import VictronReadError, read_victron_order, read_victron_packing
+from .victron_proforma import VictronProformaError, parse_victron_proforma, proforma_text_from_pdf
 from .victron_receipt import (
     VictronReceiptError,
     order_number_from_filename,
@@ -313,6 +315,44 @@ class PurchaseOrder(models.Model):
             (draft_orders - empty)._int_victron_schedule_activity(_buyer)
 
     @api.model
+    def _int_victron_anthropic_key(self):
+        """The Anthropic key from AI settings, then the website purchase-order key."""
+        params = self.env["ir.config_parameter"].sudo()
+        for name in ("ai.anthropic_key", "int_sale.anthropic_api_key"):
+            value = (params.get_param(name) or "").strip()
+            if value:
+                return value
+        return (os.getenv("ODOO_AI_ANTHROPIC_TOKEN") or "").strip()
+
+    @api.model
+    def _int_read_victron_purchase_pdf(self, raw, filename):
+        """Claude reads the PDF. The built-in reader is used when that is not available."""
+        key = self._int_victron_anthropic_key()
+        if key:
+            try:
+                parsed = read_victron_order(raw, filename, key)
+            except VictronReadError as exc:
+                _logger.warning("Victron purchase PDF was not read by Claude (%s).", exc)
+            else:
+                if parsed.get("order_number") and parsed.get("lines"):
+                    return parsed
+        return parse_victron_proforma(proforma_text_from_pdf(raw))
+
+    @api.model
+    def _int_read_victron_packing_pdf(self, raw, filename):
+        """Claude reads the packing list. The serial CSV is never sent."""
+        key = self._int_victron_anthropic_key()
+        if key:
+            try:
+                parsed = read_victron_packing(raw, filename, key)
+            except VictronReadError as exc:
+                _logger.warning("Victron packing list was not read by Claude (%s).", exc)
+            else:
+                if parsed.get("order_number") and parsed.get("lines"):
+                    return parsed
+        return parse_victron_packing_list(proforma_text_from_pdf(raw))
+
+    @api.model
     def _int_product_for_victron_sku(self, sku):
         """The one product with this Victron part number, or an empty record."""
         sku = (sku or "").strip()
@@ -515,8 +555,11 @@ class PurchaseOrder(models.Model):
         if packing:
             try:
                 parsed = parse_victron_packing_list(proforma_text_from_pdf(packing[0][1]))
-            except (VictronProformaError, VictronReceiptError) as exc:
-                raise UserError(str(exc)) from exc
+            except (VictronProformaError, VictronReceiptError):
+                try:
+                    parsed = self._int_read_victron_packing_pdf(packing[0][1], packing[0][0])
+                except (VictronProformaError, VictronReceiptError) as exc:
+                    raise UserError(str(exc)) from exc
             order_number = parsed["order_number"]
         else:
             order_number, _shipment = order_number_from_filename(serials[0][0])
