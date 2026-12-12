@@ -10,8 +10,16 @@ import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 
 // Barcode is a full-screen app with no navbar, so the icon is patched into
-// that screen. Sales and Inventory use the navbar.
-const SOP_NAVBAR_APPS = new Set(["sale.sale_menu_root", "stock.menu_stock_root"]);
+// that screen. The other apps use the navbar.
+const SOP_NAVBAR_APPS = new Set([
+    "sale.sale_menu_root",
+    "stock.menu_stock_root",
+    "crm.crm_menu_root",
+    "purchase.menu_purchase_root",
+    "helpdesk.menu_helpdesk_root",
+    "accountant.menu_accounting",
+    "account.menu_finance",
+]);
 
 export class SopHelpMenu extends Component {
     static template = "int_documents_customizations.SopHelpMenu";

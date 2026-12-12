@@ -32,6 +32,42 @@ SOPS = (
         "sequence": 20,
         "apps": "stock.menu_stock_root,stock_barcode.stock_barcode_menu",
     },
+    {
+        "key": "dealer_onboarding",
+        "filename": "Dealer onboarding.pdf",
+        "sequence": 10,
+        "apps": "crm.crm_menu_root",
+    },
+    {
+        "key": "purchase_orders",
+        "filename": "Purchase orders.pdf",
+        "sequence": 30,
+        "apps": "purchase.menu_purchase_root,stock.menu_stock_root",
+    },
+    {
+        "key": "new_products",
+        "filename": "New products.pdf",
+        "sequence": 35,
+        "apps": "stock.menu_stock_root,purchase.menu_purchase_root,sale.sale_menu_root",
+    },
+    {
+        "key": "helpdesk_tickets",
+        "filename": "Helpdesk tickets.pdf",
+        "sequence": 10,
+        "apps": "helpdesk.menu_helpdesk_root",
+    },
+    {
+        "key": "returns",
+        "filename": "Returns.pdf",
+        "sequence": 50,
+        "apps": "helpdesk.menu_helpdesk_root,stock.menu_stock_root",
+    },
+    {
+        "key": "accounting",
+        "filename": "Accounting.pdf",
+        "sequence": 10,
+        "apps": "accountant.menu_accounting,account.menu_finance",
+    },
 )
 
 
