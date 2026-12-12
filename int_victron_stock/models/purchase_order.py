@@ -1,6 +1,12 @@
+import base64
 import logging
+from datetime import datetime, time
+
+from markupsafe import Markup, escape
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.fields import Command
 
 _logger = logging.getLogger(__name__)
 
@@ -297,6 +303,131 @@ class PurchaseOrder(models.Model):
         if draft_orders - empty:
             _buyer = draft_orders.user_id[:1]
             (draft_orders - empty)._int_victron_schedule_activity(_buyer)
+
+    @api.model
+    def _int_product_for_victron_sku(self, sku):
+        """The one product with this Victron part number, or an empty record."""
+        sku = (sku or "").strip()
+        if not sku:
+            return self.env["product.product"]
+        products = self.env["product.product"].search([
+            "|",
+            ("product_tmpl_id.victron_sku", "=ilike", sku),
+            ("default_code", "=ilike", sku),
+        ])
+        key = sku.upper()
+        exact = products.filtered(
+            lambda product: (product.product_tmpl_id.victron_sku or "").strip().upper() == key
+            or (product.default_code or "").strip().upper() == key
+        )
+        if len(exact) == 1:
+            return exact
+        if len(products) == 1:
+            return products
+        return self.env["product.product"]
+
+    @api.model
+    def _int_create_from_victron_proforma(self, parsed, filename, raw):
+        """Draft a purchase order from a parsed Victron proforma. Nothing is sent."""
+        vendor, buyer = self.env["sale.order"]._int_victron_parties()
+        if not vendor:
+            raise UserError(self.env._(
+                "Set the Victron vendor under Inventory → Settings → Victron E-Order "
+                "before uploading a proforma."
+            ))
+        company = self.env.company
+        order_number = parsed["order_number"]
+        existing = self.search([
+            ("partner_id", "=", vendor.id),
+            ("partner_ref", "=", order_number),
+            ("company_id", "=", company.id),
+            ("state", "!=", "cancel"),
+        ], limit=1)
+        if existing:
+            raise UserError(self.env._(
+                "Victron order %(number)s is already %(po)s.",
+                number=order_number,
+                po=existing.name,
+            ))
+        matched = []
+        unmatched = []
+        for item in parsed["lines"]:
+            product = self._int_product_for_victron_sku(item["sku"])
+            if product:
+                matched.append((item, product))
+            else:
+                unmatched.append(item)
+        if not matched:
+            raise UserError(self.env._(
+                "None of the part numbers on Victron order %(number)s are products in Odoo.",
+                number=order_number,
+            ))
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", company.id)], limit=1)
+        order_day = parsed["order_date"] or fields.Date.context_today(self)
+        values = {
+            "partner_id": vendor.id,
+            "company_id": company.id,
+            "partner_ref": order_number,
+            "origin": "Victron %s" % order_number,
+            "date_order": datetime.combine(order_day, time(12, 0)),
+            "user_id": buyer.id if buyer else self.env.user.id,
+        }
+        if warehouse and warehouse.in_type_id:
+            values["picking_type_id"] = warehouse.in_type_id.id
+        po = self.with_company(company).create(values)
+        lines = self.env["purchase.order.line"].with_company(company).with_context(import_file=True)
+        for item, product in matched:
+            lines.create({
+                "order_id": po.id,
+                "product_id": product.id,
+                "name": item["name"],
+                "product_qty": item["qty"],
+                "product_uom_id": product.uom_id.id,
+                "price_unit": item["price"],
+                "date_planned": datetime.combine(item["date"], time(12, 0)),
+                "tax_ids": [Command.clear()],
+            })
+        if raw:
+            attachment = self.env["ir.attachment"].create({
+                "name": filename or "Victron %s.pdf" % order_number,
+                "datas": base64.b64encode(raw).decode(),
+                "res_model": "purchase.order",
+                "res_id": po.id,
+                "mimetype": "application/pdf",
+            })
+        else:
+            attachment = self.env["ir.attachment"]
+        bits = [self.env._(
+            "Imported from Victron proforma %(number)s. Nothing has been sent to Victron.",
+            number=order_number,
+        )]
+        if parsed.get("payment_terms"):
+            bits.append(self.env._("Payment terms: %s.", parsed["payment_terms"]))
+        if parsed.get("ship_terms"):
+            bits.append(self.env._("Ship terms: %s.", parsed["ship_terms"]))
+        body = Markup("<p>%s</p>") % Markup(" ").join(escape(bit) for bit in bits)
+        if unmatched:
+            items = Markup("").join(
+                Markup("<li>%s — %s, qty %s at %s</li>") % (
+                    escape(item["sku"]), escape(item["name"]), item["qty"], item["price"],
+                )
+                for item in unmatched
+            )
+            body += Markup(
+                "<p>%s</p><ul>%s</ul>"
+            ) % (
+                escape(self.env._(
+                    "These lines are not products in Odoo, so they were left off this purchase order:"
+                )),
+                items,
+            )
+        po.message_post(
+            body=body,
+            attachment_ids=attachment.ids,
+            subtype_xmlid="mail.mt_note",
+        )
+        po._int_victron_schedule_activity(buyer)
+        return po
 
 
 class PurchaseOrderLine(models.Model):

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="victron_proforma_wizard_form" model="ir.ui.view">
+        <field name="name">int.victron.proforma.wizard.form</field>
+        <field name="model">int.victron.proforma.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Upload Victron Proforma">
+                <group invisible="line_ids">
+                    <field name="data_file" filename="filename"/>
+                    <field name="filename" invisible="1"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="line_ids">
+                    Upload the Victron proforma PDF. This drafts a purchase order for the Victron vendor. Nothing is sent to Victron.
+                </div>
+                <group invisible="not order_number">
+                    <group>
+                        <field name="order_number"/>
+                        <field name="order_date"/>
+                        <field name="payment_terms"/>
+                        <field name="ship_terms"/>
+                    </group>
+                    <group>
+                        <field name="stated_total"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="unmatched_count" invisible="1"/>
+                    </group>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not unmatched_count">
+                    Lines in red are not products in Odoo. They stay off the purchase order and are listed on it. The order fee needs a product before it can be a line.
+                </div>
+                <field name="line_ids" invisible="not line_ids" readonly="1">
+                    <list decoration-danger="not product_id" create="false" delete="false" edit="false">
+                        <field name="nbr"/>
+                        <field name="sku"/>
+                        <field name="name"/>
+                        <field name="quantity"/>
+                        <field name="price_unit"/>
+                        <field name="date_planned"/>
+                        <field name="amount"/>
+                        <field name="product_id"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_read" type="object" string="Read Proforma" class="btn-primary" invisible="line_ids"/>
+                    <button name="action_create" type="object" string="Create Purchase Order" class="btn-primary" invisible="not line_ids"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_int_victron_proforma" model="ir.actions.act_window">
+        <field name="name">Upload Victron Proforma</field>
+        <field name="res_model">int.victron.proforma.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="purchase_order_kpis_tree_victron_proforma" model="ir.ui.view">
+        <field name="name">purchase.order.list.victron.proforma</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/header" position="inside">
+                <button name="%(action_int_victron_proforma)d" type="action" string="Upload Victron Proforma" display="always" groups="purchase.group_purchase_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_tree_victron_proforma" model="ir.ui.view">
+        <field name="name">purchase.order.view.list.victron.proforma</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/header" position="inside">
+                <button name="%(action_int_victron_proforma)d" type="action" string="Upload Victron Proforma" display="always" groups="purchase.group_purchase_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <menuitem id="menu_int_victron_proforma"
+              name="Upload Victron Proforma"
+              parent="purchase.menu_procurement_management"
+              action="action_int_victron_proforma"
+              sequence="20"
+              groups="purchase.group_purchase_user"/>
+</odoo>

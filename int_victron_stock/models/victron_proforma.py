@@ -1,0 +1,276 @@
+"""Read a Victron proforma invoice into order lines.
+
+Victron's PDF is a proforma, not a spreadsheet. Each product row is a line
+number, a quantity, a part number, a description, a unit price, a planned
+date, and an amount. Descriptions wrap onto the next line. Page headers,
+the bank block, and the running Transport figure are not products.
+"""
+
+import io
+import re
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+
+LINE_START = re.compile(
+    r"^(?P<nbr>\d+)\s+(?P<qty>\d+\.\d+)\s+(?P<sku>[A-Z][A-Z0-9]{2,})\b\s*(?P<rest>.*)$"
+)
+PRICE_TAIL = re.compile(
+    r"(?P<price>\d+\.\d{3})\s+(?P<planned>\d{2}/\d{2}/\d{2})\s+(?P<amount>[\d,]+\.\d{2})\s+USD\s*$"
+)
+ORDER_NUMBER = re.compile(r"Order Nbr\.\s*(\d+)")
+ORDER_DATE = re.compile(r"Order Date\s*(\d{2}/\d{2}/\d{2})")
+PAYMENT_TERMS = re.compile(r"Payment Terms\s+(.+?)\s*:")
+SHIP_TERMS = re.compile(r"Ship Terms\s+(\S+)")
+STATED_TOTAL = re.compile(r"TOTAL AMOUNT\s*([\d,]+\.\d{2})")
+BARE_AMOUNT = re.compile(r"^[\d,]+\.\d{2}$")
+
+# Repeated on every page, and the bank block under the grid. None of these
+# are product descriptions, including when a wrapped description crosses a page.
+HEADER_PREFIXES = (
+    "proforma",
+    "invoice address",
+    "delivery address",
+    "payment terms",
+    "customer nbr",
+    "order nbr",
+    "order date",
+    "po nbr",
+    "your vat",
+    "our vat",
+    "your ref",
+    "price planned",
+    "nbr.",
+    "nbr ",
+    "bank:",
+    "account number",
+    "aba",
+    "swift:",
+    "for the benefit",
+    "pagnr",
+    "rv solar",
+    "united states",
+    "phone:",
+    "fax:",
+    "www.",
+    "victron energy",
+    "hurricane",
+    "thomaston",
+    "335 s",
+    "c/o ",
+    "t +",
+    "-- ",
+    "total for goods",
+    "total amount",
+)
+
+
+class VictronProformaError(ValueError):
+    """The PDF is not a Victron proforma we can turn into a purchase order."""
+
+
+def _money(value):
+    return Decimal(str(value).replace(",", "")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _us_date(value):
+    month, day, year = (int(part) for part in value.split("/"))
+    if year < 100:
+        year += 2000
+    return date(year, month, day)
+
+
+def _is_noise(line):
+    lowered = line.lower()
+    if lowered in {"transport", "usd", ":"}:
+        return True
+    if BARE_AMOUNT.match(line):
+        return True
+    return lowered.startswith(HEADER_PREFIXES)
+
+
+def _line_amount(qty, price):
+    return (Decimal(str(qty)) * Decimal(str(price))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def parse_victron_proforma(text):
+    """Return the order header and one dict per product row.
+
+    Raises VictronProformaError when the rows do not add up to the total
+    printed on the proforma, so a scrambled PDF is not turned into a PO.
+    """
+    order_number = ""
+    order_date = None
+    payment_terms = ""
+    ship_terms = ""
+    stated_total = None
+    lines = []
+    pending = None
+
+    def finish(item, tail, extra=""):
+        description = " ".join(part for part in item["description"] if part).strip()
+        if extra:
+            description = f"{description} {extra}".strip()
+        qty = item["qty"]
+        price = Decimal(tail.group("price"))
+        amount = _money(tail.group("amount"))
+        if _line_amount(qty, price) != amount:
+            raise VictronProformaError(
+                f"Line {item['nbr']} ({item['sku']}) does not add up: "
+                f"{qty} × {price} is not {amount}."
+            )
+        lines.append({
+            "nbr": item["nbr"],
+            "qty": qty,
+            "sku": item["sku"],
+            "name": description or item["sku"],
+            "price": float(price),
+            "date": _us_date(tail.group("planned")),
+            "amount": float(amount),
+        })
+
+    for raw in (text or "").splitlines():
+        line = " ".join(raw.split())
+        if not line:
+            continue
+        if not order_number:
+            found = ORDER_NUMBER.search(line)
+            if found:
+                order_number = found.group(1)
+        if order_date is None:
+            found = ORDER_DATE.search(line)
+            if found:
+                order_date = _us_date(found.group(1))
+        if not payment_terms:
+            found = PAYMENT_TERMS.search(line)
+            if found:
+                payment_terms = found.group(1).strip()
+        if not ship_terms:
+            found = SHIP_TERMS.search(line)
+            if found:
+                ship_terms = found.group(1).strip()
+        if stated_total is None and line.upper().startswith("TOTAL AMOUNT"):
+            found = STATED_TOTAL.search(line)
+            if found:
+                stated_total = _money(found.group(1))
+
+        if pending:
+            tail = PRICE_TAIL.search(line)
+            if tail:
+                extra = line[:tail.start()].strip()
+                finish(pending, tail, extra)
+                pending = None
+                continue
+            if not _is_noise(line):
+                pending["description"].append(line)
+            continue
+
+        start = LINE_START.match(line)
+        if not start:
+            continue
+        rest = start.group("rest").strip()
+        item = {
+            "nbr": int(start.group("nbr")),
+            "qty": float(start.group("qty")),
+            "sku": start.group("sku"),
+            "description": [],
+        }
+        tail = PRICE_TAIL.search(rest) if rest else None
+        if tail:
+            item["description"].append(rest[:tail.start()].strip())
+            finish(item, tail)
+        else:
+            if rest:
+                item["description"].append(rest)
+            pending = item
+
+    if pending:
+        raise VictronProformaError(
+            f"Line {pending['nbr']} ({pending['sku']}) has no price. The PDF may be missing a page."
+        )
+    if not order_number:
+        raise VictronProformaError("This PDF has no Victron order number.")
+    if not lines:
+        raise VictronProformaError("This PDF has no product lines.")
+    parsed_total = sum(_money(line["amount"]) for line in lines)
+    if stated_total is not None and parsed_total != stated_total:
+        raise VictronProformaError(
+            f"The lines add up to {parsed_total} but the proforma total is {stated_total}."
+        )
+    numbers = [line["nbr"] for line in lines]
+    if numbers != list(range(1, len(lines) + 1)):
+        raise VictronProformaError("A line number is missing, so this proforma was not read in full.")
+    return {
+        "order_number": order_number,
+        "order_date": order_date,
+        "payment_terms": payment_terms,
+        "ship_terms": ship_terms,
+        "currency": "USD",
+        "total": float(parsed_total),
+        "lines": lines,
+    }
+
+
+def _join_positioned(snippets):
+    """One visual row per baseline, left to right. Same idea as the dealer PO reader."""
+    items = []
+    for x, y, text in snippets:
+        text = " ".join(str(text or "").split())
+        if text:
+            items.append((float(x), float(y), text))
+    if not items:
+        return ""
+    items.sort(key=lambda item: (-item[1], item[0]))
+    rows = []
+    for x, y, text in items:
+        if rows and abs(y - rows[-1][0]) <= 3.0:
+            rows[-1][1].append((x, text))
+        else:
+            rows.append([y, [(x, text)]])
+    lines = []
+    for _y, parts in rows:
+        parts.sort()
+        lines.append(" ".join(part for _x, part in parts))
+    return "\n".join(lines)
+
+
+def proforma_text_from_pdf(raw):
+    """Text of a Victron proforma PDF, one visual row per line."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        try:
+            from PyPDF2 import PdfReader
+        except ImportError as exc:
+            raise VictronProformaError("A PDF reader is not available.") from exc
+    try:
+        document = PdfReader(io.BytesIO(raw))
+    except Exception as exc:
+        raise VictronProformaError("This file is not a PDF we can read.") from exc
+    pages = []
+    for page in document.pages:
+        snippets = []
+
+        def visitor(text, cm, tm, font_dict, font_size, found=snippets):
+            if not text or not str(text).strip():
+                return
+            try:
+                a, b, c, d, e, f = cm
+                x = a * tm[4] + c * tm[5] + e
+                y = b * tm[4] + d * tm[5] + f
+            except (TypeError, ValueError, IndexError):
+                return
+            found.append((x, y, text))
+
+        try:
+            page.extract_text(visitor_text=visitor)
+        except Exception:
+            snippets = []
+        ys = {round(y, 1) for _x, y, _text in snippets}
+        if len(snippets) > 3 and len(ys) >= 2:
+            pages.append(_join_positioned(snippets))
+            continue
+        try:
+            pages.append(page.extract_text() or "")
+        except Exception:
+            pages.append("")
+    return "\n".join(pages)
