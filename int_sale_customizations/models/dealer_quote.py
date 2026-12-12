@@ -1,3 +1,5 @@
+import io
+import logging
 import re
 from datetime import timedelta
 
@@ -13,6 +15,32 @@ MAX_NOTES = 4000
 CUSTOMER_PRICE_KEYS = ("id", "name", "sku", "price", "msrp", "map_missing")
 
 _NAME_RE = re.compile(r"^Q(\d+)$")
+
+_logger = logging.getLogger(__name__)
+
+
+def int_pdf_with_title(pdf, title):
+    """Return the PDF with its document title set, so a browser tab shows it, not the URL.
+
+    Works with the pypdf / PyPDF2 versions odoo.tools.pdf supports. If the PDF can't
+    be read, it is returned unchanged.
+    """
+    if not pdf or not title:
+        return pdf
+    from odoo.tools.pdf import PdfFileReader, PdfFileWriter
+    try:
+        reader = PdfFileReader(io.BytesIO(pdf), strict=False)
+        writer = PdfFileWriter()
+        append = getattr(writer, "append_pages_from_reader", None) or writer.appendPagesFromReader
+        append(reader)
+        add_metadata = getattr(writer, "add_metadata", None) or writer.addMetadata
+        add_metadata({"/Title": title})
+        out = io.BytesIO()
+        writer.write(out)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 - a plain PDF is better than an error page
+        _logger.warning("Could not set the title on quote PDF %s", title, exc_info=True)
+        return pdf
 
 
 def _int_clean_text(value, limit):
@@ -196,6 +224,11 @@ class IntDealerQuote(models.Model):
     def _get_report_base_filename(self):
         self.ensure_one()
         return "Quote %s" % self.name
+
+    def _int_pdf_title(self):
+        """Browser tab title for the quote PDF: "Q0001 - Jeff"."""
+        self.ensure_one()
+        return " - ".join(part for part in (self.name, (self.customer_name or "").strip()) if part)
 
     def _int_basis_label(self):
         self.ensure_one()

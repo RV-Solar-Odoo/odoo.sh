@@ -11,6 +11,7 @@ from odoo.addons.int_crm_customizations.models.dealer_certificate import MAX_LOG
 
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
+from ..models.dealer_quote import int_pdf_with_title
 from ..models.res_partner import QUOTE_ACCENTS, QUOTE_BASES, QUOTE_SHOW_OPTIONS, int_percent_text
 
 # Keep this in step with CUSTOMER_PRICE_KEYS. Wholesale is not in the list.
@@ -163,9 +164,12 @@ class IntCustomerQuotePortal(CustomerPortal):
         quote = request.env["int.dealer.quote"]._int_for_user(user, self._int_quote_company(), quote_id)
         if not quote:
             return request.not_found()
-        return self._show_report(
+        response = self._show_report(
             quote, "pdf", "int_sale_customizations.action_report_int_dealer_quote", download=bool(download),
         )
+        # Print opens the PDF in a new tab; give it "Q0001 - Jeff" as its title.
+        response.set_data(int_pdf_with_title(response.get_data(), quote._int_pdf_title()))
+        return response
 
     def _int_cart_product_lines(self, cart):
         """Product lines already in the website cart. Delivery is not one of them."""

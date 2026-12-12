@@ -1,4 +1,5 @@
 import base64
+import io
 
 from odoo import Command, http
 from odoo.exceptions import AccessError, UserError
@@ -132,6 +133,21 @@ class TestDealerQuotes(TransactionCase):
         choice = quote._int_product_choice(self.bare)
         self.assertEqual(choice["price"], 80.0)
         self.assertTrue(choice["map_missing"])
+
+    def test_the_quote_pdf_is_titled_with_the_quote_and_customer(self):
+        from odoo.tools.pdf import PdfFileReader, PdfFileWriter
+        from odoo.addons.int_sale_customizations.models.dealer_quote import int_pdf_with_title
+        quote = self._quote(customer="Jeff")
+        self.assertEqual(quote._int_pdf_title(), "%s - Jeff" % quote.name)
+        writer = PdfFileWriter()
+        (getattr(writer, "add_blank_page", None) or writer.addBlankPage)(72, 72)
+        blank = io.BytesIO()
+        writer.write(blank)
+        titled = int_pdf_with_title(blank.getvalue(), quote._int_pdf_title())
+        reader = PdfFileReader(io.BytesIO(titled))
+        info = getattr(reader, "metadata", None) or reader.getDocumentInfo()
+        self.assertEqual(info["/Title"], "%s - Jeff" % quote.name)
+        self.assertEqual(int_pdf_with_title(b"not a pdf", "Q1 - Jeff"), b"not a pdf")
 
     def test_adding_a_product_alone_keeps_the_other_saved_values(self):
         # The editor posts only the new product when one is added, so the rest stays as saved.
