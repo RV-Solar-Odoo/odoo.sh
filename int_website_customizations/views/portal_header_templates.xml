@@ -28,7 +28,7 @@
          beside the cart stays. -->
     <template id="header_mobile_my_portal_menu" name="Hamburger My Portal row" inherit_id="website.template_header_mobile">
         <xpath expr="//div[contains(@t-attf-class, 'o_navbar_mobile')]//t[@t-foreach='website.menu_id.child_id']" position="after">
-            <li t-if="not request.env.user._is_public() and request.env.user.share" role="presentation" class="nav-item border-top border-bottom px-0 o_int_my_portal_menu">
+            <li t-if="not request.env.user._is_public() and request.env.user.share" role="presentation" class="nav-item border-bottom px-0 o_int_my_portal_menu">
                 <a href="/my-portal" role="menuitem" class="nav-link p-3 text-wrap">
                     <span>My Portal</span>
                 </a>
