@@ -86,6 +86,13 @@ class CrmLead(models.Model):
         # Only the dealer application has the State dropdown; the contact form makes leads too.
         if "int_state_id" in values:
             values["int_is_dealer_application"] = True
+            # "Dealer Application - Prairie Mobile RV Service", so leads are told apart in lists.
+            company = " ".join((values.get("partner_name") or "").split())
+            base = (values.get("name") or "").strip() or self.env._("Dealer Application")
+            if company and company.lower() not in base.lower():
+                values["name"] = f"{base} - {company}"
+            else:
+                values["name"] = base
         if not values.get("int_billing_different"):
             for name in BILLING_FIELDS + ("int_billing_different",):
                 values.pop(name, None)

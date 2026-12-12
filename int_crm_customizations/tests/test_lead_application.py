@@ -90,6 +90,19 @@ class TestLeadApplication(TransactionCase):
         self.assertEqual((lead.state_id, lead.country_id), (self.texas, self.us))
         self.assertFalse(lead.int_state_id)
 
+    def test_lead_name_gets_the_company_name(self):
+        Lead = self.env["crm.lead"]
+        values = Lead._int_application_values({
+            "name": "Dealer Application", "partner_name": "  Prairie Mobile RV Service ", "int_state_id": self.texas.id,
+        })
+        self.assertEqual(values["name"], "Dealer Application - Prairie Mobile RV Service")
+        # No company given: the plain name. Not added twice. The contact form is left alone.
+        self.assertEqual(Lead._int_application_values({"name": "Dealer Application", "int_state_id": ""})["name"], "Dealer Application")
+        self.assertEqual(Lead._int_application_values({
+            "name": "Dealer Application - Acme", "partner_name": "Acme", "int_state_id": "",
+        })["name"], "Dealer Application - Acme")
+        self.assertEqual(Lead._int_application_values({"name": "Question", "partner_name": "Acme"})["name"], "Question")
+
     def test_unticked_billing_box_drops_the_billing_fields(self):
         values = self.env["crm.lead"]._int_application_values({
             "street": "1 Main St",
