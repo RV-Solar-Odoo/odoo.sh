@@ -98,12 +98,13 @@ class StockPicking(models.Model):
         move.picked = True
         return added
 
-    def _int_apply_victron_shipment(self, packing, serials, files):
+    def _int_apply_victron_shipment(self, packing, serials, files, products=None):
         """Fill this receipt from a Victron packing list and serial file.
 
         The first upload sets every product that was not in the file to 0.
         Later uploads add to what is already there and leave those zeros alone.
-        The receipt is not validated.
+        ``products`` maps a file part number to the receipt product when Victron's
+        part number does not match the purchase order. The receipt is not validated.
         """
         self.ensure_one()
         if self.state in ("done", "cancel") or self.picking_type_code != "incoming":
@@ -122,6 +123,7 @@ class StockPicking(models.Model):
                     refs=", ".join(ref for ref in refs if ref) or self.name,
                 ))
         orders = self.env["purchase.order"]
+        products = products or {}
         received = []
         missing = []
         warnings = []
@@ -136,10 +138,13 @@ class StockPicking(models.Model):
                 skus.append(sku)
         packing_by_sku = {line["sku"]: line for line in packing.get("lines") or []}
         for sku in skus:
-            product = orders._int_product_for_victron_sku(sku)
+            product = products.get(sku) or orders._int_product_for_victron_sku(sku)
             packed = packing_by_sku.get(sku)
             rows = (serials.get("by_sku") or {}).get(sku) or []
             label = packed["name"] if packed else sku
+            code = (product.default_code or "").strip() if product else ""
+            if code and code.upper() != sku.upper():
+                label = f"{label} → {code}"
             qty = packed["qty"] if packed else float(len(rows))
             if not product:
                 missing.append({"sku": sku, "name": label, "qty": qty})
@@ -149,13 +154,14 @@ class StockPicking(models.Model):
                 missing.append({"sku": sku, "name": label, "qty": qty})
                 continue
             move = moves[0]
+            already = move in touched
             if len(moves) > 1:
                 warnings.append(self.env._(
                     "%(sku)s is on more than one line of this receipt. The shipment was put on the first line.",
                     sku=sku,
                 ))
             if product.tracking == "serial" and rows:
-                if adding:
+                if adding or already:
                     added = self._int_add_serials(move, rows)
                     if added < len(rows):
                         warnings.append(self.env._(
@@ -182,16 +188,16 @@ class StockPicking(models.Model):
                     "%(sku)s has %(count)s serial numbers, but the product is not tracked by serial. The quantity was %(how)s and the serials were not.",
                     sku=sku,
                     count=len(rows),
-                    how=self.env._("added") if adding else self.env._("set"),
+                    how=self.env._("added") if adding or already else self.env._("set"),
                 ))
             elif product.tracking == "serial":
                 warnings.append(self.env._(
                     "%(sku)s is on the packing list for %(qty)s. The serial file does not include it, so that quantity was %(how)s and no serial numbers were added.",
                     sku=sku,
                     qty=qty,
-                    how=self.env._("added") if adding else self.env._("kept"),
+                    how=self.env._("added") if adding or already else self.env._("kept"),
                 ))
-            if adding:
+            if adding or already:
                 self._int_add_quantity(move, qty)
             else:
                 self._int_receive_quantity(move, qty)

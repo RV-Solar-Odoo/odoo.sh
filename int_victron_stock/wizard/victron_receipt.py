@@ -36,11 +36,45 @@ class VictronReceiptWizard(models.TransientModel):
     shipment_number = fields.Char(string="Shipment", readonly=True)
     line_ids = fields.One2many("int.victron.receipt.wizard.line", "wizard_id")
     missing_count = fields.Integer(compute="_compute_missing_count")
+    receipt_product_ids = fields.Many2many(
+        "product.product",
+        compute="_compute_receipt_product_ids",
+        string="Products on this receipt",
+    )
 
     @api.depends("line_ids.product_id")
     def _compute_missing_count(self):
         for wizard in self:
             wizard.missing_count = len(wizard.line_ids.filtered(lambda line: not line.product_id))
+
+    @api.depends("picking_id.move_ids.product_id", "picking_id.move_ids.state")
+    def _compute_receipt_product_ids(self):
+        for wizard in self:
+            moves = wizard.picking_id.move_ids.filtered(lambda move: move.state not in ("done", "cancel"))
+            wizard.receipt_product_ids = moves.product_id
+
+    def _int_line_products(self):
+        """File part number to the product that should be received.
+
+        A corrected part number wins when it matches a line on this receipt.
+        Otherwise the product chosen on the line is used.
+        """
+        self.ensure_one()
+        orders = self.env["purchase.order"]
+        products = {}
+        for line in self.line_ids:
+            key = (line.file_sku or line.sku or "").strip()
+            if not key:
+                continue
+            product = line.product_id
+            edited = (line.sku or "").strip()
+            if edited and edited.upper() != key.upper():
+                corrected = orders._int_product_for_victron_sku(edited)
+                if corrected and self.picking_id._int_victron_receipt_moves(corrected):
+                    product = corrected
+            if product and self.picking_id._int_victron_receipt_moves(product):
+                products[key] = product
+        return products
 
     def _int_read_files(self):
         self.ensure_one()
@@ -111,6 +145,7 @@ class VictronReceiptWizard(models.TransientModel):
                 lambda move, product=product: move.product_id == product and move.state not in ("done", "cancel")
             ))
             commands.append(Command.create({
+                "file_sku": sku,
                 "sku": sku,
                 "name": packed["name"] if packed else (product.display_name if product else sku),
                 "quantity": packed["qty"] if packed else float(len(rows)),
@@ -144,7 +179,9 @@ class VictronReceiptWizard(models.TransientModel):
     def action_apply(self):
         self.ensure_one()
         packing, serials, files = self._int_read_files()
-        self.picking_id._int_apply_victron_shipment(packing, serials, files)
+        self.picking_id._int_apply_victron_shipment(
+            packing, serials, files, products=self._int_line_products(),
+        )
         return {
             "type": "ir.actions.act_window",
             "res_model": "stock.picking",
@@ -161,9 +198,23 @@ class VictronReceiptWizardLine(models.TransientModel):
     _order = "id"
 
     wizard_id = fields.Many2one("int.victron.receipt.wizard", required=True, ondelete="cascade")
+    file_sku = fields.Char(string="File part number")
     sku = fields.Char(string="Part number")
     name = fields.Char(string="Description")
     quantity = fields.Float(string="Qty")
     serial_count = fields.Integer(string="Serials")
     pallet = fields.Char(string="Pallet")
-    product_id = fields.Many2one("product.product", string="On this receipt")
+    product_id = fields.Many2one("product.product", string="Receive as")
+    receipt_product_ids = fields.Many2many(
+        "product.product",
+        related="wizard_id.receipt_product_ids",
+    )
+
+    @api.onchange("sku")
+    def _onchange_sku(self):
+        product = self.env["purchase.order"]._int_product_for_victron_sku(self.sku)
+        picking = self.wizard_id.picking_id
+        if product and picking and picking._int_victron_receipt_moves(product):
+            self.product_id = product
+        elif (self.sku or "").strip().upper() != (self.file_sku or "").strip().upper():
+            self.product_id = False

@@ -253,3 +253,33 @@ LYN060404010 Lynx Pallet: 1 4.00 Each 4.00 Each 0.01 0.40
         with self.assertRaises(UserError):
             receipt._int_apply_victron_shipment(packing, {"by_sku": {}}, [])
         self.assertFalse(receipt.move_ids.picked)
+
+    def test_a_corrected_part_number_receives_onto_the_purchase_product(self):
+        mk2 = self._product("Cerbo GX MK2", "BPP900450110", tracking="serial")
+        later = self._product("Ships later", "LATER-1")
+        receipt = self._receipt([(mk2, 20), (later, 1)], "8829674")
+        packing = parse_victron_packing_list("""
+Ref. Number 8829674/26098528 Shipped Via Estes
+BPP900451100 Cerbo GX Pallet: 56565 20.00 Each 20.00 Each 0.032 8.40
+20.00 20.00 0.03 8.40
+""")
+        wizard = self.env["int.victron.receipt.wizard"].create({
+            "picking_id": receipt.id,
+            "line_ids": [Command.create({
+                "file_sku": "BPP900451100",
+                "sku": "BPP900450110",
+                "name": "Cerbo GX",
+                "quantity": 20,
+            })],
+        })
+        self.assertEqual(wizard._int_line_products()["BPP900451100"], mk2)
+        wizard.line_ids.write({"sku": "BPP900451100", "product_id": mk2.id})
+        self.assertEqual(wizard._int_line_products()["BPP900451100"], mk2)
+        with self.assertRaises(UserError):
+            receipt._int_apply_victron_shipment(packing, {"by_sku": {}}, [])
+        receipt._int_apply_victron_shipment(
+            packing, {"by_sku": {}}, [], products=wizard._int_line_products(),
+        )
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == mk2).quantity, 20.0)
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == later).quantity, 0.0)
+        self.assertIn("BPP900450110", "\n".join(receipt.message_ids.mapped("body")))
