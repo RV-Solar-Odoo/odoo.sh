@@ -42,6 +42,23 @@ header#top {
     display: none !important;
 }
 
+// The phone menu paints each item's inner text black. A bare link stays the accent blue,
+// and the header's "current page" blue would do the same, so this row is set to black
+// itself. Hover still fades to the accent, like Home and Shop.
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link.active,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link > span,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link.active > span {
+    color: #000000 !important;
+}
+
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link:hover,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link:hover > span,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link:focus-visible,
+header#top .o_navbar_mobile .top_menu:not(.nav-pills) .o_int_my_portal_menu > a.nav-link:focus-visible > span {
+    color: $int-nav-blue !important;
+}
+
 // Phones: the My Portal icon beside the cart, accent blue on hover and on My Portal pages.
 .o_int_my_portal_mobile > a {
     transition: color 0.15s ease;
