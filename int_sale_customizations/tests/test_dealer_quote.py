@@ -671,6 +671,10 @@ class TestDealerQuotePages(HttpCase):
         self.assertEqual(listing.status_code, 200)
         self.assertIn(self.quote.name, listing.text)
         self.assertNotIn('href="/my/customer-quotes/settings"', listing.text)
+        # Delete asks in the site's dialog, not the browser's confirm().
+        self.assertIn("js-int-quote-delete-dialog", listing.text)
+        self.assertIn("js-int-quote-delete-form", listing.text)
+        self.assertNotIn("confirm(", listing.text.split("<main", 1)[-1].split("</main>", 1)[0])
         editor = self.url_open("/my/customer-quotes/%s" % self.quote.id)
         self.assertEqual(editor.status_code, 200)
         self.assertIn("Show My Price", editor.text)

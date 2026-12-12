@@ -92,7 +92,8 @@
                                     <span t-field="int_quote.amount_untaxed" t-options='{"widget": "monetary", "display_currency": int_quote.currency_id}'/>
                                 </td>
                                 <td class="text-end">
-                                    <form t-attf-action="/my/customer-quotes/{{ int_quote.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Delete this quote?');">
+                                    <form t-attf-action="/my/customer-quotes/{{ int_quote.id }}/delete" method="post" class="d-inline js-int-quote-delete-form"
+                                          t-att-data-quote-label="'%s for %s' % (int_quote.name, int_quote.customer_name) if int_quote.customer_name else int_quote.name">
                                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                         <button type="submit" class="btn btn-link p-0 text-danger" aria-label="Delete" t-attf-title="Delete {{ int_quote.name }}">
                                             <i class="fa fa-trash-o" aria-hidden="true"/>
@@ -103,6 +104,14 @@
                         </tbody>
                     </table>
                 </div>
+                <dialog t-if="quotes" class="o_int_quote_dialog js-int-quote-delete-dialog" aria-labelledby="int_quote_delete_title">
+                    <h2 id="int_quote_delete_title">Delete this quote?</h2>
+                    <p><span class="js-int-quote-delete-label fw-semibold"/> will be deleted. This can't be undone.</p>
+                    <div class="o_int_quote_dialog_actions">
+                        <button type="button" class="btn btn-link js-int-quote-delete-cancel">Cancel</button>
+                        <button type="button" class="btn btn-danger js-int-quote-delete-confirm">Delete</button>
+                    </div>
+                </dialog>
             </div>
         </t>
     </template>
