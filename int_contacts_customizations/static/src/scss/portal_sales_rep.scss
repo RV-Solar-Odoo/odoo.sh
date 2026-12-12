@@ -52,6 +52,16 @@
     font-weight: 600;
 }
 
+// My Sales Rep on order, invoice and quote pages: the name sits level with the photo.
+.o_int_rep_contact {
+    align-items: center;
+    margin-top: 0.75rem;
+
+    .o_int_rep_name {
+        font-size: 1.05rem;
+    }
+}
+
 .o_int_rep_link {
     display: block;
     padding: 0.35rem 0;

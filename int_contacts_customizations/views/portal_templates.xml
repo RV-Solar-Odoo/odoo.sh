@@ -335,9 +335,9 @@
             <h5>My Sales Rep</h5>
         </xpath>
         <xpath expr="//h6" position="replace">
-            <div class="o_int_rep_body mb-2">
+            <div class="o_int_rep_body o_int_rep_contact mb-2">
                 <img t-if="sales_user.avatar_128" class="o_int_rep_photo" t-att-src="image_data_uri(sales_user.avatar_128)" t-att-alt="sales_user.name"/>
-                <h6 class="mb-0" t-esc="sales_user.name"/>
+                <h6 class="o_int_rep_name mb-0" t-esc="sales_user.name"/>
             </div>
         </xpath>
     </template>
