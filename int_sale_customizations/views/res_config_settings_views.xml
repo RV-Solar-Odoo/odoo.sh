@@ -12,9 +12,6 @@
                     <field name="int_store_credit_product_id"/>
                     <field name="int_cancel_notify_user_ids" widget="many2many_tags"/>
                 </setting>
-                <setting string="Purchase order reading" help="Upload a PO sends the file to Anthropic (Claude Haiku) and fills the review from the JSON it returns. Leave this empty to use the built-in reader.">
-                    <field name="int_anthropic_api_key" password="True" placeholder="sk-ant-..."/>
-                </setting>
             </setting>
         </field>
     </record>

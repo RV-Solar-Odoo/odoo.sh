@@ -48,10 +48,6 @@ Depends on Victron Stock (backorder lines) and Shippo Customizations (shipping q
 - **Shipping quotes** leave out backordered units (`sale.order.line._int_shipping_quote_qty`), and so does Shippo's free-shipping threshold.
 - **Cancel Backordered Items** on the order page cancels only the backorder. It is immediate while its PO is a draft. Once the PO is confirmed, or the lines were released for invoicing, it is a cancellation request (`int_cancel_scope = backorder`) that a sales manager confirms from the order. If the lines were already invoiced, the manager issues the credit note.
 
-## Purchase order upload
-
-Upload a PO reviews the lines before anything is added to the cart. With an Anthropic API key in Settings → Website (`int_sale.anthropic_api_key`), the file is read by Claude Haiku 5.5 (`claude-haiku-5-5`). The model returns a PO number and lines (`sku`, `qty`, `description`). Those lines are matched to the catalog the same way as a spreadsheet, and the dealer still confirms them. A PDF or a photo is sent as the file. A spreadsheet is sent as its cell text. If the key is empty, or Claude returns nothing, the built-in reader is used. A scanned PDF that neither can read still goes to the salesperson.
-
 ## Dealer Prices on products
 
 Staff (Sales users and up) see what each dealer pricelist charges for a product, for quoting on the phone. Tick **Show on Products** on a pricelist (Sales → Products → Pricelists) and it shows:
