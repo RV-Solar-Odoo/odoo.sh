@@ -180,6 +180,23 @@ BPP900450130 Cerbo GX MK3 HQ2636C6ZHZ 1 Each .45
         self.assertIn("LATER-1", note)
         self.assertIn("set to 0", note)
 
+    def test_a_serial_file_for_other_products_does_not_clear_the_packing_list(self):
+        cable = self._product("VE.Direct Cable 5m", "ASS030530250")
+        cerbo = self._product("Cerbo GX", "BPP900451100", tracking="serial")
+        lynx = self._product("Lynx", "LYN060404010", tracking="serial")
+        receipt = self._receipt([(cable, 50), (cerbo, 2), (lynx, 1)], "8829674")
+        packing = parse_victron_packing_list(SHORT_PACKING)
+        serials = parse_victron_serials(
+            "Part number,Serial number\nLYN060404010,HQ9\n"
+        )
+        receipt._int_apply_victron_shipment(packing, serials, [])
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == cable).quantity, 50.0)
+        cerbo_move = receipt.move_ids.filtered(lambda move: move.product_id == cerbo)
+        self.assertEqual(cerbo_move.quantity, 2.0)
+        self.assertFalse(cerbo_move.move_line_ids.lot_id)
+        lynx_move = receipt.move_ids.filtered(lambda move: move.product_id == lynx)
+        self.assertEqual(lynx_move.move_line_ids.lot_id.name, "HQ9")
+
     def test_upload_finds_the_receipt_for_that_order_number(self):
         self.assertTrue(order_number_in_ref("8829674", "8829674"))
         self.assertFalse(order_number_in_ref("8829674", "882967"))

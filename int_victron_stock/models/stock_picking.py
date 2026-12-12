@@ -133,11 +133,14 @@ class StockPicking(models.Model):
                 ))
             if product.tracking == "serial":
                 if not rows:
+                    self._int_receive_quantity(move, qty)
+                    touched |= move
                     warnings.append(self.env._(
-                        "%(sku)s is on the packing list for %(qty)s, but the serial file has none, so its quantity was set to 0.",
+                        "%(sku)s is on the packing list for %(qty)s. The serial file does not include it, so that quantity was kept and no serial numbers were added.",
                         sku=sku,
                         qty=qty,
                     ))
+                    received.append({"sku": sku, "name": label, "qty": qty, "serials": 0})
                     continue
                 if packed and abs(packed["qty"] - len(rows)) > 0.001:
                     warnings.append(self.env._(
