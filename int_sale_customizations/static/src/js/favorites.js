@@ -241,3 +241,93 @@ document.addEventListener("keydown", (ev) => {
         intFavHideResults();
     }
 });
+
+// Add Selected to Cart uses the same choice as the quote builder when the
+// cart already has products. Add keeps those products. Replace clears them.
+let intFavCartForm = null;
+
+function intFavCartCount(form) {
+    const root = document.querySelector(".js-int-favs");
+    const count = root ? root.dataset.cartCount : form.dataset.cartCount;
+    return Number(count || 0);
+}
+
+function intFavAskCart(form) {
+    const dialog = document.querySelector(".js-int-fav-cart-dialog");
+    intFavCartForm = form;
+    if (dialog && typeof dialog.showModal === "function") {
+        if (!dialog.open) {
+            dialog.showModal();
+        }
+        return;
+    }
+    const mode = form.querySelector(".js-int-fav-cart-mode");
+    if (mode) {
+        mode.value = "combine";
+    }
+    form.submit();
+}
+
+document.addEventListener("submit", (ev) => {
+    const form = ev.target.closest(".o_int_fav_body, .js-int-fav-cart-review, .js-int-fav-cart-replay");
+    if (!form) {
+        return;
+    }
+    const mode = form.querySelector(".js-int-fav-cart-mode");
+    if (!mode || mode.value === "replace" || mode.value === "combine") {
+        return;
+    }
+    if (intFavCartCount(form) <= 0) {
+        return;
+    }
+    ev.preventDefault();
+    intFavAskCart(form);
+});
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-fav-cart-replace, .js-int-fav-cart-combine, .js-int-fav-cart-cancel");
+    if (!button) {
+        return;
+    }
+    const dialog = document.querySelector(".js-int-fav-cart-dialog");
+    if (button.classList.contains("js-int-fav-cart-cancel")) {
+        if (dialog && dialog.open) {
+            dialog.close();
+        }
+        intFavCartForm = null;
+        return;
+    }
+    const form = intFavCartForm;
+    if (!form) {
+        return;
+    }
+    const mode = form.querySelector(".js-int-fav-cart-mode");
+    if (mode) {
+        mode.value = button.classList.contains("js-int-fav-cart-replace") ? "replace" : "combine";
+    }
+    if (dialog && dialog.open) {
+        dialog.close();
+    }
+    if (typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+    } else {
+        form.submit();
+    }
+});
+
+function intFavOpenCartChoice() {
+    const root = document.querySelector(".js-int-favs");
+    if (!root || root.dataset.cartChoice !== "1") {
+        return;
+    }
+    const form = document.querySelector(".js-int-fav-cart-replay");
+    if (form) {
+        intFavAskCart(form);
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", intFavOpenCartChoice);
+} else {
+    intFavOpenCartChoice();
+}

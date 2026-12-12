@@ -5,7 +5,7 @@ from datetime import date
 from urllib.parse import quote
 
 from odoo import _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request, route
 from odoo.tools.misc import formatLang
 
@@ -256,17 +256,38 @@ class CustomerPortal(CustomerPortal):
     def _int_error_redirect(self, url, exc):
         return request.redirect(self._int_with_param(url, "int_error", exc.args[0]))
 
-    @route("/my/favorites", type="http", auth="user", website=True)
-    def int_portal_favorites(self, **kwargs):
+    def _int_cart_product_lines(self, cart):
+        """Product rows already in the cart. Delivery and note lines stay put."""
+        if not cart:
+            return request.env["sale.order.line"]
+        return cart.order_line.filtered(
+            lambda line: line.product_id and not line.display_type and not line.is_delivery
+        )
+
+    def _int_favorite_cart_fields(self, post):
+        """The posted selection, kept so a later confirm can replay the same lines."""
+        fields = []
+        if post.get("selected") == "1":
+            fields.append(("selected", "1"))
+        if post.get("confirm"):
+            fields.append(("confirm", "1"))
+        for key, value in post.items():
+            if not (key.startswith("line_") and key[5:].isdigit()):
+                continue
+            fields.append((key, "1"))
+            qty = post.get("qty_%s" % key[5:], value)
+            fields.append(("qty_%s" % key[5:], "1" if qty in (None, False, "") else qty))
+        return fields
+
+    def _int_favorites_page_values(self, open_id=False, error=""):
         user = request.env.user
-        if user.share and not user.int_portal_can("view_orders"):
-            return request.redirect("/my")
         favorites = request.env["int.favorite.order"]._int_for_user(user, self._int_company())
         prices = self._int_live_prices(favorites.line_ids.product_id)
         totals = {
             favorite.id: sum(prices[line.product_id.id] * line.quantity for line in favorite.line_ids)
             for favorite in favorites
         }
+        cart = request.website._get_and_cache_current_cart()
         values = self._prepare_portal_layout_values()
         values.update(self._int_order_tab_values("favorites"))
         values.update({
@@ -274,10 +295,23 @@ class CustomerPortal(CustomerPortal):
             "favorites": favorites,
             "int_prices": prices,
             "int_totals": totals,
-            "int_open_id": int(kwargs["open"]) if str(kwargs.get("open", "")).isdigit() else False,
-            "int_error": kwargs.get("int_error") or "",
+            "int_open_id": open_id,
+            "int_error": error or "",
             "int_owned_orders": favorites.source_order_id.filtered(lambda order: order._int_owned_by(user)),
+            "int_cart_count": len(self._int_cart_product_lines(cart)),
+            "int_cart_choice": False,
+            "int_cart_favorite": request.env["int.favorite.order"],
+            "int_cart_fields": [],
         })
+        return values
+
+    @route("/my/favorites", type="http", auth="user", website=True)
+    def int_portal_favorites(self, **kwargs):
+        user = request.env.user
+        if user.share and not user.int_portal_can("view_orders"):
+            return request.redirect("/my")
+        open_id = int(kwargs["open"]) if str(kwargs.get("open", "")).isdigit() else False
+        values = self._int_favorites_page_values(open_id=open_id, error=kwargs.get("int_error") or "")
         return request.render("int_sale_customizations.portal_my_favorites", values)
 
     @route("/my/favorites/<int:favorite_id>/edit", type="http", auth="user", website=True)
@@ -343,7 +377,7 @@ class CustomerPortal(CustomerPortal):
         return request.redirect(back)
 
     @route("/my/favorites/<int:favorite_id>/cart", type="http", auth="user", website=True, methods=["POST"])
-    def int_portal_favorite_cart(self, favorite_id, confirm=None, **post):
+    def int_portal_favorite_cart(self, favorite_id, confirm=None, mode=None, **post):
         user = request.env.user
         favorite = self._int_favorite(favorite_id)
         if not favorite or not user.int_portal_can("place_orders") or user.int_portal_ordering_blocked():
@@ -355,7 +389,20 @@ class CustomerPortal(CustomerPortal):
                 if key.startswith("line_") and key[5:].isdigit():
                     line_id = int(key[5:])
                     selected[line_id] = post.get(f"qty_{line_id}", value)
-        addable, skipped = favorite._int_cart_plan(request.website, selected)
+        website = request.website
+        addable, skipped = favorite._int_cart_plan(website, selected)
+        cart = website._get_and_cache_current_cart()
+        existing = self._int_cart_product_lines(cart)
+        # Same choice as the quote builder. Add keeps the cart and adds these
+        # products. Replace clears the product rows first. An empty cart just adds.
+        if existing and mode not in ("replace", "combine"):
+            values = self._int_favorites_page_values(open_id=favorite.id)
+            values.update({
+                "int_cart_choice": True,
+                "int_cart_favorite": favorite,
+                "int_cart_fields": self._int_favorite_cart_fields(post),
+            })
+            return request.render("int_sale_customizations.portal_my_favorites", values)
         if skipped and not confirm:
             return request.render("int_sale_customizations.portal_favorite_review", {
                 "page_name": "int_favorite",
@@ -363,14 +410,22 @@ class CustomerPortal(CustomerPortal):
                 "int_addable": addable,
                 "int_skipped": skipped,
                 "int_selected": selected,
+                "int_mode": mode if mode in ("replace", "combine") else "",
+                "int_cart_count": len(existing),
             })
         if not addable:
             return request.redirect(self._int_with_param(
                 "/my/favorites", "int_error", _("None of the selected products can be ordered online."),
             ))
-        cart = self._int_cart()
-        for product, qty in addable:
-            cart._cart_add(product_id=product.id, quantity=qty)
+        try:
+            if not cart:
+                cart = website._create_cart()
+            if mode == "replace" and existing:
+                existing.sudo().unlink()
+            for product, qty in addable:
+                cart._cart_add(product_id=product.id, quantity=qty)
+        except (UserError, AccessError, ValidationError) as exc:
+            return self._int_error_redirect("/my/favorites", exc)
         return request.redirect("/shop/cart")
 
     @route("/my/favorites/products", type="http", auth="user", website=True, methods=["GET"])
