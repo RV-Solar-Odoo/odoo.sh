@@ -256,8 +256,24 @@ function intQuoteRecompute(form) {
     }
 }
 
+// Save button: "dirty" (blue Save), "saving" (blue Saving..., disabled) or "saved"
+// (grey Saved with a check, disabled).
+function intQuoteSaveState(form, state) {
+    const button = form.querySelector(".js-int-quote-save");
+    if (!button) {
+        return;
+    }
+    const label = button.querySelector(".js-int-quote-save-label");
+    if (label) {
+        label.textContent = { dirty: "Save", saving: "Saving\u2026", saved: "Saved" }[state];
+    }
+    button.classList.toggle("is-saved", state === "saved");
+    button.disabled = state !== "dirty";
+}
+
 function intQuoteDirty(form) {
     form.dataset.dirty = "1";
+    intQuoteSaveState(form, "dirty");
     form.dataset.dirtyAt = String(Date.now());
     const note = form.querySelector(".js-int-quote-saved");
     if (note) {
@@ -271,6 +287,7 @@ function intQuoteDirty(form) {
 
 function intQuoteMarkClean(form) {
     form.dataset.dirty = "";
+    intQuoteSaveState(form, "saved");
 }
 
 document.addEventListener("input", (ev) => {
@@ -826,11 +843,21 @@ function intQuoteSaveBody(form) {
 function intQuoteSaveNow(form) {
     window.clearTimeout(intQuoteSaveTimer);
     const started = form.dataset.dirtyAt || "";
+    if (form.dataset.dirty === "1") {
+        intQuoteSaveState(form, "saving");
+    }
     return intQuoteEnqueue(() => intQuotePost(form, intQuoteSaveBody(form))).then((data) => {
         if ((form.dataset.dirtyAt || "") === started) {
             intQuoteMarkClean(form);
+        } else {
+            intQuoteSaveState(form, "dirty");
         }
         return data;
+    }, (error) => {
+        if (form.dataset.dirty === "1") {
+            intQuoteSaveState(form, "dirty");
+        }
+        throw error;
     });
 }
 

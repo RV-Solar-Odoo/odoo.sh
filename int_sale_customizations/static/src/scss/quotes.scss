@@ -598,9 +598,26 @@ $int-q-field: #c9d6ea;
     gap: 0.75rem;
     margin-left: auto;
 
-    .js-int-quote-saved:not(:empty) {
-        color: $int-q-body;
-        font-size: 0.85rem;
+    .js-int-quote-save {
+        justify-content: center;
+
+        .fa-check {
+            display: none;
+        }
+    }
+
+    // Nothing to save: grey outline, check mark, no hover.
+    .js-int-quote-save.is-saved,
+    .js-int-quote-save.is-saved:disabled {
+        background: $int-q-soft;
+        border-color: $int-q-line;
+        color: $int-q-muted;
+        opacity: 1;
+        cursor: default;
+
+        .fa-check {
+            display: inline-block;
+        }
     }
 }
 
