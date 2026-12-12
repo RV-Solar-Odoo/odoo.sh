@@ -1,6 +1,6 @@
 {
     "name": "Victron Stock",
-    "version": "19.0.1.30.2",
+    "version": "19.0.1.30.3",
     "category": "Inventory/Inventory",
     "summary": "Show warehouse and Victron availability on the shop, draft a purchase order for the shortfall, and take backorders",
     "author": "Internal",
@@ -21,7 +21,6 @@
     "assets": {
         "web.assets_backend": [
             "int_victron_stock/static/src/js/purchase_upload.js",
-            "int_victron_stock/static/src/xml/purchase_upload.xml",
         ],
         "web.assets_frontend": [
             "int_victron_stock/static/src/scss/shop_availability.scss",

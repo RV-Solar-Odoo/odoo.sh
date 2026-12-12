@@ -437,12 +437,8 @@ class PurchaseOrder(models.Model):
         po._int_victron_schedule_activity(buyer)
         return po
 
-    def action_int_route_uploaded_files(self, attachment_ids):
-        """The purchase list Upload button.
-
-        A Victron proforma drafts a purchase order. A packing list, with or without
-        serials printed on it, fills the open receipt. Any other file stays a vendor bill.
-        """
+    def _int_victron_action_for_attachments(self, attachment_ids):
+        """The preview for a Victron proforma or packing list, or None for any other file."""
         attachments = self.env["ir.attachment"].browse(attachment_ids).exists()
         victron = []
         other = False
@@ -459,12 +455,29 @@ class PurchaseOrder(models.Model):
             else:
                 other = True
         if not victron:
-            return self.action_create_invoice(attachment_ids)
+            return None
         if other:
             raise UserError(self.env._(
                 "Upload the Victron file on its own. A vendor bill is a separate upload."
             ))
         return self._int_victron_upload_action(victron)
+
+    def create_document_from_attachment(self, attachment_ids):
+        """The Upload button beside New. A Victron PDF is not a vendor bill."""
+        return self.action_int_upload_purchase_document(attachment_ids)
+
+    def action_int_upload_purchase_document(self, attachment_ids):
+        action = self._int_victron_action_for_attachments(attachment_ids)
+        if action:
+            return action
+        return super().create_document_from_attachment(attachment_ids)
+
+    def action_int_route_uploaded_files(self, attachment_ids):
+        """Upload Bill. A Victron file uses the same preview. Anything else stays a vendor bill."""
+        action = self._int_victron_action_for_attachments(attachment_ids)
+        if action:
+            return action
+        return self.action_create_invoice(attachment_ids)
 
     def _int_victron_upload_action(self, files):
         """Open the preview for these already classified ``(name, raw, kind)`` files."""
