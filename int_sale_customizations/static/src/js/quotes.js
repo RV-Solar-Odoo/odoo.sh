@@ -1334,3 +1334,43 @@ if (document.readyState === "loading") {
 } else {
     intQuoteBoot();
 }
+
+// Customer Quotes list: Delete asks in the site's own dialog instead of the browser's confirm().
+let intQuoteDeleteForm = null;
+
+document.addEventListener("submit", (ev) => {
+    const form = ev.target.closest(".js-int-quote-delete-form");
+    if (!form) {
+        return;
+    }
+    const dialog = document.querySelector(".js-int-quote-delete-dialog");
+    ev.preventDefault();
+    if (!dialog || typeof dialog.showModal !== "function") {
+        if (window.confirm("Delete this quote?")) {
+            form.submit();
+        }
+        return;
+    }
+    intQuoteDeleteForm = form;
+    const label = dialog.querySelector(".js-int-quote-delete-label");
+    if (label) {
+        label.textContent = form.dataset.quoteLabel || "This quote";
+    }
+    dialog.showModal();
+    dialog.querySelector(".js-int-quote-delete-cancel")?.focus();
+});
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-quote-delete-cancel, .js-int-quote-delete-confirm");
+    if (!button) {
+        return;
+    }
+    const dialog = button.closest(".js-int-quote-delete-dialog");
+    const form = intQuoteDeleteForm;
+    dialog?.close();
+    intQuoteDeleteForm = null;
+    if (form && button.classList.contains("js-int-quote-delete-confirm")) {
+        button.disabled = true;
+        form.submit();
+    }
+});
