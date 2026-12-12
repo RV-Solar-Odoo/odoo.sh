@@ -17,11 +17,12 @@ LINE_START = re.compile(
 PRICE_TAIL = re.compile(
     r"(?P<price>\d+\.\d{3})\s+(?P<planned>\d{2}/\d{2}/\d{2})\s+(?P<amount>[\d,]+\.\d{2})\s+USD\s*$"
 )
-ORDER_NUMBER = re.compile(r"Order Nbr\.\s*(\d+)")
-ORDER_DATE = re.compile(r"Order Date\s*(\d{2}/\d{2}/\d{2})")
-PAYMENT_TERMS = re.compile(r"Payment Terms\s+(.+?)\s*:")
-SHIP_TERMS = re.compile(r"Ship Terms\s+(\S+)")
-STATED_TOTAL = re.compile(r"TOTAL AMOUNT\s*([\d,]+\.\d{2})")
+# Victron prints "Order Nbr. : 8829674". A text extractor sometimes drops the colon.
+ORDER_NUMBER = re.compile(r"Order Nbr\.\s*:?\s*(\d+)")
+ORDER_DATE = re.compile(r"Order Date\s*:?\s*(\d{2}/\d{2}/\d{2})")
+PAYMENT_TERMS = re.compile(r"Payment Terms\s*:?\s*(.+)$")
+SHIP_TERMS = re.compile(r"Ship Terms\s*:?\s*([A-Za-z0-9]+)")
+AMOUNT = re.compile(r"[\d,]+\.\d{2}")
 BARE_AMOUNT = re.compile(r"^[\d,]+\.\d{2}$")
 
 # Repeated on every page, and the bank block under the grid. None of these
@@ -83,7 +84,13 @@ def _is_noise(line):
     lowered = line.lower()
     if lowered in {"transport", "usd", ":"}:
         return True
+    if set(line) <= set("=-_ "):
+        return True
+    if lowered.startswith("each for"):
+        return True
     if BARE_AMOUNT.match(line):
+        return True
+    if re.fullmatch(r"(?:[\d,]+\.\d{2}|USD|\s)+", line, re.IGNORECASE):
         return True
     return lowered.startswith(HEADER_PREFIXES)
 
@@ -105,6 +112,9 @@ def parse_victron_proforma(text):
     stated_total = None
     lines = []
     pending = None
+    # A wrapped description is the line after its price, until the next product.
+    expect_wrap = False
+    expect_total = False
 
     def finish(item, tail, extra=""):
         description = " ".join(part for part in item["description"] if part).strip()
@@ -143,15 +153,26 @@ def parse_victron_proforma(text):
         if not payment_terms:
             found = PAYMENT_TERMS.search(line)
             if found:
-                payment_terms = found.group(1).strip()
+                payment_terms = found.group(1).strip(" :")
         if not ship_terms:
             found = SHIP_TERMS.search(line)
             if found:
                 ship_terms = found.group(1).strip()
-        if stated_total is None and line.upper().startswith("TOTAL AMOUNT"):
-            found = STATED_TOTAL.search(line)
-            if found:
-                stated_total = _money(found.group(1))
+        if stated_total is None and "TOTAL AMOUNT" in line.upper():
+            amounts = AMOUNT.findall(line.split("TOTAL AMOUNT", 1)[-1])
+            if amounts:
+                stated_total = _money(amounts[-1])
+            else:
+                expect_total = True
+            expect_wrap = False
+            continue
+        if expect_total and stated_total is None:
+            amounts = AMOUNT.findall(line)
+            if amounts:
+                stated_total = _money(amounts[-1])
+                expect_total = False
+                expect_wrap = False
+                continue
 
         if pending:
             tail = PRICE_TAIL.search(line)
@@ -159,6 +180,7 @@ def parse_victron_proforma(text):
                 extra = line[:tail.start()].strip()
                 finish(pending, tail, extra)
                 pending = None
+                expect_wrap = True
                 continue
             if not _is_noise(line):
                 pending["description"].append(line)
@@ -166,6 +188,12 @@ def parse_victron_proforma(text):
 
         start = LINE_START.match(line)
         if not start:
+            # The price is on the product row. The rest of a wrapped description
+            # follows it, until the next product or the page footer.
+            if expect_wrap and lines and not _is_noise(line):
+                lines[-1]["name"] = f"{lines[-1]['name']} {line}".strip()
+            else:
+                expect_wrap = False
             continue
         rest = start.group("rest").strip()
         item = {
@@ -178,10 +206,12 @@ def parse_victron_proforma(text):
         if tail:
             item["description"].append(rest[:tail.start()].strip())
             finish(item, tail)
+            expect_wrap = True
         else:
             if rest:
                 item["description"].append(rest)
             pending = item
+            expect_wrap = False
 
     if pending:
         raise VictronProformaError(

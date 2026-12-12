@@ -1,8 +1,3 @@
-RV Solar & Battery LLC RV Solar & Battery LLC
-335 S. Commerce St 335 S. Commerce St
-Hurricane, UT 84737 Hurricane, UT 84780
-United States of America United States of America
-T +14352295519
 Victron Energy B.V.
 c/o 70 Water Street
 Thomaston ME 04861
@@ -11,19 +6,21 @@ Phone: (207) 354-0493 Ext.
 Fax:(207) 354-0387
 www.victronenergy.com
 PROFORMA INVOICE
-INVOICE ADDRESS	DELIVERY ADDRESS
-Payment Terms 100 % Prepayment	:
-Customer Nbr. 122829	: Order Date 12/02/26	:
-Order Nbr. 8829674	:
-PO Nbr. Your ref.	: Ship Terms DDP	:
-Your VAT Nbr. 86-1915547	: :
-Our VAT Nbr. NL810063207B01	:
-Price Planned Total	Nbr. Qty Part Number Description each for Amount
-Bank: Example Bank
-Account Number: 000
-ABA# 000
-SWIFT: EXAMPLE
-For the benefit of Victron Energy BV Pagnr1
+============================
+DELIVERY ADDRESS INVOICE ADDRESS
+RV Solar & Battery LLC RV Solar & Battery LLC
+335 S. Commerce St 335 S. Commerce St
+Hurricane, UT 84737 Hurricane, UT 84780
+United States of America United States of America
+T +14352295519
+Payment Terms : 100 % Prepayment
+Customer Nbr. : 122829 Order Date : 12/02/26
+Order Nbr. : 8829674
+PO Nbr. : Your ref. Ship Terms : DDP
+Your VAT Nbr. : 86-1915547 :
+Our VAT Nbr. : NL810063207B01
+Nbr. Qty Part Number Description Price Planned Total
+each for Amount
 1 20.0 BPP900450130 Cerbo GX MK3 176.400 12/02/26 3528.00 USD
 2 20.0 BPP900450110 Cerbo GX MK2 144.450 12/02/26 2889.00 USD
 3 25.0 ASS030140000 Interface MK3-USB (VE.Bus to USB) 44.500 12/02/26 1112.50 USD
@@ -47,31 +44,48 @@ For the benefit of Victron Energy BV Pagnr1
 21 5.0 SHU065150050 SmartShunt 500A/50mV IP65 65.000 12/02/26 325.00 USD
 22 2.0 SHU065210050 SmartShunt 1000A/50mV IP65 97.500 12/02/26 195.00 USD
 23 10.0 BBA000100100 Battery Balancer 25.650 12/02/26 256.50 USD
-24 50.0 ASS030560200 M8 circular connector Male/Female 3 pole
+24 50.0 ASS030560200 M8 circular connector Male/Female 3 pole 29.000 12/02/26 1450.00 USD
 cable 2m (bag of 2)
-29.000 12/02/26 1450.00 USD
 25 50.0 ASS030530203 VE.Direct Cable 0,3m 8.400 12/02/26 420.00 USD
 26 50.0 ASS030530209 VE.Direct Cable 0,9m 8.400 12/02/26 420.00 USD
 27 50.0 ASS030530218 VE.Direct Cable 1,8m 8.400 12/02/26 420.00 USD
 28 50.0 ASS030530230 VE.Direct Cable 3m 9.200 12/02/26 460.00 USD
 Transport
 66875.00
-
--- 1 of 4 --
-
+Bank: First American Bank
+700 Busse Road
+Elk Grove Village, IL 60007
+Account Number: REDACTED
+ABA# REDACTED
+SWIFT: REDACTED
+For the benefit of Victron Energy BV Pagnr 1
+Victron Energy B.V.
+c/o 70 Water Street
+Thomaston ME 04861
+United States of America
+Phone: (207) 354-0493 Ext.
+Fax:(207) 354-0387
+www.victronenergy.com
 PROFORMA INVOICE
-Payment Terms 100 % Prepayment	:
-Customer Nbr. 122829	: Order Date 12/02/26	:
-Order Nbr. 8829674	:
-PO Nbr. Your ref.	: Ship Terms DDP	:
-Price Planned Total
-Nbr. Qty Part Number Description each for Amount
-Pagnr2
+============================
+DELIVERY ADDRESS INVOICE ADDRESS
+RV Solar & Battery LLC RV Solar & Battery LLC
+335 S. Commerce St 335 S. Commerce St
+Hurricane, UT 84737 Hurricane, UT 84780
+United States of America United States of America
+T +14352295519
+Payment Terms : 100 % Prepayment
+Customer Nbr. : 122829 Order Date : 12/02/26
+Order Nbr. : 8829674
+PO Nbr. : Your ref. Ship Terms : DDP
+Your VAT Nbr. : 86-1915547 :
+Our VAT Nbr. : NL810063207B01
+Nbr. Qty Part Number Description Price Planned Total
+each for Amount
 29 50.0 ASS030530250 VE.Direct Cable 5m 10.400 12/02/26 520.00 USD
 30 25.0 ASS030530310 VE.Direct Cable 10m 12.400 12/02/26 310.00 USD
-31 50.0 ASS030531218 VE.Direct Cable 1,8m (one side Right Angle
+31 50.0 ASS030531218 VE.Direct Cable 1,8m (one side Right Angle 8.400 12/02/26 420.00 USD
 conn)
-8.400 12/02/26 420.00 USD
 32 10.0 ASS030710150 VE.Can to CAN-bus BMS type A Cable 5 m 8.500 12/02/26 85.00 USD
 33 10.0 ASS030720150 VE.Can to CAN-bus BMS type B Cable 5 m 8.500 12/02/26 85.00 USD
 34 10.0 ASS030530010 VE.Direct to USB interface 18.000 12/02/26 180.00 USD
@@ -91,23 +105,38 @@ conn)
 48 10.0 ORI242417040 Orion XS 1400 DC-DC battery charger 209.500 12/02/26 2095.00 USD
 49 10.0 ORI121221040 Orion XS 12/12-70A DC-DC battery charger 232.500 12/02/26 2325.00 USD
 50 10.0 ORI121217050 Orion XS 12/12-50A DC-DC battery charger 193.000 12/02/26 1930.00 USD
-51 3.0 ORI481238120 Orion-Tr Smart 48/12-30A (360W) Isolated
+51 3.0 ORI481238120 Orion-Tr Smart 48/12-30A (360W) Isolated 129.000 12/02/26 387.00 USD
 DC-DC charger
-129.000 12/02/26 387.00 USD
-52 3.0 ORI482438120 Orion-Tr Smart 48/24-16A (380W) Isolated
+52 3.0 ORI482438120 Orion-Tr Smart 48/24-16A (380W) Isolated 129.000 12/02/26 387.00 USD
 DC-DC charger
-129.000 12/02/26 387.00 USD
 53 2.0 SCC145110512 SmartSolar MPPT RS 450/100-MC4 717.000 12/02/26 1434.00 USD
 54 1.0 SCC145120512 SmartSolar MPPT RS 450/200-MC4 1254.500 12/02/26 1254.50 USD
 Transport
 102735.00
-
--- 2 of 4 --
-
+Pagnr 2
+Victron Energy B.V.
+c/o 70 Water Street
+Thomaston ME 04861
+United States of America
+Phone: (207) 354-0493 Ext.
+Fax:(207) 354-0387
+www.victronenergy.com
 PROFORMA INVOICE
-Order Nbr. 8829674
-Order Date 12/02/26
-Pagnr3
+============================
+DELIVERY ADDRESS INVOICE ADDRESS
+RV Solar & Battery LLC RV Solar & Battery LLC
+335 S. Commerce St 335 S. Commerce St
+Hurricane, UT 84737 Hurricane, UT 84780
+United States of America United States of America
+T +14352295519
+Payment Terms : 100 % Prepayment
+Customer Nbr. : 122829 Order Date : 12/02/26
+Order Nbr. : 8829674
+PO Nbr. : Your ref. Ship Terms : DDP
+Your VAT Nbr. : 86-1915547 :
+Our VAT Nbr. : NL810063207B01
+Nbr. Qty Part Number Description Price Planned Total
+each for Amount
 55 10.0 SCC110020160R SmartSolar MPPT 100/20 (up to 48V) Retail 49.500 12/02/26 495.00 USD
 56 5.0 SCC110030210 SmartSolar MPPT 100/30 71.550 12/02/26 357.75 USD
 57 5.0 SCC115035210 SmartSolar MPPT 150/35 102.600 12/02/26 513.00 USD
@@ -119,53 +148,59 @@ Pagnr3
 63 3.0 SCC125110412 SmartSolar MPPT 250/100-Tr VE.Can 340.650 12/02/26 1021.95 USD
 64 3.0 SCC115110411 SmartSolar MPPT 150/100-Tr VE.Can 287.100 12/02/26 861.30 USD
 65 3.0 CCH012050000 Centaur Charger 12/50(3) 120-240V 317.500 12/02/26 952.50 USD
-66 10.0 BPC122547106 Blue Smart IP67 Charger 12/25(1) 120V NEMA
+66 10.0 BPC122547106 Blue Smart IP67 Charger 12/25(1) 120V NEMA 103.500 12/02/26 1035.00 USD
 5-15
-103.500 12/02/26 1035.00 USD
-67 10.0 BPC241247106 Blue Smart IP67 Charger 24/12(1) 120V NEMA
+67 10.0 BPC241247106 Blue Smart IP67 Charger 24/12(1) 120V NEMA 103.500 12/02/26 1035.00 USD
 5-15
-103.500 12/02/26 1035.00 USD
-68 10.0 BPC123048102 Blue Smart IP22 Charger 12/30(3) 120V NEMA
+68 10.0 BPC123048102 Blue Smart IP22 Charger 12/30(3) 120V NEMA 120.650 12/02/26 1206.50 USD
 5-15
-120.650 12/02/26 1206.50 USD
 69 3.0 PMP123021102 MultiPlus 12/3000/120-50 120V VE.Bus 617.000 12/02/26 1851.00 USD
-70 3.0 PMP122305122 MultiPlus-II 12/3000/120-50 120V 50/60Hz (UL
+70 3.0 PMP122305122 MultiPlus-II 12/3000/120-50 120V 50/60Hz (UL 588.000 12/02/26 1764.00 USD
 458)
-588.000 12/02/26 1764.00 USD
-71 3.0 PMP122305102 MultiPlus-II 12/3000/120-50 2x120V 50/60Hz
+71 3.0 PMP122305102 MultiPlus-II 12/3000/120-50 2x120V 50/60Hz 635.500 12/02/26 1906.50 USD
 (UL 458)
-635.500 12/02/26 1906.50 USD
-72 3.0 PMP242301102 MultiPlus 24/3000/70-50 120V VE.Bus (UL
+72 3.0 PMP242301102 MultiPlus 24/3000/70-50 120V VE.Bus (UL 680.500 12/02/26 2041.50 USD
 1741 & 458)
-680.500 12/02/26 2041.50 USD
-73 3.0 PMP242305132 MultiPlus-II 24/3000/70-50 2x120V 50/60Hz
+73 3.0 PMP242305132 MultiPlus-II 24/3000/70-50 2x120V 50/60Hz 674.000 12/02/26 2022.00 USD
 (UL 458)
-674.000 12/02/26 2022.00 USD
 74 2.0 PMP242505110 MultiPlus-II 24/5000/120-95 120V 953.500 12/02/26 1907.00 USD
 75 2.0 PMP483105000 MultiPlus-II 48/10000/140-100 230V 1131.500 01/05/27 2263.00 USD
 Transport
 158584.00
-
--- 3 of 4 --
-
+Pagnr 3
+Victron Energy B.V.
+c/o 70 Water Street
+Thomaston ME 04861
+United States of America
+Phone: (207) 354-0493 Ext.
+Fax:(207) 354-0387
+www.victronenergy.com
 PROFORMA INVOICE
-Order Nbr. 8829674
-Pagnr4
-76 2.0 CMP122200102 MultiPlus Compact 12/2000/80-50 120V
+============================
+DELIVERY ADDRESS INVOICE ADDRESS
+RV Solar & Battery LLC RV Solar & Battery LLC
+335 S. Commerce St 335 S. Commerce St
+Hurricane, UT 84737 Hurricane, UT 84780
+United States of America United States of America
+T +14352295519
+Payment Terms : 100 % Prepayment
+Customer Nbr. : 122829 Order Date : 12/02/26
+Order Nbr. : 8829674
+PO Nbr. : Your ref. Ship Terms : DDP
+Your VAT Nbr. : 86-1915547 :
+Our VAT Nbr. : NL810063207B01
+Nbr. Qty Part Number Description Price Planned Total
+each for Amount
+76 2.0 CMP122200102 MultiPlus Compact 12/2000/80-50 120V 526.500 12/02/26 1053.00 USD
 VE.Bus (UL 458)
-526.500 12/02/26 1053.00 USD
-77 2.0 PMP122200102 MultiPlus 12/2000/80-50 120V 50/60Hz VE.Bus
+77 2.0 PMP122200102 MultiPlus 12/2000/80-50 120V 50/60Hz VE.Bus 502.000 12/02/26 1004.00 USD
 (UL 458)
-502.000 12/02/26 1004.00 USD
-78 2.0 QUA485021100 Quattro 48/5000/70-100/100 120V 50/60Hz
+78 2.0 QUA485021100 Quattro 48/5000/70-100/100 120V 50/60Hz 891.000 12/02/26 1782.00 USD
 VE.Bus
-891.000 12/02/26 1782.00 USD
-79 2.0 PMP482305102 MultiPlus-II 48/3000/35-50 120V 50/60Hz (UL
+79 2.0 PMP482305102 MultiPlus-II 48/3000/35-50 120V 50/60Hz (UL 554.500 12/02/26 1109.00 USD
 1741 & 458)
-554.500 12/02/26 1109.00 USD
 80 25.0 ASS000001000 Temperature sensor QUA/PMP/Venus GX 12.000 12/02/26 300.00 USD
 81 1.0 ORDER Ordercosts 65.000 12/02/26 65.00 USD
-Total for goods
-80747.20 USD
-TOTAL AMOUNT
-80747.20
+Total for goods TOTAL AMOUNT
+80747.20 USD 80747.20
+Pagnr 4
