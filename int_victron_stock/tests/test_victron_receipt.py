@@ -106,6 +106,8 @@ BPP900450130 Cerbo GX MK3 HQ2636C6ZHZ 1 Each .45
         self.assertEqual(parsed["total"], 2.0)
         by_sku = {line["sku"]: line for line in parsed["lines"]}
         self.assertEqual(by_sku["BPP900450130"]["serials"], ["HQ2636C6ZHZ"])
+        parsed = parse_victron_packing_list(text + "\n1153971 7\n")
+        self.assertEqual(parsed["total"], 2.0)
 
     def test_serial_file_keeps_vrm_and_drops_encrypted_keys(self):
         parsed = parse_victron_serials(SHORT_SERIALS)

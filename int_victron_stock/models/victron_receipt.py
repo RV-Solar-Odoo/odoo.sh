@@ -19,7 +19,9 @@ SERIAL_QTY = re.compile(
 REF_NUMBER = re.compile(r"(?<!\d)(\d{5,})\s*/\s*(\d{5,})(?!\d)")
 SHIPPED_VIA = re.compile(r"Shipped Via\s+([A-Za-z0-9][A-Za-z0-9 ._-]*?)(?:\s+Vendor\b|$)")
 TOTAL_LINE = re.compile(r"^(\d+\.\d{2})(?:\s+\d+\.\d{2})+$")
-COUNT_TOTAL = re.compile(r"^(\d+(?:\.\d+)?)\s+\.?\d+(?:\.\d+)?$")
+# Qty and weight on their own line, as in "31 25.80". Not an order number
+# such as "1153971 7", which some PDF readers split off the header.
+COUNT_TOTAL = re.compile(r"^(\d{1,4}(?:\.\d+)?)\s+(\.?\d{1,4}(?:\.\d+)?)$")
 FILE_REF = re.compile(r"(\d{5,})_(\d{5,})")
 
 
@@ -29,6 +31,11 @@ class VictronReceiptError(ValueError):
 
 def _sku(prefix, digits):
     return f"{prefix}{digits}"
+
+
+def _qty(value):
+    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _looks_like_serial(token):
@@ -209,7 +216,7 @@ def parse_victron_packing_list(text):
             stated_total = float(total.group(1))
             continue
         count_total = COUNT_TOTAL.match(line)
-        if count_total:
+        if count_total and stated_total is None:
             stated_total = float(count_total.group(1))
     if not order_number:
         raise VictronReceiptError("This packing list has no Victron order number.")
@@ -218,7 +225,7 @@ def parse_victron_packing_list(text):
     parsed_total = sum(line["qty"] for line in lines)
     if stated_total is not None and abs(parsed_total - stated_total) > 0.001:
         raise VictronReceiptError(
-            f"The packing list lines add up to {parsed_total:g} but the printed total is {stated_total:g}."
+            f"The packing list lines add up to {_qty(parsed_total)} but the printed total is {_qty(stated_total)}."
         )
     combined = _aggregate_packing_lines(lines)
     return {
