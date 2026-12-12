@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="victron_receipt_wizard_form" model="ir.ui.view">
+        <field name="name">int.victron.receipt.wizard.form</field>
+        <field name="model">int.victron.receipt.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Upload Victron Shipment">
+                <group invisible="line_ids">
+                    <field name="picking_id" invisible="1"/>
+                    <field name="packing_file" filename="packing_filename"/>
+                    <field name="packing_filename" invisible="1"/>
+                    <field name="serial_file" filename="serial_filename"/>
+                    <field name="serial_filename" invisible="1"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="line_ids">
+                    Upload Victron's packing list, the serial file, or both. This fills the receipt. It does not validate it.
+                </div>
+                <group invisible="not order_number">
+                    <field name="order_number"/>
+                    <field name="shipment_number"/>
+                    <field name="missing_count" invisible="1"/>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not missing_count">
+                    Lines in red are not on this receipt. They will be listed on it and not received.
+                </div>
+                <field name="line_ids" invisible="not line_ids" readonly="1">
+                    <list decoration-danger="not product_id" create="false" delete="false" edit="false">
+                        <field name="sku"/>
+                        <field name="name"/>
+                        <field name="quantity"/>
+                        <field name="serial_count"/>
+                        <field name="pallet"/>
+                        <field name="product_id"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_read" type="object" string="Read Shipment" class="btn-primary" invisible="line_ids"/>
+                    <button name="action_apply" type="object" string="Fill Receipt" class="btn-primary" invisible="not line_ids"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_int_victron_receipt" model="ir.actions.act_window">
+        <field name="name">Upload Victron Shipment</field>
+        <field name="res_model">int.victron.receipt.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'default_picking_id': active_id}</field>
+    </record>
+
+    <record id="view_picking_form_victron_receipt" model="ir.ui.view">
+        <field name="name">stock.picking.form.victron.receipt</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form/header" position="inside">
+                <button name="%(action_int_victron_receipt)d" type="action" string="Upload Victron Shipment"
+                        invisible="picking_type_code != 'incoming' or state in ('done', 'cancel')"
+                        groups="stock.group_stock_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_production_lot_form_victron" model="ir.ui.view">
+        <field name="name">stock.lot.form.victron.receipt</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='ref']" position="after">
+                <field name="int_vrm_portal_id"/>
+                <field name="int_openpaygo_starting_code"/>
+                <field name="int_payg_hmac" invisible="not int_payg_hmac"/>
+                <field name="int_openpaygo_private_key" invisible="not int_openpaygo_private_key"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

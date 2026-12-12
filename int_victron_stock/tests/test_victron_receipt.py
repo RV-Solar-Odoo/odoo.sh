@@ -1,0 +1,125 @@
+import os
+
+from odoo.exceptions import UserError
+from odoo.fields import Command
+from odoo.tests import TransactionCase, tagged
+
+from odoo.addons.int_victron_stock.models.victron_receipt import (
+    parse_victron_packing_list,
+    parse_victron_serials,
+)
+
+PACKING = os.path.join(os.path.dirname(__file__), "fixtures", "victron_packing_list.txt")
+
+SHORT_PACKING = """
+Ref. Number 8829674/26098528 Shipped Via Estes
+ASS 030530250 VE.Direct Cable 5m Pallet: 62234 50.00 Each 50.00 Each 0.024 0.99
+BPP900451100 Cerbo GX Pallet: 56565 2.00 Each 2.00 Each 0.032 8.40
+ZZZ999999 Not on the receipt Pallet: 1 1.00 Each 1.00 Each 0.01 0.01
+53.00 53.00 0.10 1.00
+"""
+
+SHORT_SERIALS = """Part number,Serial number,VRM Portal ID,PAYG-HMAC private key,OpenPAYGO private key,OpenPAYGO starting code
+BPP900451100,HQ1,c061aaa,,,111
+BPP900451100,HQ2,c061bbb,encrypted,encrypted,222
+"""
+
+
+@tagged("post_install", "-at_install")
+class TestVictronReceipt(TransactionCase):
+
+    def test_packing_list_reads_spaced_part_numbers(self):
+        with open(PACKING, encoding="utf-8") as handle:
+            parsed = parse_victron_packing_list(handle.read())
+        self.assertEqual(parsed["order_number"], "8829674")
+        self.assertEqual(parsed["shipment_number"], "26098528")
+        self.assertEqual(parsed["shipped_via"], "Estes")
+        self.assertEqual(
+            [(line["sku"], line["qty"]) for line in parsed["lines"]],
+            [
+                ("ASS030530250", 50.0),
+                ("ASS030530310", 25.0),
+                ("BPP900451100", 20.0),
+                ("BPP900453100", 5.0),
+                ("CCH012050000", 3.0),
+                ("LYN060404010", 10.0),
+                ("PMP122305122", 3.0),
+            ],
+        )
+        self.assertEqual(parsed["total"], 116.0)
+
+    def test_serial_file_keeps_vrm_and_drops_encrypted_keys(self):
+        parsed = parse_victron_serials(SHORT_SERIALS)
+        self.assertEqual(list(parsed["by_sku"]), ["BPP900451100"])
+        first, second = parsed["lines"]
+        self.assertEqual(first["vrm"], "c061aaa")
+        self.assertEqual(first["starting_code"], "111")
+        self.assertEqual(second["openpaygo_key"], "")
+        self.assertEqual(second["payg_hmac"], "")
+        self.assertEqual(second["starting_code"], "222")
+
+    def _product(self, name, sku, tracking="none"):
+        product = self.env["product.product"].create({
+            "name": name,
+            "type": "consu",
+            "is_storable": True,
+            "list_price": 10.0,
+            "taxes_id": [Command.clear()],
+            "default_code": sku,
+        })
+        if tracking != "none":
+            product.product_tmpl_id.tracking = tracking
+        return product
+
+    def _receipt(self, lines, partner_ref):
+        vendor = self.env["res.partner"].create({"name": "Victron Receipt Vendor", "supplier_rank": 1})
+        order = self.env["purchase.order"].create({
+            "partner_id": vendor.id,
+            "partner_ref": partner_ref,
+            "order_line": [
+                Command.create({
+                    "product_id": product.id,
+                    "product_qty": qty,
+                    "price_unit": 1.0,
+                    "product_uom_id": product.uom_id.id,
+                })
+                for product, qty in lines
+            ],
+        })
+        order.button_confirm()
+        receipt = order.picking_ids[:1]
+        self.assertEqual(receipt.picking_type_code, "incoming")
+        return receipt
+
+    def test_shipment_fills_the_receipt_and_stores_serials(self):
+        cable = self._product("VE.Direct Cable 5m", "ASS030530250")
+        cerbo = self._product("Cerbo GX", "BPP900451100", tracking="serial")
+        later = self._product("Ships later", "LATER-1")
+        receipt = self._receipt([(cable, 50), (cerbo, 2), (later, 4)], "8829674")
+        packing = parse_victron_packing_list(SHORT_PACKING)
+        serials = parse_victron_serials(SHORT_SERIALS)
+        receipt._int_apply_victron_shipment(packing, serials, [])
+        cable_move = receipt.move_ids.filtered(lambda move: move.product_id == cable)
+        cerbo_move = receipt.move_ids.filtered(lambda move: move.product_id == cerbo)
+        later_move = receipt.move_ids.filtered(lambda move: move.product_id == later)
+        self.assertTrue(cable_move.picked)
+        self.assertEqual(cable_move.quantity, 50.0)
+        self.assertTrue(cerbo_move.picked)
+        self.assertEqual(len(cerbo_move.move_line_ids), 2)
+        lots = cerbo_move.move_line_ids.lot_id.sorted("name")
+        self.assertEqual(lots.mapped("name"), ["HQ1", "HQ2"])
+        self.assertEqual(lots[0].int_vrm_portal_id, "c061aaa")
+        self.assertEqual(lots[0].int_openpaygo_starting_code, "111")
+        self.assertFalse(lots[1].int_openpaygo_private_key)
+        self.assertFalse(later_move.picked)
+        note = "\n".join(receipt.message_ids.mapped("body"))
+        self.assertIn("ZZZ999999", note)
+        self.assertIn("was not validated", note)
+
+    def test_a_different_order_number_is_refused(self):
+        cable = self._product("Other cable", "ASS030530250")
+        receipt = self._receipt([(cable, 50)], "9999999")
+        packing = parse_victron_packing_list(SHORT_PACKING)
+        with self.assertRaises(UserError):
+            receipt._int_apply_victron_shipment(packing, {"by_sku": {}}, [])
+        self.assertFalse(receipt.move_ids.picked)

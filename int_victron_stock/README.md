@@ -6,6 +6,10 @@ Shows our warehouse stock and Victron's E-Order stock on the shop, sells Victron
 
 Purchase → Orders → Upload Victron Proforma reads Victron's proforma PDF (the document they send for an order such as 8829674) and drafts a purchase order for the Victron vendor set under Inventory → Settings → Victron E-Order. Part numbers match the Victron SKU, or the internal reference when the Victron SKU is empty. Quantities, unit prices, and planned dates come from the PDF, not from the vendor price list. The Victron order number is the vendor reference. The PDF is attached to the draft. Lines whose part number is not a product here are left off and listed on the purchase order. Nothing is sent to Victron. Uploading the same order number again is refused, and the message names the purchase order that already has it.
 
+## Victron shipment on a receipt
+
+On an incoming receipt, **Upload Victron Shipment** reads the packing-list PDF and the serial CSV for that shipment (for example order 8829674, shipment 26098528). Quantities come from the packing list. Serial-tracked products get one receipt line per serial number, with the VRM portal id and OpenPAYGO starting code stored on the serial. A part number that is not on the receipt is listed and skipped. Products this shipment does not include stay on the receipt so they can be backordered when it is validated. The upload does not validate the receipt. The file's order number has to match the purchase order's vendor reference.
+
 ## Backorders
 
 A storable product with Odoo's **Sell when Out-of-Stock** ticked (Sales tab) can be ordered beyond what we and Victron have. The rest is a backorder. With the box unticked the old rule stays: "Currently unavailable" once both stocks are empty.

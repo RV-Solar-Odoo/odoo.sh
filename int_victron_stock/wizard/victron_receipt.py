@@ -1,0 +1,166 @@
+import base64
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.fields import Command
+
+from odoo.addons.int_victron_stock.models.victron_proforma import (
+    VictronProformaError,
+    proforma_text_from_pdf,
+)
+from odoo.addons.int_victron_stock.models.victron_receipt import (
+    VictronReceiptError,
+    order_number_from_filename,
+    parse_victron_packing_list,
+    parse_victron_serials,
+)
+
+MAX_BYTES = 15 * 1024 * 1024
+
+
+class VictronReceiptWizard(models.TransientModel):
+    _name = "int.victron.receipt.wizard"
+    _description = "Upload a Victron packing list"
+
+    picking_id = fields.Many2one(
+        "stock.picking",
+        required=True,
+        default=lambda self: self.env.context.get("active_id") if self.env.context.get("active_model") == "stock.picking" else False,
+    )
+    packing_file = fields.Binary(string="Packing list PDF")
+    packing_filename = fields.Char()
+    serial_file = fields.Binary(string="Serial numbers CSV")
+    serial_filename = fields.Char()
+    order_number = fields.Char(string="Victron order", readonly=True)
+    shipment_number = fields.Char(string="Shipment", readonly=True)
+    line_ids = fields.One2many("int.victron.receipt.wizard.line", "wizard_id")
+    missing_count = fields.Integer(compute="_compute_missing_count")
+
+    @api.depends("line_ids.product_id")
+    def _compute_missing_count(self):
+        for wizard in self:
+            wizard.missing_count = len(wizard.line_ids.filtered(lambda line: not line.product_id))
+
+    def _int_read_files(self):
+        self.ensure_one()
+        packing = None
+        serials = None
+        files = []
+        file_order = ""
+        file_shipment = ""
+        if self.packing_file:
+            raw = base64.b64decode(self.packing_file)
+            if len(raw) > MAX_BYTES:
+                raise UserError(self.env._("That packing list is too large."))
+            if not raw.startswith(b"%PDF"):
+                raise UserError(self.env._("The packing list needs to be the PDF from Victron."))
+            try:
+                packing = parse_victron_packing_list(proforma_text_from_pdf(raw))
+            except (VictronReceiptError, VictronProformaError) as exc:
+                raise UserError(str(exc)) from exc
+            files.append((self.packing_filename or "packing-list.pdf", raw, "application/pdf"))
+        if self.serial_file:
+            raw = base64.b64decode(self.serial_file)
+            if len(raw) > MAX_BYTES:
+                raise UserError(self.env._("That serial file is too large."))
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = raw.decode("latin-1")
+            try:
+                serials = parse_victron_serials(text)
+            except VictronReceiptError as exc:
+                raise UserError(str(exc)) from exc
+            file_order, file_shipment = order_number_from_filename(self.serial_filename)
+            files.append((self.serial_filename or "serials.csv", raw, "text/csv"))
+        if packing is None and serials is None:
+            raise UserError(self.env._("Choose the packing list, the serial file, or both."))
+        if packing and file_order and packing["order_number"] != file_order:
+            raise UserError(self.env._(
+                "The packing list is Victron order %(packing)s, but the serial file name says %(serial)s.",
+                packing=packing["order_number"],
+                serial=file_order,
+            ))
+        if packing is None and file_order:
+            packing = {
+                "order_number": file_order,
+                "shipment_number": file_shipment,
+                "shipped_via": "",
+                "lines": [],
+            }
+        return packing, serials, files
+
+    def _int_preview_lines(self, packing, serials):
+        packing_lines = {line["sku"]: line for line in (packing or {}).get("lines") or []}
+        serial_map = (serials or {}).get("by_sku") or {}
+        skus = list(packing_lines)
+        for sku in serial_map:
+            if sku not in packing_lines:
+                skus.append(sku)
+        orders = self.env["purchase.order"]
+        moves = self.picking_id.move_ids
+        commands = []
+        for sku in skus:
+            packed = packing_lines.get(sku)
+            rows = serial_map.get(sku) or []
+            product = orders._int_product_for_victron_sku(sku)
+            on_receipt = bool(product and moves.filtered(
+                lambda move, product=product: move.product_id == product and move.state not in ("done", "cancel")
+            ))
+            commands.append(Command.create({
+                "sku": sku,
+                "name": packed["name"] if packed else (product.display_name if product else sku),
+                "quantity": packed["qty"] if packed else float(len(rows)),
+                "serial_count": len(rows),
+                "pallet": packed["pallet"] if packed else "",
+                "product_id": product.id if on_receipt else False,
+            }))
+        return commands
+
+    def action_read(self):
+        self.ensure_one()
+        if not self.picking_id:
+            raise UserError(self.env._("Open a receipt first."))
+        packing, serials, _files = self._int_read_files()
+        self.line_ids.unlink()
+        self.write({
+            "order_number": (packing or {}).get("order_number") or "",
+            "shipment_number": (packing or {}).get("shipment_number") or "",
+            "line_ids": self._int_preview_lines(packing, serials),
+        })
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Upload Victron Shipment"),
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "views": [(False, "form")],
+            "target": "new",
+        }
+
+    def action_apply(self):
+        self.ensure_one()
+        packing, serials, files = self._int_read_files()
+        self.picking_id._int_apply_victron_shipment(packing, serials, files)
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "stock.picking",
+            "res_id": self.picking_id.id,
+            "view_mode": "form",
+            "views": [(False, "form")],
+            "target": "current",
+        }
+
+
+class VictronReceiptWizardLine(models.TransientModel):
+    _name = "int.victron.receipt.wizard.line"
+    _description = "Victron packing list line"
+    _order = "id"
+
+    wizard_id = fields.Many2one("int.victron.receipt.wizard", required=True, ondelete="cascade")
+    sku = fields.Char(string="Part number")
+    name = fields.Char(string="Description")
+    quantity = fields.Float(string="Qty")
+    serial_count = fields.Integer(string="Serials")
+    pallet = fields.Char(string="Pallet")
+    product_id = fields.Many2one("product.product", string="On this receipt")
