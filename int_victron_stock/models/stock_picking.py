@@ -2,7 +2,7 @@ import base64
 
 from markupsafe import Markup, escape
 
-from odoo import models
+from odoo import fields, models
 from odoo.exceptions import UserError
 
 from .victron_receipt import merge_victron_serials
@@ -10,6 +10,12 @@ from .victron_receipt import merge_victron_serials
 
 class StockPicking(models.Model):
     _inherit = "stock.picking"
+
+    int_victron_shipment_started = fields.Boolean(
+        string="Victron Shipment Uploaded",
+        copy=False,
+        help="The first Victron upload set every other line on this receipt to 0. Later uploads add to it.",
+    )
 
     def _add_delivery_cost_to_so(self):
         """A follow-up shipment must not add a second shipping charge.
@@ -68,20 +74,36 @@ class StockPicking(models.Model):
             move._set_quantity_done(qty)
         move.picked = True
 
+    def _int_add_quantity(self, move, qty):
+        self._int_receive_quantity(move, move.quantity + qty)
+
     def _int_receive_serials(self, move, rows):
         move.move_line_ids.unlink()
+        self._int_add_serials(move, rows)
+
+    def _int_add_serials(self, move, rows):
+        """Add serials that are not already on this receipt line. Returns how many were new."""
+        existing = {name.upper() for name in move.move_line_ids.lot_id.mapped("name") if name}
+        added = 0
         for row in rows:
+            serial = (row.get("serial") or "").upper()
+            if not serial or serial in existing:
+                continue
             lot = self._int_victron_lot(move.product_id, row)
             values = move._prepare_move_line_vals(quantity=1)
             values.update({"lot_id": lot.id, "quantity": 1})
             self.env["stock.move.line"].create(values)
+            existing.add(serial)
+            added += 1
         move.picked = True
+        return added
 
     def _int_apply_victron_shipment(self, packing, serials, files):
         """Fill this receipt from a Victron packing list and serial file.
 
-        Products on the receipt that this shipment does not include are set to
-        0, so validating puts them on a backorder. The receipt is not validated.
+        The first upload sets every product that was not in the file to 0.
+        Later uploads add to what is already there and leave those zeros alone.
+        The receipt is not validated.
         """
         self.ensure_one()
         if self.state in ("done", "cancel") or self.picking_type_code != "incoming":
@@ -104,6 +126,7 @@ class StockPicking(models.Model):
         missing = []
         warnings = []
         touched = self.env["stock.move"]
+        adding = self.int_victron_shipment_started
         skus = []
         for line in packing.get("lines") or []:
             if line["sku"] not in skus:
@@ -131,35 +154,47 @@ class StockPicking(models.Model):
                     "%(sku)s is on more than one line of this receipt. The shipment was put on the first line.",
                     sku=sku,
                 ))
-            if product.tracking == "serial":
-                if not rows:
-                    self._int_receive_quantity(move, qty)
-                    touched |= move
-                    warnings.append(self.env._(
-                        "%(sku)s is on the packing list for %(qty)s. The serial file does not include it, so that quantity was kept and no serial numbers were added.",
-                        sku=sku,
-                        qty=qty,
-                    ))
-                    received.append({"sku": sku, "name": label, "qty": qty, "serials": 0})
-                    continue
-                if packed and abs(packed["qty"] - len(rows)) > 0.001:
-                    warnings.append(self.env._(
-                        "%(sku)s shows %(qty)s on the packing list and %(count)s serial numbers. The serial numbers were received.",
-                        sku=sku,
-                        qty=packed["qty"],
-                        count=len(rows),
-                    ))
-                self._int_receive_serials(move, rows)
+            if product.tracking == "serial" and rows:
+                if adding:
+                    added = self._int_add_serials(move, rows)
+                    if added < len(rows):
+                        warnings.append(self.env._(
+                            "%(count)s serial number(s) for %(sku)s were already on this receipt and were not added again.",
+                            sku=sku,
+                            count=len(rows) - added,
+                        ))
+                    qty = float(added)
+                else:
+                    if packed and abs(packed["qty"] - len(rows)) > 0.001:
+                        warnings.append(self.env._(
+                            "%(sku)s shows %(qty)s on the packing list and %(count)s serial numbers. The serial numbers were received.",
+                            sku=sku,
+                            qty=packed["qty"],
+                            count=len(rows),
+                        ))
+                    self._int_receive_serials(move, rows)
+                    qty = float(len(rows))
                 touched |= move
-                received.append({"sku": sku, "name": label, "qty": float(len(rows)), "serials": len(rows)})
+                received.append({"sku": sku, "name": label, "qty": qty, "serials": int(qty)})
                 continue
             if rows:
                 warnings.append(self.env._(
-                    "%(sku)s has %(count)s serial numbers, but the product is not tracked by serial. The quantity was set and the serials were not.",
+                    "%(sku)s has %(count)s serial numbers, but the product is not tracked by serial. The quantity was %(how)s and the serials were not.",
                     sku=sku,
                     count=len(rows),
+                    how=self.env._("added") if adding else self.env._("set"),
                 ))
-            self._int_receive_quantity(move, qty)
+            elif product.tracking == "serial":
+                warnings.append(self.env._(
+                    "%(sku)s is on the packing list for %(qty)s. The serial file does not include it, so that quantity was %(how)s and no serial numbers were added.",
+                    sku=sku,
+                    qty=qty,
+                    how=self.env._("added") if adding else self.env._("kept"),
+                ))
+            if adding:
+                self._int_add_quantity(move, qty)
+            else:
+                self._int_receive_quantity(move, qty)
             touched |= move
             received.append({"sku": sku, "name": label, "qty": qty, "serials": 0})
         if not received:
@@ -168,16 +203,19 @@ class StockPicking(models.Model):
                 "None of these products are on this receipt (%(detail)s).",
                 detail=detail,
             ))
-        held = self.move_ids.filtered(lambda move: move.state not in ("done", "cancel")) - touched
-        for move in held:
-            self._int_receive_quantity(move, 0)
+        held = self.env["stock.move"]
+        if not adding:
+            held = self.move_ids.filtered(lambda move: move.state not in ("done", "cancel")) - touched
+            for move in held:
+                self._int_receive_quantity(move, 0)
+            self.int_victron_shipment_started = True
         self._int_victron_shipment_note(
             order_number, shipment_number, packing.get("shipped_via") or "",
-            received, missing, warnings, files, held,
+            received, missing, warnings, files, held, adding,
         )
         return {"received": received, "missing": missing, "warnings": warnings}
 
-    def _int_victron_shipment_note(self, order_number, shipment_number, shipped_via, received, missing, warnings, files, held):
+    def _int_victron_shipment_note(self, order_number, shipment_number, shipped_via, received, missing, warnings, files, held, added=False):
         title = self.env._("Victron shipment %(shipment)s for order %(order)s.", shipment=shipment_number or "—", order=order_number or "—")
         if shipped_via:
             title = f"{title} {self.env._('Shipped via %(carrier)s.', carrier=shipped_via)}"
@@ -191,6 +229,10 @@ class StockPicking(models.Model):
             for item in received
         )
         body = Markup("<p>%s</p><ul>%s</ul>") % (escape(title), received_items)
+        if added:
+            body += Markup("<p>%s</p>") % escape(self.env._(
+                "Added to the quantities already on this receipt. Lines left at 0 stay at 0."
+            ))
         if missing:
             missing_items = Markup("").join(
                 Markup("<li>%s — %s × %s</li>") % (escape(item["sku"]), escape(item["name"]), item["qty"])

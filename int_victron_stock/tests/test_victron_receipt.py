@@ -179,6 +179,40 @@ BPP900450130 Cerbo GX MK3 HQ2636C6ZHZ 1 Each .45
         self.assertIn("was not validated", note)
         self.assertIn("LATER-1", note)
         self.assertIn("set to 0", note)
+        self.assertTrue(receipt.int_victron_shipment_started)
+
+    def test_later_uploads_add_and_leave_zeros_alone(self):
+        cable = self._product("VE.Direct Cable 5m", "ASS030530250")
+        cerbo = self._product("Cerbo GX", "BPP900451100", tracking="serial")
+        lynx = self._product("Lynx", "LYN060404010")
+        receipt = self._receipt([(cable, 50), (cerbo, 2), (lynx, 10)], "8829674")
+        receipt._int_apply_victron_shipment(
+            parse_victron_packing_list(SHORT_PACKING), {"lines": [], "by_sku": {}}, [],
+        )
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == cable).quantity, 50.0)
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == cerbo).quantity, 2.0)
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == lynx).quantity, 0.0)
+        more = parse_victron_packing_list("""
+Ref. Number 8829674/26099999 Shipped Via Estes
+ASS 030530250 VE.Direct Cable 5m Pallet: 1 10.00 Each 10.00 Each 0.01 0.20
+LYN060404010 Lynx Pallet: 1 4.00 Each 4.00 Each 0.01 0.40
+14.00 14.00 0.02 0.60
+""")
+        receipt._int_apply_victron_shipment(more, {"lines": [], "by_sku": {}}, [])
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == cable).quantity, 60.0)
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == cerbo).quantity, 2.0)
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == lynx).quantity, 4.0)
+        extra = parse_victron_serials("Part number,Serial number\nBPP900451100,HQ3\n")
+        receipt._int_apply_victron_shipment(
+            {"order_number": "8829674", "lines": [], "shipment_number": "2", "serials": {"lines": [], "by_sku": {}}},
+            extra,
+            [],
+        )
+        cerbo_move = receipt.move_ids.filtered(lambda move: move.product_id == cerbo)
+        self.assertEqual(cerbo_move.move_line_ids.lot_id.mapped("name"), ["HQ3"])
+        self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == lynx).quantity, 4.0)
+        note = "\n".join(receipt.message_ids.mapped("body"))
+        self.assertIn("Added to the quantities", note)
 
     def test_a_serial_file_for_other_products_does_not_clear_the_packing_list(self):
         cable = self._product("VE.Direct Cable 5m", "ASS030530250")
