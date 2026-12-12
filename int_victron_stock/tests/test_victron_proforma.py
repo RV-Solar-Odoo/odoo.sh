@@ -137,6 +137,28 @@ class TestVictronProforma(TransactionCase):
             )
             self.assertEqual(parsed["lines"][1]["name"], "Orion 24/12-80 DC-DC converter IP20")
 
+    def test_commercial_invoice_reads_a_quantity_glued_to_the_part_number(self):
+        # Older PDF readers print "5ASS030530250" and glue the date to the customer number.
+        parsed = parse_victron_proforma("""
+        Articlenumber
+        Order 8829673 Your order nr .: LPM-Mike
+        Invoice26097879
+        2026-12-08122829
+        DDP
+        100 % Prepayment
+        5ASS030530250 VE.Direct Cable 5m China 8544.42.90.90  65,00  13,000  65,00  1 USD
+        10BPP900450130 Cerbo GX MK3 Malaysia 8517.18.00.50  1.960,00  196,000  1.960,00  2 USD
+        Ordercosts  65,00 USD
+        2.025,00
+        2.090,00
+        """)
+        self.assertEqual(parsed["order_date"], date(2026, 12, 8))
+        self.assertEqual(parsed["your_order"], "LPM-Mike")
+        self.assertEqual(parsed["lines"][0]["sku"], "ASS030530250")
+        self.assertEqual(parsed["lines"][0]["qty"], 5.0)
+        self.assertEqual(parsed["lines"][1]["qty"], 10.0)
+        self.assertAlmostEqual(parsed["total"], 2090.00, places=2)
+
     def test_commercial_invoice_becomes_a_draft_at_the_pdf_price(self):
         parsed = parse_victron_proforma("""
         Articlenumber

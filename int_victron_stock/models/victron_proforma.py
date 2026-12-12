@@ -102,14 +102,15 @@ def _line_amount(qty, price):
 # Commercial invoice (invoice 26097879): "5 ASS030530250 … 65,00 13,000 65,00 1 USD".
 # Thousands are dots and the decimal mark is a comma. Price each has 3 decimals.
 EU_AMOUNT = re.compile(r"(?<!\d)(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)")
+# Some PDF readers glue the quantity to the part number: "5ASS030530250".
 COMMERCIAL_LINE = re.compile(
-    r"^(?P<qty>\d+)\s+(?P<sku>[A-Z][A-Z0-9]{2,})\s+(?P<body>.*?)\s+"
+    r"^(?P<qty>\d+)\s*(?P<sku>[A-Z][A-Z0-9]{2,})\s+(?P<body>.*?)\s+"
     r"(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s+"
     r"(?P<price>\d{1,3}(?:\.\d{3})*,\d{3}|\d+,\d{3})\s+"
     r"(?P<customs>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s+"
     r"(?P<nbr>\d+)\s+USD$"
 )
-COMMERCIAL_START = re.compile(r"^\d+\s+[A-Z][A-Z0-9]{2,}\b")
+COMMERCIAL_START = re.compile(r"^\d+\s*[A-Z][A-Z0-9]{2,}\b")
 HS_CODE = re.compile(r"\d{4}(?:\.\d{2})+(?:-\d+)?$")
 ORIGIN = (
     "china", "india", "malaysia", "netherlands", "the netherlands", "vietnam",
@@ -199,7 +200,8 @@ def _parse_commercial_invoice(text):
     order_date = None
     dated = re.search(r"Invoice date[ \t]*:?[ \t]*(20\d{2}-\d{2}-\d{2})", text, re.IGNORECASE)
     if not dated:
-        dated = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
+        # "2026-12-08122829" is the date glued to the customer number.
+        dated = re.search(r"(20\d{2}-\d{2}-\d{2})", text)
     if dated:
         year, month, day = (int(part) for part in dated.group(1).split("-"))
         order_date = date(year, month, day)
@@ -215,7 +217,7 @@ def _parse_commercial_invoice(text):
                 break
     your_order = ""
     yours = re.search(
-        r"Your order nr\.?[ \t]*:?[ \t]*([A-Za-z0-9][A-Za-z0-9._-]*)",
+        r"Your order nr\s*\.?[ \t]*:?[ \t]*([A-Za-z0-9][A-Za-z0-9._-]*)",
         text,
         re.IGNORECASE,
     )
