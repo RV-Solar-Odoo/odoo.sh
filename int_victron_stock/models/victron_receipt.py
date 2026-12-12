@@ -8,9 +8,15 @@ PRODUCT_LINE = re.compile(r"^(?P<prefix>[A-Z]{2,4})\s*(?P<digits>\d{6,})\s+(?P<r
 PALLET_QTY = re.compile(
     r"^(?P<name>.*?)\s+Pallet:\s*(?P<pallet>\d+)\s+(?P<qty>\d+(?:\.\d+)?)\s+Each\b"
 )
+# One row per unit: description, optional serial, quantity, Each, weight.
+# Weight may be ".45" or "1.00".
+SERIAL_QTY = re.compile(
+    r"^(?P<body>.*\S)\s+(?P<qty>\d+(?:\.\d+)?)\s+Each\s+(?P<kg>\.?\d+(?:\.\d+)?)\s*$"
+)
 REF_NUMBER = re.compile(r"Ref\.\s*Number\s+(\d+)\s*/\s*(\d+)")
 SHIPPED_VIA = re.compile(r"Shipped Via\s+([A-Za-z0-9][A-Za-z0-9 ._-]*?)(?:\s+Vendor\b|$)")
 TOTAL_LINE = re.compile(r"^(\d+\.\d{2})(?:\s+\d+\.\d{2})+$")
+COUNT_TOTAL = re.compile(r"^(\d+(?:\.\d+)?)\s+\.?\d+(?:\.\d+)?$")
 FILE_REF = re.compile(r"(\d{5,})_(\d{5,})")
 
 
@@ -22,8 +28,132 @@ def _sku(prefix, digits):
     return f"{prefix}{digits}"
 
 
+def _looks_like_serial(token):
+    """Victron serials are a capital letter, then letters and digits, with no spaces."""
+    return bool(re.fullmatch(r"[A-Z][A-Z0-9]{7,}", token or "") and re.search(r"\d", token))
+
+
+def _read_product_rest(rest, sku):
+    """A pallet line, or a line that prints the serial number beside the quantity."""
+    pallet = PALLET_QTY.match(rest)
+    if pallet:
+        return {
+            "name": pallet.group("name").strip() or sku,
+            "qty": float(pallet.group("qty")),
+            "pallet": pallet.group("pallet"),
+            "serials": [],
+        }
+    serial_line = SERIAL_QTY.match(rest)
+    if not serial_line:
+        return None
+    body = serial_line.group("body").strip()
+    name, serials = body, []
+    parts = body.rsplit(" ", 1)
+    if len(parts) == 2 and _looks_like_serial(parts[1]):
+        name = parts[0].strip()
+        serials = [parts[1]]
+    return {
+        "name": name or sku,
+        "qty": float(serial_line.group("qty")),
+        "pallet": "",
+        "serials": serials,
+    }
+
+
+def _aggregate_packing_lines(lines):
+    """One row per part number. Repeated serial rows add up."""
+    grouped = {}
+    order = []
+    seen = {}
+    for line in lines:
+        for serial in line["serials"]:
+            previous = seen.get(serial.upper())
+            if previous == line["sku"]:
+                raise VictronReceiptError(f"Serial {serial} is listed twice for {line['sku']}.")
+            if previous:
+                raise VictronReceiptError(
+                    f"Serial {serial} is listed for both {previous} and {line['sku']}."
+                )
+            seen[serial.upper()] = line["sku"]
+        current = grouped.get(line["sku"])
+        if current is None:
+            grouped[line["sku"]] = {
+                "sku": line["sku"],
+                "name": line["name"],
+                "qty": line["qty"],
+                "pallet": line["pallet"],
+                "serials": list(line["serials"]),
+            }
+            order.append(line["sku"])
+            continue
+        current["qty"] += line["qty"]
+        current["serials"].extend(line["serials"])
+        if not current["pallet"] and line["pallet"]:
+            current["pallet"] = line["pallet"]
+    return [grouped[sku] for sku in order]
+
+
+def _serials_from_lines(lines):
+    rows = []
+    for line in lines:
+        for serial in line.get("serials") or []:
+            rows.append({
+                "sku": line["sku"],
+                "serial": serial,
+                "vrm": "",
+                "starting_code": "",
+                "payg_hmac": "",
+                "openpaygo_key": "",
+            })
+    by_sku = {}
+    for row in rows:
+        by_sku.setdefault(row["sku"], []).append(row)
+    return {"lines": rows, "by_sku": by_sku}
+
+
+def merge_victron_serials(first, second):
+    """Combine a serial CSV with serials printed on the packing list.
+
+    The same serial is kept once. A row that has the VRM id fills one that does not.
+    """
+    if not first or not first.get("lines"):
+        return second
+    if not second or not second.get("lines"):
+        return first
+    lines = [dict(row) for row in first["lines"]]
+    index = {(row["sku"], row["serial"].upper()): row for row in lines}
+    owners = {}
+    for row in lines:
+        owners.setdefault(row["serial"].upper(), row["sku"])
+    for row in second["lines"]:
+        key = (row["sku"], row["serial"].upper())
+        owner = owners.get(row["serial"].upper())
+        if owner and owner != row["sku"]:
+            raise VictronReceiptError(
+                f"Serial {row['serial']} is listed for both {owner} and {row['sku']}."
+            )
+        existing = index.get(key)
+        if existing:
+            for field in ("vrm", "starting_code", "payg_hmac", "openpaygo_key"):
+                if not existing.get(field) and row.get(field):
+                    existing[field] = row[field]
+            continue
+        copied = dict(row)
+        lines.append(copied)
+        index[key] = copied
+        owners[row["serial"].upper()] = row["sku"]
+    by_sku = {}
+    for row in lines:
+        by_sku.setdefault(row["sku"], []).append(row)
+    return {"lines": lines, "by_sku": by_sku}
+
+
 def parse_victron_packing_list(text):
-    """Return the shipment header and one row per product on the packing list."""
+    """Return the shipment header and one row per part number.
+
+    Victron prints two packing lists. One has a pallet and a quantity, and the
+    serials come in a separate file. The other prints a serial number on each row.
+    """
     order_number = ""
     shipment_number = ""
     shipped_via = ""
@@ -44,24 +174,24 @@ def parse_victron_packing_list(text):
                 shipped_via = found.group(1).strip()
         product = PRODUCT_LINE.match(line)
         if product:
-            pallet = PALLET_QTY.match(product.group("rest").strip())
-            if not pallet:
-                raise VictronReceiptError(
-                    f"Could not read the quantity for {product.group('prefix')}{product.group('digits')}."
-                )
-            qty = float(pallet.group("qty"))
-            if qty <= 0:
+            sku = _sku(product.group("prefix"), product.group("digits"))
+            parsed = _read_product_rest(product.group("rest").strip(), sku)
+            if not parsed:
+                raise VictronReceiptError(f"Could not read the quantity for {sku}.")
+            if parsed["qty"] <= 0:
                 continue
-            lines.append({
-                "sku": _sku(product.group("prefix"), product.group("digits")),
-                "name": pallet.group("name").strip() or _sku(product.group("prefix"), product.group("digits")),
-                "qty": qty,
-                "pallet": pallet.group("pallet"),
-            })
+            parsed["sku"] = sku
+            lines.append(parsed)
+            continue
+        if not lines:
             continue
         total = TOTAL_LINE.match(line)
-        if total and lines:
+        if total:
             stated_total = float(total.group(1))
+            continue
+        count_total = COUNT_TOTAL.match(line)
+        if count_total:
+            stated_total = float(count_total.group(1))
     if not order_number:
         raise VictronReceiptError("This packing list has no Victron order number.")
     if not lines:
@@ -71,12 +201,14 @@ def parse_victron_packing_list(text):
         raise VictronReceiptError(
             f"The packing list lines add up to {parsed_total:g} but the printed total is {stated_total:g}."
         )
+    combined = _aggregate_packing_lines(lines)
     return {
         "order_number": order_number,
         "shipment_number": shipment_number,
         "shipped_via": shipped_via,
         "total": parsed_total,
-        "lines": lines,
+        "lines": combined,
+        "serials": _serials_from_lines(combined),
     }
 
 

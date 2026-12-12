@@ -11,6 +11,7 @@ from odoo.addons.int_victron_stock.models.victron_proforma import (
 from odoo.addons.int_victron_stock.models.victron_receipt import (
     VictronReceiptError,
     order_number_from_filename,
+    merge_victron_serials,
     parse_victron_packing_list,
     parse_victron_serials,
 )
@@ -81,7 +82,9 @@ class VictronReceiptWizard(models.TransientModel):
                 packing=packing["order_number"],
                 serial=file_order,
             ))
-        if packing is None and file_order:
+        if packing is not None:
+            serials = merge_victron_serials(serials, packing.get("serials"))
+        elif file_order:
             packing = {
                 "order_number": file_order,
                 "shipment_number": file_shipment,

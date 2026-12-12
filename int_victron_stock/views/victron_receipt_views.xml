@@ -13,7 +13,7 @@
                     <field name="serial_filename" invisible="1"/>
                 </group>
                 <div class="alert alert-info" role="status" invisible="line_ids">
-                    Upload Victron's packing list, the serial file, or both. This fills the receipt. It does not validate it.
+                    Upload Victron's packing list, the serial file, or both. A packing list that already lists serial numbers does not need the serial file. This fills the receipt. It does not validate it.
                 </div>
                 <group invisible="not order_number">
                     <field name="order_number"/>

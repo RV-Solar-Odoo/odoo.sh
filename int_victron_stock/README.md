@@ -8,7 +8,7 @@ Purchase → Orders → Upload Victron Proforma reads Victron's proforma PDF (th
 
 ## Victron shipment on a receipt
 
-On an incoming receipt, **Upload Victron Shipment** reads the packing-list PDF and the serial CSV for that shipment (for example order 8829674, shipment 26098528). Quantities come from the packing list. Serial-tracked products get one receipt line per serial number, with the VRM portal id and OpenPAYGO starting code stored on the serial. A part number that is not on the receipt is listed and skipped. Products this shipment does not include stay on the receipt so they can be backordered when it is validated. The upload does not validate the receipt. The file's order number has to match the purchase order's vendor reference.
+On an incoming receipt, **Upload Victron Shipment** reads the packing-list PDF and, when the PDF does not already list them, the serial CSV. One packing list has a pallet and a quantity, with serials in the CSV. The other prints a serial number on each row, and that PDF is enough on its own. Uploading both combines them. Quantities come from the packing list. Serial-tracked products get one receipt line per serial number, with the VRM portal id and OpenPAYGO starting code stored on the serial when the CSV has them. A part number that is not on the receipt is listed and skipped. Products this shipment does not include stay on the receipt so they can be backordered when it is validated. The upload does not validate the receipt. The file's order number has to match the purchase order's vendor reference.
 
 ## Backorders
 

@@ -5,6 +5,8 @@ from markupsafe import Markup, escape
 from odoo import models
 from odoo.exceptions import UserError
 
+from .victron_receipt import merge_victron_serials
+
 
 class StockPicking(models.Model):
     _inherit = "stock.picking"
@@ -85,7 +87,7 @@ class StockPicking(models.Model):
         if self.state in ("done", "cancel") or self.picking_type_code != "incoming":
             raise UserError(self.env._("Open the incoming receipt for this shipment first."))
         packing = packing or {}
-        serials = serials or {"by_sku": {}}
+        serials = merge_victron_serials(serials, packing.get("serials")) or {"by_sku": {}}
         order_number = packing.get("order_number") or ""
         shipment_number = packing.get("shipment_number") or ""
         purchases = self.move_ids.purchase_line_id.order_id

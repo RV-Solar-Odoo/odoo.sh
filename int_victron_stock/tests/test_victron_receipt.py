@@ -5,11 +5,13 @@ from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.int_victron_stock.models.victron_receipt import (
+    merge_victron_serials,
     parse_victron_packing_list,
     parse_victron_serials,
 )
 
 PACKING = os.path.join(os.path.dirname(__file__), "fixtures", "victron_packing_list.txt")
+PACKING_SERIALS = os.path.join(os.path.dirname(__file__), "fixtures", "victron_packing_list_serials.txt")
 
 SHORT_PACKING = """
 Ref. Number 8829674/26098528 Shipped Via Estes
@@ -47,6 +49,37 @@ class TestVictronReceipt(TransactionCase):
             ],
         )
         self.assertEqual(parsed["total"], 116.0)
+        self.assertFalse(parsed["serials"]["lines"])
+
+    def test_packing_list_with_serials_on_each_row(self):
+        with open(PACKING_SERIALS, encoding="utf-8") as handle:
+            parsed = parse_victron_packing_list(handle.read())
+        self.assertEqual(parsed["order_number"], "8829673")
+        self.assertEqual(parsed["shipment_number"], "26097879")
+        self.assertEqual(parsed["shipped_via"], "FedEx Ground")
+        self.assertEqual(parsed["total"], 31.0)
+        by_sku = {line["sku"]: line for line in parsed["lines"]}
+        self.assertEqual(by_sku["ASS030530250"]["qty"], 5.0)
+        self.assertFalse(by_sku["ASS030530250"]["serials"])
+        cerbo = by_sku["BPP900450130"]
+        self.assertEqual(cerbo["name"], "Cerbo GX MK3")
+        self.assertEqual(cerbo["qty"], 10.0)
+        self.assertEqual(len(cerbo["serials"]), 10)
+        self.assertIn("HQ2636C6ZHZ", cerbo["serials"])
+        self.assertEqual(by_sku["BPP900451100"]["name"], "Cerbo GX MK2")
+        self.assertEqual(len(by_sku["BPP900451100"]["serials"]), 5)
+        self.assertEqual(by_sku["ORI241280020"]["serials"], ["HQ2617NV46C"])
+        self.assertEqual(len(parsed["serials"]["lines"]), 21)
+        csv_text = (
+            "Part number,Serial number,VRM Portal ID,OpenPAYGO starting code\n"
+            "BPP900450130,HQ2636C6ZHZ,c061aaa,620220865\n"
+        )
+        merged = merge_victron_serials(parse_victron_serials(csv_text), parsed["serials"])
+        first = merged["by_sku"]["BPP900450130"][0]
+        self.assertEqual(first["serial"], "HQ2636C6ZHZ")
+        self.assertEqual(first["vrm"], "c061aaa")
+        self.assertEqual(first["starting_code"], "620220865")
+        self.assertEqual(len(merged["by_sku"]["BPP900450130"]), 10)
 
     def test_serial_file_keeps_vrm_and_drops_encrypted_keys(self):
         parsed = parse_victron_serials(SHORT_SERIALS)
