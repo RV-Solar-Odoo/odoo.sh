@@ -249,12 +249,21 @@ class IntCustomerQuotePortal(CustomerPortal):
                 if xhr:
                     return request.make_json_response({"error": exc.args[0]}, status=400)
                 return _int_redirect("/my/customer-quotes/%s" % quote.id, exc.args[0])
+            # Adding a product or a charge posts only that line (not the rest of the
+            # editor), so other edits stay unsaved until Save. The page inserts the line.
+            added = request.env["int.dealer.quote.line"]
             if xhr and post.get("intent") == "custom":
-                fee = quote._int_fee_lines()[-1:]
+                added = quote._int_fee_lines()[-1:]
+            elif xhr and post.get("add_product"):
+                product_id = int(post.get("product_id") or 0)
+                added = quote._int_product_lines().filtered(
+                    lambda line: line.product_id.id == product_id
+                )[:1]
+            if added:
                 html = request.env["ir.qweb"]._render(
                     "int_sale_customizations.portal_customer_quote_line",
                     {
-                        "line": fee,
+                        "line": added,
                         "quote": quote,
                         "int_money": {
                             "widget": "monetary",
@@ -262,7 +271,7 @@ class IntCustomerQuotePortal(CustomerPortal):
                         },
                     },
                 )
-                return request.make_json_response({"line_html": str(html)})
+                return request.make_json_response({"line_html": str(html), "line_id": added.id})
             if xhr:
                 return request.make_json_response({"ok": True})
             return request.redirect("/my/customer-quotes/%s" % quote.id)

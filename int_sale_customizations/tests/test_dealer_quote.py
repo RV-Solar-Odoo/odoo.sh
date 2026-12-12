@@ -133,6 +133,25 @@ class TestDealerQuotes(TransactionCase):
         self.assertEqual(choice["price"], 80.0)
         self.assertTrue(choice["map_missing"])
 
+    def test_adding_a_product_alone_keeps_the_other_saved_values(self):
+        # The editor posts only the new product when one is added, so the rest stays as saved.
+        quote = self._quote()
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})
+        battery = quote.line_ids.filtered(lambda line: line.product_id == self.battery)
+        quote._int_apply(self.buyer, {
+            "notes": "Install Friday",
+            "qty_%s" % battery.id: "3",
+            "price_%s" % battery.id: "140",
+        })
+        quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.cable.id)})
+        self.assertEqual(quote.notes, "Install Friday")
+        self.assertEqual(battery.quantity, 3)
+        self.assertEqual(battery.unit_price, 140.0)
+        self.assertEqual(len(quote.line_ids), 2)
+        cable = quote.line_ids.filtered(lambda line: line.product_id == self.cable)
+        quote._int_apply(self.buyer, {"remove_%s" % cable.id: "1"})
+        self.assertEqual(quote.line_ids, battery)
+
     def test_a_typed_price_below_map_stays_when_the_basis_changes(self):
         quote = self._quote()
         quote._int_apply(self.buyer, {"add_product": "1", "product_id": str(self.battery.id)})

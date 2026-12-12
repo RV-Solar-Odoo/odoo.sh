@@ -285,7 +285,8 @@
 
     <template id="portal_customer_quote_line" name="Customer quote line">
         <t t-set="int_is_product" t-value="line.line_type == 'product' and line.product_id"/>
-        <div class="o_int_quote_line js-int-quote-line" data-int-line="1"
+        <div class="o_int_quote_line js-int-quote-line" data-int-line="1" t-att-data-line-id="line.id"
+             t-att-data-product-id="line.product_id.id if int_is_product else None"
              t-att-data-product="'1' if int_is_product else '0'"
              t-att-data-map="line.map_price or 0"
              t-att-data-msrp="line.msrp_price or 0"
@@ -457,7 +458,7 @@
                     <p t-if="not quote.line_ids" class="text-muted js-int-quote-empty">No lines yet. Search above to add a product.</p>
                     <!-- Each product line carries its MAP and MSRP customer prices and the dealer's
                          unit cost for the live totals; the product search never returns wholesale. -->
-                    <div t-if="quote._int_product_lines()" t-attf-class="o_int_quote_lines js-int-quote-lines #{'o_int_quote_msrp_only' if quote._int_prices_are_msrp() else ''}">
+                    <div t-attf-class="o_int_quote_lines js-int-quote-lines #{'o_int_quote_msrp_only' if quote._int_prices_are_msrp() else ''} #{'' if quote._int_product_lines() else 'd-none'}">
                         <div class="o_int_quote_line_head" aria-hidden="true">
                             <span/><span>Item</span><span class="o_int_quote_msrp_head">MSRP</span><span class="o_int_quote_yours_head">Your price</span><span>Qty</span><span class="text-end">Total</span><span/>
                         </div>

@@ -46,17 +46,7 @@ function intQuoteShowResults(form, products) {
             if (!product.id) {
                 return;
             }
-            window.clearTimeout(intQuoteSaveTimer);
-            intQuoteEnqueue(() => {
-                form.querySelector(".js-int-quote-product").value = String(product.id);
-                form.querySelector(".js-int-quote-add").value = "1";
-                const custom = form.querySelector(".js-int-quote-custom");
-                if (custom) {
-                    custom.value = "";
-                }
-                intQuoteRememberScroll(form);
-                form.submit();
-            });
+            intQuoteAddProduct(form, product.id);
         });
         item.appendChild(button);
         list.appendChild(item);
@@ -287,6 +277,7 @@ function intQuoteDirty(form) {
 
 function intQuoteMarkClean(form) {
     form.dataset.dirty = "";
+    form.dataset.added = "";
     intQuoteSaveState(form, "saved");
 }
 
@@ -728,6 +719,103 @@ function intQuoteShowError(form, message) {
     alert.textContent = message;
 }
 
+// Adding a product or a charge posts only that line, so the rest of the editor stays
+// unsaved. The new line is stored so it has an id for its fields; if the dealer leaves
+// with Don't save, lines added since the last save are removed again.
+function intQuoteLineBody(form) {
+    const body = new FormData();
+    const csrf = form.querySelector('input[name="csrf_token"]');
+    if (csrf) {
+        body.set("csrf_token", csrf.value);
+    }
+    return body;
+}
+
+function intQuoteTrackAdded(form, lineId) {
+    if (!lineId) {
+        return;
+    }
+    const ids = (form.dataset.added || "").split(",").filter(Boolean);
+    ids.push(String(lineId));
+    form.dataset.added = ids.join(",");
+}
+
+function intQuoteDropAdded(form) {
+    const ids = (form.dataset.added || "").split(",").filter(Boolean);
+    form.dataset.added = "";
+    if (!ids.length) {
+        return;
+    }
+    const body = intQuoteLineBody(form);
+    for (const id of ids) {
+        body.set(`remove_${id}`, "1");
+    }
+    fetch(form.action, {
+        method: "POST",
+        body,
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
+    }).catch(() => {});
+}
+
+function intQuoteAddProduct(form, productId) {
+    if (!productId) {
+        return;
+    }
+    const search = form.querySelector(".js-int-quote-search");
+    intQuoteHideResults();
+    if (search) {
+        search.value = "";
+    }
+    // Already on the quote: one more of it, on the page only.
+    const existing = form.querySelector(`.js-int-quote-line[data-product-id="${productId}"]`);
+    if (existing) {
+        const qty = existing.querySelector(".js-int-quote-qty");
+        const remove = existing.querySelector(".js-int-fav-remove-input");
+        if (remove && remove.value === "1") {
+            remove.value = "0";
+            existing.classList.remove("d-none", "o_int_fav_removed");
+            if (qty) {
+                qty.value = "1";
+            }
+        } else if (qty) {
+            qty.value = String((Number(qty.value) || 0) + 1);
+        }
+        intQuoteRecompute(form);
+        intQuoteDirty(form);
+        existing.scrollIntoView({ block: "nearest" });
+        return;
+    }
+    intQuoteEnqueue(() => {
+        const body = intQuoteLineBody(form);
+        body.set("add_product", "1");
+        body.set("product_id", String(productId));
+        return intQuotePost(form, body);
+    }).then((data) => {
+        const lines = form.querySelector(".js-int-quote-lines");
+        if (!lines || !data.line_html) {
+            return;
+        }
+        lines.insertAdjacentHTML("beforeend", data.line_html);
+        lines.classList.remove("d-none");
+        intQuoteTrackAdded(form, data.line_id);
+        const empty = form.querySelector(".js-int-quote-empty");
+        if (empty) {
+            empty.remove();
+        }
+        // The server priced it at the saved basis; follow the basis on the page.
+        intQuoteApplyBasis(form);
+        intQuoteDirty(form);
+        const added = lines.lastElementChild;
+        if (added) {
+            added.scrollIntoView({ block: "nearest" });
+        }
+    }).catch((error) => {
+        intQuoteShowError(form, error.message || "Could not add that product.");
+    });
+}
+
 function intQuoteAddFee(form) {
     const button = form.querySelector(".js-int-quote-fee-add");
     window.clearTimeout(intQuoteSaveTimer);
@@ -735,10 +823,14 @@ function intQuoteAddFee(form) {
         button.disabled = true;
     }
     intQuoteEnqueue(() => {
-        const body = new FormData(form);
+        const body = intQuoteLineBody(form);
         body.set("intent", "custom");
-        body.delete("add_product");
-        body.delete("product_id");
+        for (const key of ["custom_description", "custom_quantity", "custom_price", "custom_taxable", "custom_tax_percent"]) {
+            const field = form.querySelector(`[name="${key}"]`);
+            if (field && !field.disabled) {
+                body.set(key, field.value);
+            }
+        }
         return intQuotePost(form, body);
     }).then((data) => {
         let section = form.querySelector("#int-quote-fees");
@@ -750,6 +842,7 @@ function intQuoteAddFee(form) {
             form.querySelector(".js-int-quote-fees").before(section);
         }
         section.querySelector(".o_int_quote_lines").insertAdjacentHTML("beforeend", data.line_html);
+        intQuoteTrackAdded(form, data.line_id);
         const empty = form.querySelector(".js-int-quote-empty");
         if (empty) {
             empty.remove();
@@ -780,6 +873,7 @@ function intQuoteAddFee(form) {
             taxable.setAttribute("aria-pressed", "false");
         }
         intQuoteRecompute(form);
+        intQuoteDirty(form);
     }).catch((error) => {
         intQuoteShowError(form, error.message || "Could not add that charge.");
     }).finally(() => {
@@ -984,6 +1078,7 @@ document.addEventListener("click", (ev) => {
         return;
     }
     if (button.classList.contains("js-int-quote-leave-discard")) {
+        intQuoteDropAdded(form);
         intQuoteMarkClean(form);
         if (go) {
             go();
