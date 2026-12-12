@@ -331,12 +331,17 @@
                    t-att-value="website_sale_order.int_memo or ''"/>
         </xpath>
     </template>
-    <!-- Address step: a blue Add Address button under the form, on the right (full width on
-         phones). id="save_address" is the button Odoo's address interaction saves on, so it runs
+    <!-- Address step: Back on the left and a blue Add Address button on the right under the
+         form (stacked full width on phones, Add Address on top). id="save_address" is the button Odoo's address interaction saves on, so it runs
          the same checks and redirect as Confirm in the summary. -->
     <template id="address_add_button" name="Checkout Add Address button" inherit_id="website_sale.address">
         <xpath expr="//form[@name='address_form']" position="after">
-            <div class="d-flex justify-content-end mt-3 mb-4">
+            <div class="d-flex flex-column-reverse flex-md-row justify-content-between gap-2 mt-3 mb-4">
+                <!-- Back to the address list without saving. Not for guests: they have no list yet. -->
+                <a t-if="not is_anonymous_cart" href="/shop/checkout" class="btn btn-outline-primary px-4 w-100 w-md-auto">
+                    <i class="fa fa-angle-left me-2" aria-hidden="true"/>Back
+                </a>
+                <span t-else=""/>
                 <button type="button" id="save_address" class="btn btn-primary px-4 w-100 w-md-auto">
                     <t t-if="partner_sudo">Save Address</t>
                     <t t-else="">Add Address</t>
