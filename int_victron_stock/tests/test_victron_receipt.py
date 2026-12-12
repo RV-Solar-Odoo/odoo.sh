@@ -85,6 +85,28 @@ class TestVictronReceipt(TransactionCase):
         self.assertEqual(first["starting_code"], "620220865")
         self.assertEqual(len(merged["by_sku"]["BPP900450130"]), 10)
 
+    def test_packing_list_still_reads_when_the_order_number_is_on_its_own_line(self):
+        # Some PDF readers print the header labels first and the values later.
+        text = """
+Packing Slip
+Order #
+Order Date
+Ref. Number
+8829673
+12/8/26
+8829673/26097879
+FedEx Ground
+ASS030530250 VE.Direct Cable 5m 1 Each 1.00
+BPP900450130 Cerbo GX MK3 HQ2636C6ZHZ 1 Each .45
+2 1.45
+"""
+        parsed = parse_victron_packing_list(text)
+        self.assertEqual(parsed["order_number"], "8829673")
+        self.assertEqual(parsed["shipment_number"], "26097879")
+        self.assertEqual(parsed["total"], 2.0)
+        by_sku = {line["sku"]: line for line in parsed["lines"]}
+        self.assertEqual(by_sku["BPP900450130"]["serials"], ["HQ2636C6ZHZ"])
+
     def test_serial_file_keeps_vrm_and_drops_encrypted_keys(self):
         parsed = parse_victron_serials(SHORT_SERIALS)
         self.assertEqual(list(parsed["by_sku"]), ["BPP900451100"])

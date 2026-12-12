@@ -5,6 +5,7 @@ import io
 import re
 
 PRODUCT_LINE = re.compile(r"^(?P<prefix>[A-Z]{2,4})\s*(?P<digits>\d{6,})\s+(?P<rest>.+)$")
+SKU_ONLY = re.compile(r"^(?P<prefix>[A-Z]{2,4})\s*(?P<digits>\d{6,})$")
 PALLET_QTY = re.compile(
     r"^(?P<name>.*?)\s+Pallet:\s*(?P<pallet>\d+)\s+(?P<qty>\d+(?:\.\d+)?)\s+Each\b"
 )
@@ -13,7 +14,9 @@ PALLET_QTY = re.compile(
 SERIAL_QTY = re.compile(
     r"^(?P<body>.*\S)\s+(?P<qty>\d+(?:\.\d+)?)\s+Each\s+(?P<kg>\.?\d+(?:\.\d+)?)\s*$"
 )
-REF_NUMBER = re.compile(r"Ref\.\s*Number\s+(\d+)\s*/\s*(\d+)")
+# "Ref. Number 8829673/26097879", or the same pair on its own line when the
+# PDF reader splits the label from the value.
+REF_NUMBER = re.compile(r"(?<!\d)(\d{5,})\s*/\s*(\d{5,})(?!\d)")
 SHIPPED_VIA = re.compile(r"Shipped Via\s+([A-Za-z0-9][A-Za-z0-9 ._-]*?)(?:\s+Vendor\b|$)")
 TOTAL_LINE = re.compile(r"^(\d+\.\d{2})(?:\s+\d+\.\d{2})+$")
 COUNT_TOTAL = re.compile(r"^(\d+(?:\.\d+)?)\s+\.?\d+(?:\.\d+)?$")
@@ -159,6 +162,7 @@ def parse_victron_packing_list(text):
     shipped_via = ""
     lines = []
     stated_total = None
+    pending_sku = ""
     for raw in (text or "").splitlines():
         line = " ".join(raw.split())
         if not line:
@@ -172,6 +176,12 @@ def parse_victron_packing_list(text):
             found = SHIPPED_VIA.search(line)
             if found:
                 shipped_via = found.group(1).strip()
+        sku_only = SKU_ONLY.match(line)
+        if sku_only:
+            pending_sku = _sku(sku_only.group("prefix"), sku_only.group("digits"))
+            continue
+        if line.upper().startswith("SKU#"):
+            continue
         product = PRODUCT_LINE.match(line)
         if product:
             sku = _sku(product.group("prefix"), product.group("digits"))
@@ -179,10 +189,19 @@ def parse_victron_packing_list(text):
             if not parsed:
                 raise VictronReceiptError(f"Could not read the quantity for {sku}.")
             if parsed["qty"] <= 0:
+                pending_sku = ""
                 continue
             parsed["sku"] = sku
             lines.append(parsed)
+            pending_sku = ""
             continue
+        if pending_sku:
+            parsed = _read_product_rest(line, pending_sku)
+            if parsed and parsed["qty"] > 0:
+                parsed["sku"] = pending_sku
+                lines.append(parsed)
+                pending_sku = ""
+                continue
         if not lines:
             continue
         total = TOTAL_LINE.match(line)
