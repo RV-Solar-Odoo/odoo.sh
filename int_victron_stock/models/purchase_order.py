@@ -405,10 +405,19 @@ class PurchaseOrder(models.Model):
             })
         else:
             attachment = self.env["ir.attachment"]
-        bits = [self.env._(
-            "Imported from Victron proforma %(number)s. Nothing has been sent to Victron.",
-            number=order_number,
-        )]
+        if parsed.get("document") == "invoice":
+            bits = [self.env._(
+                "Imported from Victron invoice %(invoice)s for order %(number)s. Nothing has been sent to Victron.",
+                invoice=parsed.get("invoice_number") or "—",
+                number=order_number,
+            )]
+            if parsed.get("your_order"):
+                bits.append(self.env._("Your order number: %s.", parsed["your_order"]))
+        else:
+            bits = [self.env._(
+                "Imported from Victron proforma %(number)s. Nothing has been sent to Victron.",
+                number=order_number,
+            )]
         if parsed.get("payment_terms"):
             bits.append(self.env._("Payment terms: %s.", parsed["payment_terms"]))
         if parsed.get("ship_terms"):

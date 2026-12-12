@@ -27,7 +27,7 @@ class VictronProformaWizard(models.TransientModel):
     order_date = fields.Date(string="Order date", readonly=True)
     payment_terms = fields.Char(readonly=True)
     ship_terms = fields.Char(readonly=True)
-    stated_total = fields.Monetary(string="Proforma total", readonly=True, currency_field="currency_id")
+    stated_total = fields.Monetary(string="Total", readonly=True, currency_field="currency_id")
     currency_id = fields.Many2one("res.currency", default=lambda self: self.env.company.currency_id)
     line_ids = fields.One2many("int.victron.proforma.wizard.line", "wizard_id")
     unmatched_count = fields.Integer(compute="_compute_unmatched_count")
@@ -69,7 +69,7 @@ class VictronProformaWizard(models.TransientModel):
         files = []
         if raw:
             if kind is None:
-                raise UserError(self.env._("This file is not a Victron proforma or packing list."))
+                raise UserError(self.env._("This file is not a Victron proforma, invoice, or packing list."))
             files.append((self.filename or "packing-list.pdf", raw, kind))
         if self.serial_file:
             serial_raw = base64.b64decode(self.serial_file)

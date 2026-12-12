@@ -30,7 +30,7 @@ def classify_victron_file(raw, filename=""):
         except VictronProformaError:
             return None
         lowered = text.lower()
-        if "order nbr" in lowered:
+        if "order nbr" in lowered or "articlenumber" in lowered or "article number" in lowered:
             parse_victron_proforma(text)
             return "proforma"
         if "packing slip" in lowered or ("ref. number" in lowered and "shipped via" in lowered):

@@ -105,3 +105,71 @@ class TestVictronProforma(TransactionCase):
         self.assertIn("Nothing has been sent to Victron", note)
         with self.assertRaises(UserError):
             self.env["purchase.order"]._int_create_from_victron_proforma(parsed, "again.pdf", b"")
+
+    def test_commercial_invoice_reads_european_amounts(self):
+        expected = [
+            ("ASS030530250", 5.0, 13.0),
+            ("ORI241280020", 1.0, 67.5),
+            ("LYN060102010", 4.0, 137.0),
+            ("SCC125110412", 1.0, 378.5),
+            ("ASS030530310", 5.0, 15.5),
+            ("BPP900451100", 5.0, 160.5),
+            ("BPP900450130", 10.0, 196.0),
+            ("ORDER", 1.0, 65.0),
+        ]
+        for name in (
+            "victron_invoice_26097879_positioned.txt",
+            "victron_invoice_26097879_plain.txt",
+        ):
+            with open(os.path.join(os.path.dirname(__file__), "fixtures", name), encoding="utf-8") as handle:
+                parsed = parse_victron_proforma(handle.read())
+            self.assertEqual(parsed["document"], "invoice")
+            self.assertEqual(parsed["order_number"], "8829673")
+            self.assertEqual(parsed["invoice_number"], "26097879")
+            self.assertEqual(parsed["order_date"], date(2026, 12, 8))
+            self.assertEqual(parsed["ship_terms"], "DDP")
+            self.assertEqual(parsed["payment_terms"], "100 % Prepayment")
+            self.assertEqual(parsed["your_order"], "LPM-Mike")
+            self.assertAlmostEqual(parsed["total"], 3964.00, places=2)
+            self.assertEqual(
+                [(line["sku"], line["qty"], line["price"]) for line in parsed["lines"]],
+                expected,
+            )
+            self.assertEqual(parsed["lines"][1]["name"], "Orion 24/12-80 DC-DC converter IP20")
+
+    def test_commercial_invoice_becomes_a_draft_at_the_pdf_price(self):
+        parsed = parse_victron_proforma("""
+        Articlenumber
+        Order 8829673 Your order nr.: LPM-Mike
+        Invoice26097879
+        2026-12-08
+        DDP
+        100 % Prepayment
+        10 BPP900450130 Cerbo GX MK3 India 8517.18.00.50 1.960,00 196,000 1.960,00 1 USD
+        1 MISSING999 Unknown widget India 8504.40.95-80 10,00 10,000 10,00 2 USD
+        Ordercosts 65,00 USD
+        1.970,00
+        2.035,00
+        """)
+        po = self.env["purchase.order"]._int_create_from_victron_proforma(parsed, "26097879.pdf", b"")
+        self.assertEqual(po.partner_ref, "8829673")
+        self.assertEqual(po.state, "draft")
+        self.assertEqual(len(po.order_line), 1)
+        line = po.order_line
+        self.assertEqual(line.product_id, self.product)
+        self.assertEqual(line.product_qty, 10.0)
+        self.assertAlmostEqual(line.price_unit, 196.0, places=2)
+        self.assertEqual(line.date_planned.date(), date(2026, 12, 8))
+        note = "\n".join(po.message_ids.mapped("body"))
+        self.assertIn("26097879", note)
+        self.assertIn("LPM-Mike", note)
+        self.assertIn("MISSING999", note)
+        self.assertIn("Nothing has been sent to Victron", note)
+        with self.assertRaises(VictronProformaError):
+            parse_victron_proforma("""
+            Articlenumber
+            Order 8829673
+            1 BPP900450130 Cerbo GX MK3 India 8517.18.00.50 10,00 10,000 10,00 1 USD
+            1 MISSING999 Unknown widget India 8504.40.95-80 5,00 5,000 5,00 2 USD
+            99,00
+            """)

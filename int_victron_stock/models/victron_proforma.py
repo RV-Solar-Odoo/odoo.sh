@@ -99,12 +99,209 @@ def _line_amount(qty, price):
     return (Decimal(str(qty)) * Decimal(str(price))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+# Commercial invoice (invoice 26097879): "5 ASS030530250 … 65,00 13,000 65,00 1 USD".
+# Thousands are dots and the decimal mark is a comma. Price each has 3 decimals.
+EU_AMOUNT = re.compile(r"(?<!\d)(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)")
+COMMERCIAL_LINE = re.compile(
+    r"^(?P<qty>\d+)\s+(?P<sku>[A-Z][A-Z0-9]{2,})\s+(?P<body>.*?)\s+"
+    r"(?P<amount>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s+"
+    r"(?P<price>\d{1,3}(?:\.\d{3})*,\d{3}|\d+,\d{3})\s+"
+    r"(?P<customs>\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s+"
+    r"(?P<nbr>\d+)\s+USD$"
+)
+COMMERCIAL_START = re.compile(r"^\d+\s+[A-Z][A-Z0-9]{2,}\b")
+HS_CODE = re.compile(r"\d{4}(?:\.\d{2})+(?:-\d+)?$")
+ORIGIN = (
+    "china", "india", "malaysia", "netherlands", "the netherlands", "vietnam",
+    "hungary", "romania", "taiwan", "poland", "thailand", "indonesia", "turkey",
+    "usa", "united states", "czech republic", "czechia", "south africa",
+    "hong kong", "germany", "italy", "france", "spain", "mexico", "canada",
+)
+INCOTERMS = ("DDP", "DAP", "EXW", "FCA", "FOB", "CIF", "CPT", "CIP")
+
+
+def _eu_decimal(value):
+    return Decimal(str(value).replace(".", "").replace(",", "."))
+
+
+def _commercial_description(body):
+    text = " ".join(body.split())
+    found = HS_CODE.search(text)
+    if found and found.start() > 0:
+        text = text[:found.start()].strip()
+    lowered = text.lower()
+    for country in sorted(ORIGIN, key=len, reverse=True):
+        if lowered.endswith(country):
+            text = text[: -len(country)].strip(" ,")
+            break
+    return text
+
+
+def _commercial_item(match, planned):
+    qty = float(match.group("qty"))
+    price = _eu_decimal(match.group("price"))
+    amount = _eu_decimal(match.group("amount"))
+    customs = _eu_decimal(match.group("customs"))
+    expected = _line_amount(qty, price)
+    if expected not in (amount, customs):
+        raise VictronProformaError(
+            f"Line {match.group('nbr')} ({match.group('sku')}) does not add up: "
+            f"{qty} × {price} is not {amount}."
+        )
+    return {
+        "nbr": int(match.group("nbr")),
+        "qty": qty,
+        "sku": match.group("sku"),
+        "name": _commercial_description(match.group("body")) or match.group("sku"),
+        "price": float(price),
+        "date": planned,
+        "amount": float(expected),
+    }
+
+
+def _is_commercial_invoice(text):
+    lowered = (text or "").lower()
+    if "order nbr" in lowered:
+        return False
+    return "articlenumber" in lowered or "article number" in lowered
+
+
+def _parse_commercial_invoice(text):
+    """A Victron commercial invoice, returned in the same shape as a proforma."""
+    order_number = ""
+    # Keep the value on the same line. A plain-text extract puts the label and
+    # the number on different lines, and the number is also in "Order 8829673".
+    labeled = re.search(r"Order[ \t]+nr\.?[ \t]*:?[ \t]*(\d{5,})", text, re.IGNORECASE)
+    bare = re.search(r"(?<![\w])Order[ \t]+(\d{5,})\b", text)
+    pair = re.search(r"(?<!\d)(\d{5,})\s*[-/]\s*(\d{5,})(?!\d)", text)
+    found_orders = []
+    for found in (labeled, bare):
+        if found:
+            found_orders.append(found.group(1))
+    if pair:
+        found_orders.append(pair.group(1))
+    found_orders = list(dict.fromkeys(found_orders))
+    if len(set(found_orders)) > 1:
+        raise VictronProformaError(
+            "This invoice has more than one Victron order number (%s)."
+            % ", ".join(found_orders)
+        )
+    if found_orders:
+        order_number = found_orders[0]
+    invoice_number = ""
+    invoice = re.search(r"Invoice[ \t]*nr\.?[ \t]*:?[ \t]*(\d{5,})", text, re.IGNORECASE)
+    if not invoice:
+        invoice = re.search(r"Invoice(\d{5,})", text, re.IGNORECASE)
+    if invoice:
+        invoice_number = invoice.group(1)
+    elif pair:
+        invoice_number = pair.group(2)
+    order_date = None
+    dated = re.search(r"Invoice date[ \t]*:?[ \t]*(20\d{2}-\d{2}-\d{2})", text, re.IGNORECASE)
+    if not dated:
+        dated = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", text)
+    if dated:
+        year, month, day = (int(part) for part in dated.group(1).split("-"))
+        order_date = date(year, month, day)
+    payment = re.search(r"\d+\s*%\s*Prepayment", text, re.IGNORECASE)
+    payment_terms = payment.group(0) if payment else ""
+    payment_terms = re.sub(r"\s+", " ", payment_terms).strip()
+    ship = re.search(r"Del\.?[ \t]*conditions[ \t]*:?[ \t]*([A-Z]{2,5})\b", text, re.IGNORECASE)
+    ship_terms = ship.group(1).upper() if ship else ""
+    if not ship_terms:
+        for term in INCOTERMS:
+            if re.search(rf"(?m)^(?:.*:\s*)?{term}$", text):
+                ship_terms = term
+                break
+    your_order = ""
+    yours = re.search(
+        r"Your order nr\.?[ \t]*:?[ \t]*([A-Za-z0-9][A-Za-z0-9._-]*)",
+        text,
+        re.IGNORECASE,
+    )
+    if yours:
+        your_order = yours.group(1)
+    planned = order_date or date.today()
+    lines = []
+    pending = ""
+    for raw in (text or "").splitlines():
+        line = " ".join(raw.split())
+        if not line:
+            continue
+        candidate = f"{pending} {line}".strip() if pending else line
+        match = COMMERCIAL_LINE.match(candidate)
+        if match:
+            lines.append(_commercial_item(match, planned))
+            pending = ""
+            continue
+        if pending or COMMERCIAL_START.match(line):
+            pending = candidate
+            if pending.endswith("USD"):
+                raise VictronProformaError(
+                    f"Could not read a product line ({pending[:80]})."
+                )
+            continue
+    if pending:
+        raise VictronProformaError("A product line is missing its price. The PDF may be cut off.")
+    if not order_number:
+        raise VictronProformaError("This PDF has no Victron order number.")
+    if not lines:
+        raise VictronProformaError("This PDF has no product lines.")
+    numbers = [line["nbr"] for line in lines]
+    if sorted(numbers) != list(range(1, len(lines) + 1)):
+        raise VictronProformaError("A line number is missing, so this invoice was not read in full.")
+    lines.sort(key=lambda line: line["nbr"])
+    goods = sum((_money(line["amount"]) for line in lines), Decimal("0.00"))
+    printed = {_eu_decimal(amount).quantize(Decimal("0.01")) for amount in EU_AMOUNT.findall(text or "")}
+    if goods not in printed:
+        raise VictronProformaError(
+            f"The lines add up to {goods} but that total is not on the invoice."
+        )
+    charge = re.search(
+        r"Ordercosts\s+(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})",
+        text or "",
+        re.IGNORECASE,
+    )
+    if charge:
+        fee = _eu_decimal(charge.group(1)).quantize(Decimal("0.01"))
+        payable = (goods + fee).quantize(Decimal("0.01"))
+        if payable not in printed:
+            raise VictronProformaError(
+                f"The lines plus the order fee add up to {payable} but that total is not on the invoice."
+            )
+        lines.append({
+            "nbr": len(lines) + 1,
+            "qty": 1.0,
+            "sku": "ORDER",
+            "name": "Ordercosts",
+            "price": float(fee),
+            "date": planned,
+            "amount": float(fee),
+        })
+        goods = payable
+    return {
+        "order_number": order_number,
+        "order_date": order_date,
+        "payment_terms": payment_terms,
+        "ship_terms": ship_terms,
+        "currency": "USD",
+        "total": float(goods),
+        "lines": lines,
+        "document": "invoice",
+        "invoice_number": invoice_number,
+        "your_order": your_order,
+    }
+
+
 def parse_victron_proforma(text):
     """Return the order header and one dict per product row.
 
-    Raises VictronProformaError when the rows do not add up to the total
-    printed on the proforma, so a scrambled PDF is not turned into a PO.
+    A commercial invoice (article numbers and European amounts) is read here
+    too, in the same shape. Raises VictronProformaError when the rows do not
+    add up to the printed total, so a scrambled PDF is not turned into a PO.
     """
+    if _is_commercial_invoice(text):
+        return _parse_commercial_invoice(text)
     order_number = ""
     order_date = None
     payment_terms = ""
