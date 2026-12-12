@@ -7,7 +7,7 @@
                 <article class="o_rvs_legal">
                     <div class="container">
                         <h1>Privacy Policy</h1>
-                        <p class="o_rvs_legal_updated">Last updated: December 8, 2026</p>
+                        <p class="o_rvs_legal_updated">Last updated: December 9, 2026</p>
                         <p>RV Solar and Battery LLC ("RV Solar &amp; Battery," "we," "us," or "our") operates the website rvsolarandbattery.com (the "Site"). This Privacy Policy explains what information we collect, how we use it, and the choices you have.</p>
 
                         <h2>Information We Collect</h2>
@@ -23,6 +23,7 @@
 
                         <h2>Text Messaging (SMS)</h2>
                         <p>If you provide your phone number and agree to receive text messages, RV Solar &amp; Battery may send you order updates, appointment reminders, and customer support messages. Message and data rates may apply, and message frequency varies. You can opt out at any time by replying STOP, or get help by replying HELP. We do not sell, rent, or share your phone number or other personal information with third parties or affiliates for their own marketing or lead-generation purposes. Phone numbers collected for SMS are used solely to communicate with you about your own orders, appointments, and support requests, and are not shared with any third party for marketing purposes.</p>
+                        <p>Mobile opt-in information, including phone numbers and SMS consent, will not be shared with third parties for marketing purposes. We use it only to send the messages you asked for.</p>
 
                         <h2>Sharing of Information</h2>
                         <p>We share information only as needed to run our business: with shipping carriers to deliver orders, with our payment processor to complete transactions, with Victron Energy for warranty claims you ask us to handle, and with service providers who help us operate the Site (such as our ecommerce and phone system platforms), all of whom are contractually restricted from using your information for their own marketing. We do not sell or rent your personal information to third parties.</p>
@@ -54,7 +55,7 @@
                 <article class="o_rvs_legal">
                     <div class="container">
                         <h1>Terms of Service</h1>
-                        <p class="o_rvs_legal_updated">Last updated: December 8, 2026</p>
+                        <p class="o_rvs_legal_updated">Last updated: December 9, 2026</p>
                         <p>These Terms of Service ("Terms") govern your use of rvsolarandbattery.com (the "Site"), operated by RV Solar and Battery LLC ("RV Solar &amp; Battery," "we," "us," or "our"), an authorized Victron Energy distributor based in Hurricane, Utah. By using the Site or placing an order, you agree to these Terms.</p>
 
                         <h2>Products &amp; Orders</h2>
@@ -71,6 +72,7 @@
 
                         <h2>Text Messaging &amp; Communications</h2>
                         <p>If you provide a phone number and opt in, we may contact you by text message about your order, appointment, or support request, as described in our <a href="/privacy">Privacy Policy</a>. Message and data rates may apply; reply STOP to opt out or HELP for help.</p>
+                        <p>You agree to receive information messages (appointment reminders, account notifications, etc.) from RV Solar and Battery LLC. Message frequency varies. Message and data rates may apply. For help, reply HELP or email us at <a href="mailto:info@rvsolarandbattery.com">info@rvsolarandbattery.com</a>. You can opt out at any time by replying STOP.</p>
 
                         <h2>Acceptable Use</h2>
                         <p>You agree not to misuse the Site, including attempting to access it by unauthorized means, interfering with its operation, or using it for unlawful purposes.</p>
@@ -95,7 +97,4 @@
         </t>
     </template>
 
-    <!-- /terms already exists as the stock terms page. This publishes both
-         pages on the RV Solar website without creating a second /terms. -->
-    <function model="website" name="rvs_publish_legal_pages"/>
 </odoo>

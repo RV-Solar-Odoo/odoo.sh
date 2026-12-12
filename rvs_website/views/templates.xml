@@ -14,6 +14,7 @@
     <template id="footer_nav" inherit_id="website.layout" name="Footer Navigation" priority="99">
         <xpath expr="//div[@id='footer']" position="after">
             <nav t-if="not no_footer" class="o_rvs_footer_nav border border-top-0" aria-label="Footer">
+                <!-- rvs-legal-4 -->
                 <ul class="nav justify-content-center" role="menu">
                     <t t-foreach="website.menu_id.child_id" t-as="submenu">
                         <t t-call="website.submenu"
