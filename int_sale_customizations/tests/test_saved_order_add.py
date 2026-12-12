@@ -165,5 +165,11 @@ class TestSavedOrderAdd(HttpCase):
             self.assertEqual(home.status_code, 200)
             self.assertIn('href="/my/favorites"', home.text)
             self.assertIn("portal-saved-orders.svg", home.text)
+            # Second tile: straight after Your Orders, before Invoices.
+            tiles = home.text.index('id="portal_client_category"')
+            orders = home.text.index('href="/my/orders"', tiles)
+            saved = home.text.index('href="/my/favorites"', tiles)
+            self.assertLess(orders, saved)
+            self.assertLess(saved, home.text.index('href="/my/invoices', tiles))
         self.authenticate(self.retail_owner.login, self.retail_owner.login)
         self.assertNotIn("portal-saved-orders.svg", self.url_open("/my/home").text)

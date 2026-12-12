@@ -73,7 +73,8 @@
     <!-- Saved Orders on My Portal (SPEC decision 74): every dealer login, like the Saved Orders
          tab in My Orders, which stays. Retail customers and visitors don't get it. -->
     <template id="portal_my_home_saved_orders" name="Saved Orders tile" inherit_id="portal.portal_my_home" priority="41">
-        <xpath expr="//div[@id='portal_client_category']" position="inside">
+        <!-- Second tile, straight after Odoo's Your Orders. -->
+        <xpath expr="//div[@id='portal_client_category']/t[@t-call='portal.portal_docs_entry'][t[@t-set='url' and @t-value=&quot;'/my/orders'&quot;]]" position="after">
             <t t-if="request.website._int_is_dealer_visitor() and request.env.user.int_portal_can('view_orders')" t-call="portal.portal_docs_entry">
                 <t t-set="icon" t-value="'/int_sale_customizations/static/src/img/portal-saved-orders.svg'"/>
                 <t t-set="title">Saved Orders</t>
