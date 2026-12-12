@@ -147,8 +147,8 @@ document.addEventListener("keydown", (ev) => {
 
 // Live totals on the quote editor. Line totals, Products, Labor and charges, the
 // customer total and the dealer's margin follow quantity and price as they change.
-// Nothing is stored until Save, Print, Download, or Add to cart. Print and Download
-// save first, then open the PDF, so the file matches the screen.
+// Nothing is stored until Save, Download PDF, or Add to cart. Download PDF
+// saves first, then opens the PDF in a new tab, so the file matches the screen.
 
 function intQuoteMoney(form, amount) {
     const digits = Number(form.dataset.currencyDigits || 2);
@@ -1009,17 +1009,12 @@ document.addEventListener("click", (ev) => {
         return;
     }
     ev.preventDefault();
-    const printing = link.dataset.intPdf === "print";
     // Open during the click so the new tab is not blocked after the save returns.
-    const tab = printing ? window.open("about:blank", "_blank") : null;
+    const tab = window.open("about:blank", "_blank");
     link.dataset.intBusy = "1";
     intQuoteSaveNow(form).then(() => {
-        if (printing) {
-            if (tab) {
-                tab.location.href = link.href;
-            } else {
-                window.location.assign(link.href);
-            }
+        if (tab) {
+            tab.location.href = link.href;
         } else {
             window.location.assign(link.href);
         }
