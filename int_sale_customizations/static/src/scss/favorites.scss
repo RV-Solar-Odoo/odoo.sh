@@ -777,3 +777,9 @@ $int-fav-gold: #e0a100;
         text-align: left;
     }
 }
+
+// My Portal places its tiles by CSS order (int_helpdesk_customizations/help_feedback.scss:
+// Your Orders 10, Invoices 20, ...). Saved Orders is the second tile, right after Your Orders.
+.o_portal_my_home .o_portal_docs .o_portal_index_card:has(a[href="/my/favorites"]) {
+    order: 15 !important;
+}
