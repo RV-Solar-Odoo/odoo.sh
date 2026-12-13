@@ -230,8 +230,8 @@ class ResPartner(models.Model):
     def _int_sync_ranks_from_tags(self):
         """Retail and RVSB Dealer mean a customer. Vendor means a vendor.
 
-        The Customers and Vendors menus list anyone whose rank is above 0.
-        A tag raises a 0 to 1. A higher rank is the invoice count, so it stays.
+        The lists follow the tag. A tag still raises a 0 rank to 1, and a
+        higher rank stays, because Odoo uses that count on posted invoices.
         """
         if self.env.context.get("int_skip_tag_rank"):
             return
@@ -256,10 +256,9 @@ class ResPartner(models.Model):
             "!", "|",
             ("commercial_partner_id.category_id.name", "=", DEALER_TAG),
             ("category_id.name", "=", DEALER_TAG),
-            "|", "|",
+            "|",
             ("commercial_partner_id.category_id.name", "=", RETAIL_TAG),
-            ("commercial_partner_id.customer_rank", ">", 0),
-            ("customer_rank", ">", 0),
+            ("category_id.name", "=", RETAIL_TAG),
         ])
 
     @api.model
@@ -273,10 +272,9 @@ class ResPartner(models.Model):
     @api.model
     def _int_vendor_domain(self):
         return self._int_without_extra_contacts([
-            "|", "|",
+            "|",
             ("commercial_partner_id.category_id.name", "=", VENDOR_TAG),
-            ("commercial_partner_id.supplier_rank", ">", 0),
-            ("supplier_rank", ">", 0),
+            ("category_id.name", "=", VENDOR_TAG),
         ])
 
     @api.model

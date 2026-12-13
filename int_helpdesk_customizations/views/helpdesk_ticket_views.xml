@@ -8,7 +8,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
                 <attribute name="context">{'default_phone': partner_phone, 'res_partner_search_mode': 'customer'}</attribute>
-                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
             </xpath>
         </field>
     </record>
@@ -21,7 +21,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id']" position="attributes">
                 <attribute name="context">{'res_partner_search_mode': 'customer'}</attribute>
-                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
             </xpath>
         </field>
     </record>

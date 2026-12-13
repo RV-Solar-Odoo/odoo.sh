@@ -16,6 +16,9 @@ class TestLeadCustomerTag(TransactionCase):
         self.assertIn("Retail", company.category_id.mapped("name"))
         self.assertNotIn("RVSB Dealer", company.category_id.mapped("name"))
         self.assertEqual(company.customer_rank, 1)
+        arch = self.env.ref("int_crm_customizations.crm_lead_view_form_tax_exemption").arch
+        self.assertIn("Retail", arch)
+        self.assertIn("RVSB Dealer", arch)
 
     def test_converting_under_a_dealer_does_not_add_retail(self):
         dealer = self.env["res.partner"].create({"name": "Lead Dealer Co", "is_company": True})

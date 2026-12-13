@@ -29,7 +29,7 @@ class TestContactTags(TransactionCase):
         partner._int_link_tags([RETAIL_TAG])
         partner.write({"category_id": [Command.clear()]})
         self.assertEqual(partner.customer_rank, 1)
-        self.assertIn(partner, self.env["res.partner"].search(partner._int_retail_customer_domain()))
+        self.assertNotIn(partner, self.env["res.partner"].search(partner._int_retail_customer_domain()))
 
     def test_employee_tag_does_not_change_ranks(self):
         partner = self.env["res.partner"].create({"name": "Office Employee"})
@@ -143,6 +143,19 @@ class TestContactTags(TransactionCase):
         self.assertIn(account, Partner.search(Partner._int_wholesale_customer_domain()))
         person.sudo().write({"customer_rank": 3})
         self.assertNotIn(person, Partner.search(Partner._int_retail_customer_domain()))
+
+    def test_a_vendor_is_not_a_customer_until_they_have_a_customer_tag(self):
+        vendor = self.env["res.partner"].create({"name": "Parts Vendor", "is_company": True})
+        vendor._int_link_tags([VENDOR_TAG])
+        Partner = self.env["res.partner"]
+        self.assertIn(vendor, Partner.search(Partner._int_vendor_domain()))
+        self.assertNotIn(vendor, Partner.search(Partner._int_retail_customer_domain()))
+        self.assertNotIn(vendor, Partner.search(Partner._int_wholesale_customer_domain()))
+        vendor._int_link_tags([RETAIL_TAG])
+        self.assertIn(RETAIL_TAG, vendor.category_id.mapped("name"))
+        self.assertIn(VENDOR_TAG, vendor.category_id.mapped("name"))
+        self.assertIn(vendor, Partner.search(Partner._int_retail_customer_domain()))
+        self.assertIn(vendor, Partner.search(Partner._int_vendor_domain()))
 
     def test_the_contact_form_requires_a_tag(self):
         arch = self.env.ref("int_contacts_customizations.view_partner_form_tag_required").arch

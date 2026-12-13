@@ -33,7 +33,7 @@
         <field name="inherit_id" ref="stock.view_picking_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id'][@nolabel='1']" position="attributes">
-                <attribute name="domain">picking_type_code == 'outgoing' and ['|', ('id', '=', partner_id), '|', ('parent_id', '=', False), ('type', '=', 'delivery')] or []</attribute>
+                <attribute name="domain">picking_type_code == 'outgoing' and ['|', '|', ('id', '=', partner_id), '&amp;', '&amp;', ('parent_id', '=', False), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), '&amp;', ('type', '=', 'delivery'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer'])] or []</attribute>
             </xpath>
         </field>
     </record>

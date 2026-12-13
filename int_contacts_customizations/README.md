@@ -32,7 +32,7 @@ My addresses has three tabs: My Business Locations, My Billing Addresses, and Cu
 
 ## Contact tags
 
-Retail, RVSB Dealer, Vendor, and Employee are ordinary contact tags. RVSB Dealer is the wholesale list (the dealer tag CRM already applies). Retail, Vendor, and RVSB Dealer on a person are copied onto the company contact. Adding Retail or RVSB Dealer sets customer rank to 1 when it is still 0, and Vendor does the same for supplier rank, so Customers and Vendors keep working. A higher rank is left alone, and removing a tag does not clear it. Employee does not change either rank.
+Retail, RVSB Dealer, Vendor, and Employee are ordinary contact tags. RVSB Dealer is the wholesale list (the dealer tag CRM already applies). Retail, Vendor, and RVSB Dealer on a person are copied onto the company contact. The customer and vendor lists follow the tag. Adding Retail or RVSB Dealer sets customer rank to 1 when it is still 0, and Vendor does the same for supplier rank. A higher rank is left alone, and removing a tag does not clear the rank, but that contact leaves the list until the tag is back. A vendor is not a customer until the account also has Retail or RVSB Dealer. Employee does not change either rank.
 
 Contacts search has Retail customers, Wholesale customers, Vendors, and Employees. The list still opens on everyone.
 
