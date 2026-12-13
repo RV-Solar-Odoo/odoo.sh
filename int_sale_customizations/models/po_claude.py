@@ -1,17 +1,18 @@
-"""Ask Claude Haiku to read a purchase order into JSON.
+"""Ask Claude Sonnet to read a dealer's purchase order into JSON.
 
 This file does not import Odoo. The sale order model sends the file and then
-matches the JSON against the catalog. Haiku 5.5 is the cheapest current Claude
-model that reads PDFs and photos.
+matches the JSON against the catalog. Dealers send purchase orders in every
+layout, as PDFs, photos, and spreadsheets, so the reader uses Sonnet.
 """
 
 import json
 
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-5"
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2026-10-21"
 MAX_TOKENS = 16000
-TIMEOUT = 60
+TIMEOUT = 180
 
 IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -22,7 +23,9 @@ IMAGE_TYPES = {
 }
 
 INSTRUCTION = (
-    "Read this purchase order. Return the buyer's PO number and one line per product they are ordering. "
+    "Read this purchase order from one of our dealers. It can be in any layout: their own PO, a quote, "
+    "an order form, a photo, or a spreadsheet. Return the buyer's PO number and one line per product they are ordering, "
+    "on every page. "
     "sku is the supplier or manufacturer part number on that line. "
     "qty is how many they ordered, or null when no quantity is printed. "
     "description is the product name on that line. "
@@ -70,6 +73,7 @@ def build_body(blocks):
             "effort": "medium",
             "format": {"type": "json_schema", "schema": SCHEMA},
         },
+        "fallbacks": "default",
     }
 
 
@@ -115,6 +119,8 @@ def parse_purchase_order(payload):
         raise PoReadError("empty")
     if payload.get("stop_reason") == "max_tokens":
         raise PoReadError("cut off")
+    if payload.get("stop_reason") == "refusal":
+        raise PoReadError("refused")
     texts = []
     for block in payload.get("content") or []:
         if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
@@ -169,6 +175,7 @@ def _post(api_key, body):
             headers={
                 "x-api-key": api_key,
                 "anthropic-version": API_VERSION,
+                "anthropic-beta": FALLBACK_BETA,
                 "content-type": "application/json",
             },
             json=body,

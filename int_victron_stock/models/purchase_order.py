@@ -1,4 +1,6 @@
 import base64
+import csv
+import io
 import logging
 import os
 from datetime import datetime, time
@@ -9,12 +11,26 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
-from .victron_claude import VictronReadError, read_victron_order, read_victron_packing
+from .victron_claude import (
+    SHEET_TYPES,
+    VictronReadError,
+    _mask,
+    classify_victron_document,
+    document_kind,
+    is_image,
+    mimetype_for,
+    order_from_document,
+    packing_from_document,
+    read_serial_columns,
+    read_victron_document,
+    serials_from_columns,
+)
 from .victron_proforma import VictronProformaError, parse_victron_proforma, proforma_text_from_pdf
 from .victron_receipt import (
     VictronReceiptError,
     order_number_from_filename,
     parse_victron_packing_list,
+    parse_victron_serials,
 )
 from .victron_upload import classify_victron_file, order_number_in_ref
 
@@ -325,32 +341,138 @@ class PurchaseOrder(models.Model):
         return (os.getenv("ODOO_AI_ANTHROPIC_TOKEN") or "").strip()
 
     @api.model
+    def _int_victron_is_sheet(self, filename):
+        name = str(filename or "").lower()
+        return any(name.endswith(extension) for extension in SHEET_TYPES)
+
+    @api.model
+    def _int_victron_sheet_rows(self, raw, filename):
+        """The cells of a CSV or the first sheet of an .xlsx file, as lists of strings."""
+        if str(filename or "").lower().endswith(".xlsx"):
+            try:
+                import openpyxl
+                book = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+            except Exception:
+                return []
+            try:
+                return [
+                    ["" if value is None else str(value) for value in row]
+                    for row in book.active.iter_rows(values_only=True)
+                ][:5000]
+            finally:
+                book.close()
+        for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                text = raw.decode(encoding)
+                break
+            except UnicodeDecodeError:
+                continue
+        try:
+            dialect = csv.Sniffer().sniff(text[:4000], delimiters=",;\t|")
+        except csv.Error:
+            dialect = csv.excel
+        return [row for row in csv.reader(io.StringIO(text), dialect)][:5000]
+
+    @api.model
+    def _int_victron_sheet_text(self, rows):
+        """Spreadsheet cells for Claude, with long values such as private keys blanked out."""
+        return "\n".join("\t".join(_mask(cell) for cell in row) for row in rows if any(row))
+
+    @api.model
+    def _int_victron_claude_document(self, raw, filename, key):
+        """Claude's JSON for a PDF, photo, or spreadsheet that is a Victron document."""
+        sheet_text = ""
+        if self._int_victron_is_sheet(filename):
+            sheet_text = self._int_victron_sheet_text(self._int_victron_sheet_rows(raw, filename))
+        return read_victron_document(raw, filename, key, sheet_text=sheet_text)
+
+    @api.model
+    def _int_classify_victron_upload(self, raw, filename):
+        """``proforma``, ``packing``, ``serials``, or None for a file that is not from Victron.
+
+        Victron's usual layouts are recognised by their wording without a request.
+        Any other PDF, photo, or spreadsheet is shown to Claude, so a new layout,
+        a scan, or a photo is still recognised. The reading itself is always Claude's.
+        """
+        raw = raw or b""
+        key = self._int_victron_anthropic_key()
+        try:
+            kind = classify_victron_file(raw, filename)
+        except (VictronProformaError, VictronReceiptError):
+            if not key:
+                raise
+            kind = None
+        if kind or not key:
+            return kind
+        try:
+            if self._int_victron_is_sheet(filename):
+                return document_kind(read_serial_columns(self._int_victron_sheet_rows(raw, filename), filename, key))
+            if raw.startswith(b"%PDF") or is_image(raw, filename):
+                return document_kind(classify_victron_document(raw, filename, key))
+        except VictronReadError as exc:
+            _logger.warning("Claude could not classify %s (%s).", filename, exc)
+        return None
+
+    @api.model
     def _int_read_victron_purchase_pdf(self, raw, filename):
-        """Claude reads the PDF. The built-in reader is used when that is not available."""
+        """A proforma, order confirmation, or invoice, read by Claude.
+
+        The built-in reader is used only when there is no Anthropic key or Claude
+        cannot be reached, and it reads Victron's usual PDF layouts only.
+        """
         key = self._int_victron_anthropic_key()
         if key:
             try:
-                parsed = read_victron_order(raw, filename, key)
+                return order_from_document(self._int_victron_claude_document(raw, filename, key))
             except VictronReadError as exc:
-                _logger.warning("Victron purchase PDF was not read by Claude (%s).", exc)
-            else:
-                if parsed.get("order_number") and parsed.get("lines"):
-                    return parsed
+                _logger.warning("Victron purchase document was not read by Claude (%s).", exc)
+        if not (raw or b"").startswith(b"%PDF"):
+            raise VictronProformaError(self.env._(
+                "Only a PDF can be read without an Anthropic API key, and Claude could not read this file."
+            ))
         return parse_victron_proforma(proforma_text_from_pdf(raw))
 
     @api.model
     def _int_read_victron_packing_pdf(self, raw, filename):
-        """Claude reads the packing list. The serial CSV is never sent."""
+        """A packing list, read by Claude. The built-in reader is the fallback for PDFs."""
         key = self._int_victron_anthropic_key()
         if key:
             try:
-                parsed = read_victron_packing(raw, filename, key)
+                return packing_from_document(self._int_victron_claude_document(raw, filename, key))
             except VictronReadError as exc:
                 _logger.warning("Victron packing list was not read by Claude (%s).", exc)
-            else:
-                if parsed.get("order_number") and parsed.get("lines"):
-                    return parsed
+        if not (raw or b"").startswith(b"%PDF"):
+            raise VictronReceiptError(self.env._(
+                "Only a PDF can be read without an Anthropic API key, and Claude could not read this file."
+            ))
         return parse_victron_packing_list(proforma_text_from_pdf(raw))
+
+    @api.model
+    def _int_read_victron_serial_file(self, raw, filename):
+        """``(serials, order_number, shipment_number)`` from a serial file in any layout.
+
+        Claude sees the first rows with long values blanked out and names the
+        columns. Every row, private keys included, is then read here in Odoo.
+        """
+        order_number, shipment_number = order_number_from_filename(filename)
+        key = self._int_victron_anthropic_key()
+        if key:
+            try:
+                rows = self._int_victron_sheet_rows(raw, filename)
+                columns = read_serial_columns(rows, filename, key)
+                serials = serials_from_columns(rows, columns)
+                return (
+                    serials,
+                    order_number or "".join(ch for ch in columns.get("order_number") or "" if ch.isdigit()),
+                    shipment_number or "".join(ch for ch in columns.get("shipment_number") or "" if ch.isdigit()),
+                )
+            except VictronReadError as exc:
+                _logger.warning("Victron serial file was not read by Claude (%s).", exc)
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        return parse_victron_serials(text), order_number, shipment_number
 
     @api.model
     def _int_product_for_victron_sku(self, sku):
@@ -441,7 +563,7 @@ class PurchaseOrder(models.Model):
                 "datas": base64.b64encode(raw).decode(),
                 "res_model": "purchase.order",
                 "res_id": po.id,
-                "mimetype": "application/pdf",
+                "mimetype": mimetype_for(raw, filename),
             })
         else:
             attachment = self.env["ir.attachment"]
@@ -496,7 +618,7 @@ class PurchaseOrder(models.Model):
             if len(raw) > 15 * 1024 * 1024:
                 raise UserError(self.env._("That file is too large."))
             try:
-                kind = classify_victron_file(raw, attachment.name)
+                kind = self._int_classify_victron_upload(raw, attachment.name)
             except (VictronProformaError, VictronReceiptError) as exc:
                 raise UserError(str(exc)) from exc
             if kind:
@@ -554,15 +676,17 @@ class PurchaseOrder(models.Model):
         order_number = ""
         if packing:
             try:
-                parsed = parse_victron_packing_list(proforma_text_from_pdf(packing[0][1]))
-            except (VictronProformaError, VictronReceiptError):
-                try:
-                    parsed = self._int_read_victron_packing_pdf(packing[0][1], packing[0][0])
-                except (VictronProformaError, VictronReceiptError) as exc:
-                    raise UserError(str(exc)) from exc
+                parsed = self._int_read_victron_packing_pdf(packing[0][1], packing[0][0])
+            except (VictronProformaError, VictronReceiptError) as exc:
+                raise UserError(str(exc)) from exc
             order_number = parsed["order_number"]
         else:
-            order_number, _shipment = order_number_from_filename(serials[0][0])
+            try:
+                _serials, order_number, _shipment = self._int_read_victron_serial_file(
+                    serials[0][1], serials[0][0],
+                )
+            except VictronReceiptError as exc:
+                raise UserError(str(exc)) from exc
             if not order_number:
                 raise UserError(self.env._(
                     "Name the serial file with the Victron order number, like serials_8829674_26098528.csv, "

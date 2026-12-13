@@ -514,9 +514,10 @@ class TestPortalOrders(TransactionCase):
         self.assertIn('data-bs-toggle="modal"', arch)
         self.assertIn("Request cancellation", arch)
 
-    def test_claude_reply_is_po_json_for_haiku(self):
+    def test_claude_reply_is_po_json_for_sonnet(self):
         body = build_body(file_blocks(b"%PDF-1.4", "order.pdf"))
-        self.assertEqual(body["model"], "claude-haiku-5-5")
+        self.assertEqual(body["model"], "claude-sonnet-5-5")
+        self.assertEqual(body["fallbacks"], "default")
         self.assertNotIn("temperature", body)
         self.assertEqual(body["messages"][0]["content"][0]["type"], "document")
         self.assertEqual(body["messages"][0]["content"][-1]["type"], "text")

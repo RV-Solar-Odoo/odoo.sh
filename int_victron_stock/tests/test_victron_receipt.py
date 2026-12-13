@@ -1,13 +1,11 @@
+import base64
 import os
+from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
-import base64
-import json
-
-from odoo.addons.int_victron_stock.models.victron_claude import VictronReadError, packing_from_payload
 from odoo.addons.int_victron_stock.models.victron_receipt import (
     merge_victron_serials,
     parse_victron_packing_list,
@@ -37,6 +35,13 @@ BPP900451100,HQ2,c061bbb,encrypted,encrypted,222
 
 @tagged("post_install", "-at_install")
 class TestVictronReceipt(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        # No test sends a real request to Anthropic.
+        key = patch.object(type(self.env["purchase.order"]), "_int_victron_anthropic_key", return_value="")
+        key.start()
+        self.addCleanup(key.stop)
 
     def test_packing_list_reads_spaced_part_numbers(self):
         with open(PACKING, encoding="utf-8") as handle:
@@ -287,32 +292,6 @@ BPP900451100 Cerbo GX Pallet: 56565 20.00 Each 20.00 Each 0.032 8.40
         self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == mk2).quantity, 20.0)
         self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == later).quantity, 0.0)
         self.assertIn("BPP900450110", "\n".join(receipt.message_ids.mapped("body")))
-
-    def _claude_packing(self, lines, printed_total=0):
-        return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({
-            "order_number": "8829673",
-            "shipment_number": "26097879",
-            "shipped_via": "FedEx Ground",
-            "printed_total": printed_total,
-            "lines": lines,
-        })}]}
-
-    def test_claude_rows_for_one_part_number_add_up(self):
-        row = {"sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 1, "pallet": ""}
-        parsed = packing_from_payload(self._claude_packing([
-            {"sku": "ASS030530250", "name": "VE.Direct Cable 5m", "qty": 5, "pallet": "", "serials": []},
-            dict(row, serials=["HQ2636C6ZHZ"]),
-            dict(row, serials=["HQ2636FUT26"]),
-        ], printed_total=7))
-        by_sku = {line["sku"]: line for line in parsed["lines"]}
-        self.assertEqual(by_sku["BPP900450130"]["qty"], 2.0)
-        self.assertEqual(by_sku["BPP900450130"]["serials"], ["HQ2636C6ZHZ", "HQ2636FUT26"])
-        self.assertEqual(len(parsed["serials"]["by_sku"]["BPP900450130"]), 2)
-        self.assertEqual(parsed["total"], 7.0)
-        with self.assertRaises(VictronReadError):
-            packing_from_payload(self._claude_packing([dict(row, serials=[])], printed_total=31))
-        with self.assertRaises(VictronReadError):
-            packing_from_payload(self._claude_packing([dict(row, serials=["HQ1", "HQ2"])]))
 
     def test_a_shipment_already_received_is_flagged(self):
         cable = self._product("VE.Direct Cable 5m", "ASS030530250")

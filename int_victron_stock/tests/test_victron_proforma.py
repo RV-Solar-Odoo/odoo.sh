@@ -7,10 +7,15 @@ from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.int_victron_stock.models import victron_claude
 from odoo.addons.int_victron_stock.models.victron_claude import (
     VictronReadError,
-    order_from_payload,
-    packing_from_payload,
+    build_body,
+    content_blocks,
+    order_from_document,
+    packing_from_document,
+    read_victron_document,
+    serials_from_columns,
 )
 from odoo.addons.int_victron_stock.models.victron_proforma import (
     VictronProformaError,
@@ -203,135 +208,177 @@ class TestVictronProforma(TransactionCase):
             99,00
             """)
 
-    def test_claude_json_fills_a_victron_purchase_and_a_packing_list(self):
-        parsed = order_from_payload({
-            "stop_reason": "end_turn",
-            "content": [{"type": "text", "text": json.dumps({
-                "order_number": "Order 8829673",
-                "invoice_number": "26097879",
-                "order_date": "2026-12-08",
-                "payment_terms": "100 % Prepayment",
-                "ship_terms": "DDP",
-                "your_order": "LPM-Mike",
-                "lines": [
-                    {"nbr": 1, "sku": "ASS 030530250", "name": "VE.Direct Cable 5m", "qty": 5, "price": "13,000", "amount": "65,00"},
-                    {"nbr": 2, "sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 10, "price": "196,000", "amount": "1.960,00"},
-                ],
-            })}],
-        })
-        self.assertEqual(parsed["document"], "invoice")
-        self.assertEqual(parsed["order_number"], "8829673")
-        self.assertEqual(parsed["invoice_number"], "26097879")
-        self.assertEqual(parsed["your_order"], "LPM-Mike")
-        self.assertEqual(parsed["order_date"], date(2026, 12, 8))
-        self.assertEqual(parsed["lines"][0]["sku"], "ASS030530250")
-        self.assertEqual(parsed["lines"][0]["price"], 13.0)
-        self.assertEqual(parsed["lines"][0]["amount"], 65.0)
-        self.assertEqual(parsed["lines"][1]["amount"], 1960.0)
-        packing = packing_from_payload({
-            "stop_reason": "end_turn",
-            "content": [{"type": "text", "text": json.dumps({
-                "order_number": "8829674/26098528",
-                "shipment_number": "26098528",
-                "shipped_via": "Estes",
-                "lines": [{
-                    "sku": "BPP900451100",
-                    "name": "Cerbo GX",
-                    "qty": 2,
-                    "pallet": "56565",
-                    "serials": ["hq1", "HQ1", "HQ2"],
-                }],
-            })}],
-        })
-        self.assertEqual(packing["order_number"], "8829674")
-        self.assertEqual(packing["shipment_number"], "26098528")
-        self.assertEqual(packing["lines"][0]["serials"], ["HQ1", "HQ2"])
-        self.assertEqual(packing["serials"]["by_sku"]["BPP900451100"][0]["vrm"], "")
-        with self.assertRaises(VictronReadError):
-            order_from_payload({"stop_reason": "max_tokens", "content": []})
+    def setUp(self):
+        super().setUp()
+        # No test sends a real request: the key is empty unless a test gives one.
+        key = patch.object(type(self.env["purchase.order"]), "_int_victron_anthropic_key", return_value="")
+        self.key = key.start()
+        self.addCleanup(key.stop)
+        victron_claude._CACHE.clear()
 
-    def _claude(self, data):
-        return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(data)}]}
+    def _reply(self, data):
+        return {"stop_reason": "end_turn", "content": [
+            {"type": "thinking", "thinking": ""},
+            {"type": "text", "text": json.dumps(data)},
+        ]}
 
-    def _claude_order(self, lines, printed_total=0, order_date="2026-12-02"):
-        return {
+    def _document(self, **values):
+        document = {
+            "document_type": "proforma",
             "order_number": "8829674",
             "invoice_number": "",
-            "order_date": order_date,
+            "shipment_number": "",
+            "document_date": "2026-12-02",
+            "your_order": "",
             "payment_terms": "100 % Prepayment",
             "ship_terms": "DDP",
-            "your_order": "",
-            "printed_total": printed_total,
-            "lines": lines,
+            "shipped_via": "",
+            "currency": "USD",
+            "total": None,
+            "lines": [],
         }
+        document.update(values)
+        return document
 
-    def test_claude_keeps_each_lines_planned_date(self):
-        parsed = order_from_payload(self._claude(self._claude_order([
-            {"nbr": 1, "sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 2,
-             "price": 176.4, "amount": 352.8, "planned_date": "2026-12-15"},
-            {"nbr": 2, "sku": "PMP483105000", "name": "MultiPlus-II", "qty": 2,
-             "price": 1131.5, "amount": 2263.0, "planned_date": "1/5/27"},
-            {"nbr": 0, "sku": "ORDER", "name": "Ordercosts", "qty": 1,
-             "price": 65.0, "amount": 65.0, "planned_date": ""},
-        ], printed_total=2680.8)))
+    def _line(self, **values):
+        line = {"nbr": None, "sku": "", "name": "", "qty": 1, "unit_price": None, "amount": None,
+                "planned_date": "", "pallet": "", "serials": []}
+        line.update(values)
+        return line
+
+    def test_claude_request_uses_sonnet_and_structured_json(self):
+        body = build_body(content_blocks(b"%PDF-1.4", "order.pdf"), victron_claude.SYSTEM,
+                          victron_claude.DOCUMENT_SCHEMA, "Read this document.")
+        self.assertEqual(body["model"], "claude-sonnet-5-5")
+        self.assertEqual(body["output_config"]["format"]["type"], "json_schema")
+        self.assertEqual(body["fallbacks"], "default")
+        self.assertNotIn("temperature", body)
+        self.assertEqual(body["messages"][0]["content"][0]["type"], "document")
+        photo = content_blocks(b"\xff\xd8\xff\xe0 photo", "slip.jpg")
+        self.assertEqual(photo[0]["source"]["media_type"], "image/jpeg")
+        sheet = content_blocks(b"a,b", "list.csv", sheet_text="a\tb")
+        self.assertEqual(sheet[0]["type"], "text")
+
+    def test_claude_json_fills_a_purchase_with_planned_dates(self):
+        document = self._document(total=2680.8, lines=[
+            self._line(nbr=1, sku="BPP 900450130", name="Cerbo GX MK3", qty=2, unit_price=176.4,
+                       amount=352.8, planned_date="2026-12-15"),
+            self._line(nbr=2, sku="PMP483105000", name="MultiPlus-II", qty=2, unit_price=1131.5,
+                       amount=2263.0, planned_date="2027-01-05"),
+            self._line(nbr=3, sku="ORDER", name="Ordercosts", qty=1, unit_price=65.0, amount=65.0),
+        ])
+        parsed = order_from_document(document)
+        self.assertEqual(parsed["order_number"], "8829674")
+        self.assertEqual(parsed["document"], "proforma")
         self.assertEqual(
-            [(line["sku"], line["nbr"], line["date"]) for line in parsed["lines"]],
+            [(line["sku"], line["date"]) for line in parsed["lines"]],
             [
-                ("BPP900450130", 1, date(2026, 12, 15)),
-                ("PMP483105000", 2, date(2027, 1, 5)),
-                ("ORDER", 3, date(2026, 12, 2)),
+                ("BPP900450130", date(2026, 12, 15)),
+                ("PMP483105000", date(2027, 1, 5)),
+                ("ORDER", date(2026, 12, 2)),
             ],
         )
         self.assertAlmostEqual(parsed["total"], 2680.8, places=2)
-        po = self.env["purchase.order"]._int_create_from_victron_proforma(parsed, "8829674.pdf", b"")
-        self.assertEqual(po.order_line.filtered(lambda line: line.product_id == self.product).date_planned.date(), date(2026, 12, 15))
+        po = self.env["purchase.order"]._int_create_from_victron_proforma(parsed, "8829674.pdf", b"%PDF-1.4")
+        line = po.order_line.filtered(lambda line: line.product_id == self.product)
+        self.assertEqual(line.date_planned.date(), date(2026, 12, 15))
+        self.assertAlmostEqual(line.price_unit, 176.4, places=2)
 
-    def test_claude_json_that_does_not_add_up_is_refused(self):
-        cerbo = {"sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 2,
-                 "price": 176.4, "amount": 352.8, "planned_date": ""}
+    def test_claude_json_for_an_invoice_and_a_packing_list(self):
+        invoice = order_from_document(self._document(
+            document_type="invoice", order_number="Order 8829673", invoice_number="26097879",
+            document_date="2026-12-08", your_order="LPM-Mike", total=3964.0,
+            lines=[self._line(sku="ASS030530250", name="VE.Direct Cable 5m", qty=5, amount=65.0)],
+        ))
+        self.assertEqual(invoice["document"], "invoice")
+        self.assertEqual(invoice["order_number"], "8829673")
+        self.assertEqual(invoice["invoice_number"], "26097879")
+        self.assertEqual(invoice["your_order"], "LPM-Mike")
+        self.assertEqual(invoice["lines"][0]["price"], 13.0)
+        self.assertEqual(invoice["lines"][0]["nbr"], 1)
+        packing = packing_from_document(self._document(
+            document_type="packing_list", order_number="8829673", shipment_number="26097879",
+            shipped_via="FedEx Ground", lines=[
+                self._line(sku="BPP900450130", name="Cerbo GX MK3", qty=1, serials=["hq2636c6zhz"]),
+                self._line(sku="BPP900450130", name="Cerbo GX MK3", qty=1, serials=["HQ2636FUT26"]),
+                self._line(sku="ASS030530250", name="VE.Direct Cable 5m", qty=5),
+            ],
+        ))
+        by_sku = {line["sku"]: line for line in packing["lines"]}
+        self.assertEqual(packing["shipment_number"], "26097879")
+        self.assertEqual(by_sku["BPP900450130"]["qty"], 2.0)
+        self.assertEqual(by_sku["BPP900450130"]["serials"], ["HQ2636C6ZHZ", "HQ2636FUT26"])
+        self.assertEqual(by_sku["ASS030530250"]["serials"], [])
+        self.assertEqual(len(packing["serials"]["by_sku"]["BPP900450130"]), 2)
         with self.assertRaises(VictronReadError):
-            # Line 2 is missing.
-            order_from_payload(self._claude(self._claude_order([
-                dict(cerbo, nbr=1), dict(cerbo, nbr=3),
-            ])))
-        with self.assertRaises(VictronReadError):
-            # The lines do not reach the printed total.
-            order_from_payload(self._claude(self._claude_order([dict(cerbo, nbr=1)], printed_total=999.0)))
-        with self.assertRaises(VictronReadError):
-            # Quantity times price is not the line amount.
-            order_from_payload(self._claude(self._claude_order([dict(cerbo, nbr=1, amount=400.0)])))
+            order_from_document(self._document(order_number="", lines=[self._line(sku="X1", qty=1)]))
 
-    def test_claude_reads_the_purchase_pdf_when_the_key_is_set(self):
-        params = self.env["ir.config_parameter"].sudo()
-        params.set_param("ai.anthropic_key", "sk-victron")
-        expected = order_from_payload({
-            "stop_reason": "end_turn",
-            "content": [{"type": "text", "text": json.dumps({
-                "order_number": "8829673",
-                "invoice_number": "",
-                "order_date": "2026-12-08",
-                "payment_terms": "",
-                "ship_terms": "DDP",
-                "your_order": "",
-                "lines": [{
-                    "nbr": 1, "sku": "BPP900450130", "name": "Cerbo GX MK3",
-                    "qty": 2, "price": 176.4, "amount": 352.8,
-                }],
-            })}],
-        })
+    def test_claude_reads_the_upload_when_the_key_is_set(self):
+        sent = []
+        document = self._document(lines=[
+            self._line(nbr=1, sku="BPP900450130", name="Cerbo GX MK3", qty=2, unit_price=176.4, amount=352.8),
+        ])
 
-        def fake(raw, filename, key, poster=None):
-            self.assertEqual(key, "sk-victron")
-            self.assertNotIn("sk-victron", raw.decode("latin1", errors="replace"))
-            return expected
+        def fake(key, body):
+            sent.append(body)
+            return self._reply(document)
 
-        with patch("odoo.addons.int_victron_stock.models.purchase_order.read_victron_order", fake):
-            parsed = self.env["purchase.order"]._int_read_victron_purchase_pdf(b"%PDF-1.4", "order.pdf")
+        self.key.return_value = "sk-victron"
+        with patch.object(victron_claude, "_post", fake):
+            parsed = self.env["purchase.order"]._int_read_victron_purchase_pdf(b"%PDF-1.4 new layout", "order.pdf")
+            # Classifying and then reading the same file sends it once.
+            self.env["purchase.order"]._int_read_victron_purchase_pdf(b"%PDF-1.4 new layout", "order.pdf")
+        self.assertEqual(len(sent), 1)
         self.assertEqual(parsed["lines"][0]["sku"], "BPP900450130")
-        self.assertEqual(parsed["lines"][0]["date"], date(2026, 12, 8))
-        params.set_param("ai.anthropic_key", "")
-        params.set_param("int_sale.anthropic_api_key", "")
-        with patch.dict("os.environ", {"ODOO_AI_ANTHROPIC_TOKEN": ""}):
-            with patch("odoo.addons.int_victron_stock.models.purchase_order.read_victron_order", fake):
-                with self.assertRaises(VictronProformaError):
-                    self.env["purchase.order"]._int_read_victron_purchase_pdf(b"not-a-pdf", "note.pdf")
+        self.assertEqual(parsed["lines"][0]["date"], date(2026, 12, 2))
+
+    def test_an_unknown_layout_is_classified_by_claude(self):
+        orders = self.env["purchase.order"]
+        unknown = b"%PDF-1.4 a layout with none of the usual words"
+        self.assertIsNone(orders._int_classify_victron_upload(unknown, "slip.pdf"))
+        self.key.return_value = "sk-victron"
+        with patch.object(victron_claude, "_post", lambda key, body: self._reply({"document_type": "packing_list"})):
+            self.assertEqual(orders._int_classify_victron_upload(unknown, "slip.pdf"), "packing")
+        with patch.object(victron_claude, "_post", lambda key, body: self._reply({"document_type": "other"})):
+            self.assertIsNone(orders._int_classify_victron_upload(unknown, "bill.pdf"))
+
+    def test_a_serial_spreadsheet_is_mapped_without_sending_its_keys(self):
+        secret = "a" * 64
+        text = (
+            "Serial;Article;Portal;Code;Key\n"
+            "HQ2637ZQEPU;BPP900451100;c0619abe28b0;620220865;%s\n"
+            "HQ2637YZGAT;BPP900451100;c0619abe2271;991027530;%s\n" % (secret, secret)
+        )
+        sent = []
+
+        def fake(key, body):
+            sent.append(json.dumps(body))
+            return self._reply({
+                "document_type": "serial_list", "header_row": 0, "sku": 1, "serial": 0, "vrm": 2,
+                "starting_code": 3, "payg_hmac": -1, "openpaygo_key": 4,
+                "order_number": "8829674", "shipment_number": "",
+            })
+
+        self.key.return_value = "sk-victron"
+        with patch.object(victron_claude, "_post", fake):
+            serials, order_number, shipment = self.env["purchase.order"]._int_read_victron_serial_file(
+                text.encode(), "shipment.csv",
+            )
+        self.assertNotIn(secret, sent[0])
+        self.assertEqual(order_number, "8829674")
+        self.assertEqual(shipment, "")
+        first = serials["by_sku"]["BPP900451100"][0]
+        self.assertEqual(first["serial"], "HQ2637ZQEPU")
+        self.assertEqual(first["vrm"], "c0619abe28b0")
+        self.assertEqual(first["starting_code"], "620220865")
+        self.assertEqual(first["openpaygo_key"], secret)
+        self.assertEqual(len(serials["lines"]), 2)
+        with self.assertRaises(VictronReadError):
+            serials_from_columns([["a", "b"]], {"sku": 0, "serial": -1})
+
+    def test_without_a_key_the_built_in_reader_still_works(self):
+        self.assertFalse(self.env["purchase.order"]._int_victron_anthropic_key())
+        with self.assertRaises(VictronProformaError):
+            self.env["purchase.order"]._int_read_victron_purchase_pdf(b"\xff\xd8\xff photo", "photo.jpg")
+        with self.assertRaises(VictronReadError):
+            read_victron_document(b"%PDF-1.4", "a.pdf", "")

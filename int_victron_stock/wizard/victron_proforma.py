@@ -8,7 +8,7 @@ from odoo.fields import Command
 
 from odoo.addons.int_victron_stock.models.victron_proforma import VictronProformaError
 from odoo.addons.int_victron_stock.models.victron_receipt import VictronReceiptError
-from odoo.addons.int_victron_stock.models.victron_upload import classify_victron_file
+from odoo.addons.int_victron_stock.models.victron_claude import is_image
 
 MAX_PROFORMA_BYTES = 15 * 1024 * 1024
 
@@ -17,7 +17,7 @@ class VictronProformaWizard(models.TransientModel):
     _name = "int.victron.proforma.wizard"
     _description = "Upload a Victron proforma"
 
-    data_file = fields.Binary(string="Victron PDF")
+    data_file = fields.Binary(string="Victron document")
     filename = fields.Char()
     serial_file = fields.Binary(string="Serial numbers CSV")
     serial_filename = fields.Char()
@@ -39,12 +39,13 @@ class VictronProformaWizard(models.TransientModel):
     def _int_parsed(self):
         self.ensure_one()
         if not self.data_file:
-            raise UserError(self.env._("Choose the Victron proforma PDF."))
+            raise UserError(self.env._("Choose the Victron proforma, order confirmation, or invoice."))
         raw = base64.b64decode(self.data_file)
         if len(raw) > MAX_PROFORMA_BYTES:
             raise UserError(self.env._("That file is too large."))
-        if not raw.startswith(b"%PDF"):
-            raise UserError(self.env._("Upload the Victron proforma as a PDF."))
+        orders = self.env["purchase.order"]
+        if not (raw.startswith(b"%PDF") or is_image(raw, self.filename) or orders._int_victron_is_sheet(self.filename)):
+            raise UserError(self.env._("Upload the Victron document as a PDF, a photo, or a spreadsheet."))
         if self.parsed_payload and self.env.context.get("int_victron_use_cache"):
             return raw, _order_from_cache(self.parsed_payload)
         try:
@@ -60,7 +61,7 @@ class VictronProformaWizard(models.TransientModel):
             raise UserError(self.env._("Choose a Victron proforma or packing list."))
         raw = base64.b64decode(self.data_file) if self.data_file else b""
         try:
-            kind = classify_victron_file(raw, self.filename) if raw else None
+            kind = self.env["purchase.order"]._int_classify_victron_upload(raw, self.filename) if raw else None
         except (VictronProformaError, VictronReceiptError) as exc:
             raise UserError(str(exc)) from exc
         if kind == "proforma" and self.serial_file:
@@ -75,11 +76,13 @@ class VictronProformaWizard(models.TransientModel):
         if self.serial_file:
             serial_raw = base64.b64decode(self.serial_file)
             try:
-                serial_kind = classify_victron_file(serial_raw, self.serial_filename or "serials.csv")
+                serial_kind = self.env["purchase.order"]._int_classify_victron_upload(
+                    serial_raw, self.serial_filename or "serials.csv",
+                )
             except VictronReceiptError as exc:
                 raise UserError(str(exc)) from exc
             if serial_kind != "serials":
-                raise UserError(self.env._("The second file needs to be the serial number CSV."))
+                raise UserError(self.env._("The second file needs to be the serial number file."))
             files.append((self.serial_filename or "serials.csv", serial_raw, "serials"))
         return self.env["purchase.order"]._int_open_shipment_upload(files)
 

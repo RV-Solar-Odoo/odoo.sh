@@ -8,10 +8,19 @@ from odoo.fields import Command
 from odoo.addons.int_victron_stock.models.victron_proforma import VictronProformaError
 from odoo.addons.int_victron_stock.models.victron_receipt import (
     VictronReceiptError,
-    order_number_from_filename,
     merge_victron_serials,
-    parse_victron_serials,
 )
+from odoo.addons.int_victron_stock.models.victron_claude import is_image, mimetype_for
+
+SHEET_MIMETYPES = {
+    "csv": "text/csv",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _file_mimetype(raw, filename):
+    extension = str(filename or "").lower().rsplit(".", 1)[-1]
+    return SHEET_MIMETYPES.get(extension) or mimetype_for(raw, filename)
 
 MAX_BYTES = 15 * 1024 * 1024
 
@@ -25,9 +34,9 @@ class VictronReceiptWizard(models.TransientModel):
         required=True,
         default=lambda self: self.env.context.get("active_id") if self.env.context.get("active_model") == "stock.picking" else False,
     )
-    packing_file = fields.Binary(string="Packing list PDF")
+    packing_file = fields.Binary(string="Packing list")
     packing_filename = fields.Char()
-    serial_file = fields.Binary(string="Serial numbers CSV")
+    serial_file = fields.Binary(string="Serial numbers file")
     serial_filename = fields.Char()
     order_number = fields.Char(string="Victron order", readonly=True)
     shipment_number = fields.Char(string="Shipment", readonly=True)
@@ -88,29 +97,28 @@ class VictronReceiptWizard(models.TransientModel):
             raw = base64.b64decode(self.packing_file)
             if len(raw) > MAX_BYTES:
                 raise UserError(self.env._("That packing list is too large."))
-            if not raw.startswith(b"%PDF"):
-                raise UserError(self.env._("The packing list needs to be the PDF from Victron."))
+            orders = self.env["purchase.order"]
+            if not (raw.startswith(b"%PDF") or is_image(raw, self.packing_filename)
+                    or orders._int_victron_is_sheet(self.packing_filename)):
+                raise UserError(self.env._("Upload the packing list as a PDF, a photo, or a spreadsheet."))
             try:
                 packing = self.env["purchase.order"]._int_read_victron_packing_pdf(
                     raw, self.packing_filename,
                 )
             except (VictronReceiptError, VictronProformaError) as exc:
                 raise UserError(str(exc)) from exc
-            files.append((self.packing_filename or "packing-list.pdf", raw, "application/pdf"))
+            files.append((self.packing_filename or "packing-list.pdf", raw, _file_mimetype(raw, self.packing_filename)))
         if self.serial_file:
             raw = base64.b64decode(self.serial_file)
             if len(raw) > MAX_BYTES:
                 raise UserError(self.env._("That serial file is too large."))
             try:
-                text = raw.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                text = raw.decode("latin-1")
-            try:
-                serials = parse_victron_serials(text)
+                serials, file_order, file_shipment = self.env["purchase.order"]._int_read_victron_serial_file(
+                    raw, self.serial_filename or "serials.csv",
+                )
             except VictronReceiptError as exc:
                 raise UserError(str(exc)) from exc
-            file_order, file_shipment = order_number_from_filename(self.serial_filename)
-            files.append((self.serial_filename or "serials.csv", raw, "text/csv"))
+            files.append((self.serial_filename or "serials.csv", raw, _file_mimetype(raw, self.serial_filename)))
         if packing is None and serials is None:
             raise UserError(self.env._("Choose the packing list, the serial file, or both."))
         if packing and file_order and packing["order_number"] != file_order:
@@ -137,16 +145,18 @@ class VictronReceiptWizard(models.TransientModel):
         saved = json.loads(self.parsed_payload)
         files = []
         if self.packing_file:
+            raw = base64.b64decode(self.packing_file)
             files.append((
                 self.packing_filename or "packing-list.pdf",
-                base64.b64decode(self.packing_file),
-                "application/pdf",
+                raw,
+                _file_mimetype(raw, self.packing_filename),
             ))
         if self.serial_file:
+            raw = base64.b64decode(self.serial_file)
             files.append((
                 self.serial_filename or "serials.csv",
-                base64.b64decode(self.serial_file),
-                "text/csv",
+                raw,
+                _file_mimetype(raw, self.serial_filename),
             ))
         return saved.get("packing"), saved.get("serials"), files
 
