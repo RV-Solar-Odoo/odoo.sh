@@ -19,7 +19,7 @@ class VictronProformaWizard(models.TransientModel):
 
     data_file = fields.Binary(string="Victron document")
     filename = fields.Char()
-    serial_file = fields.Binary(string="Serial numbers CSV")
+    serial_file = fields.Binary(string="Serial numbers file")
     serial_filename = fields.Char()
     order_number = fields.Char(string="Victron order", readonly=True)
     order_date = fields.Date(string="Order date", readonly=True)
