@@ -152,6 +152,7 @@ function intFavShowResults(form, products) {
         button.type = "button";
         button.className = "o_int_fav_result";
         const img = document.createElement("img");
+        img.loading = "lazy";
         img.src = product.image;
         img.alt = "";
         button.appendChild(img);

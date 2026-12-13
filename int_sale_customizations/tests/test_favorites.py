@@ -202,7 +202,8 @@ class TestFavoriteOrders(TransactionCase):
         Quote = self.env["int.dealer.quote"]
         listed = Quote._int_find_products(self.company, "", None)
         self.assertTrue(listed, "An empty search lists products so the list opens on click.")
-        self.assertLessEqual(len(listed), 20)
+        self.assertIn(self.battery, listed)
+        self.assertIn(self.shunt, listed)
         one = Quote._int_find_products(self.company, "F", None)
         self.assertIn(self.battery, one)
         sku = Quote._int_find_products(self.company, "INT-FAV-SH", None)

@@ -23,6 +23,7 @@ function intQuoteShowResults(form, products) {
         button.className = "o_int_fav_result";
         const img = document.createElement("img");
         img.alt = "";
+        img.loading = "lazy";
         img.src = product.image || "";
         button.appendChild(img);
         const label = document.createElement("span");
