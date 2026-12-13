@@ -120,7 +120,8 @@ class TestDealerQuotes(TransactionCase):
         # Clicking into an empty search box lists products straight away.
         browse = self.Quote._int_find_products(self.company, "")
         self.assertTrue(browse)
-        self.assertLessEqual(len(browse), 20)
+        # The whole catalog, not a first page.
+        self.assertIn(self.battery, browse)
 
     def test_a_product_without_map_uses_msrp(self):
         quote = self._quote()
