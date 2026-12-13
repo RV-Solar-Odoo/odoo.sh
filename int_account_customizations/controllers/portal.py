@@ -32,14 +32,17 @@ def _int_can_pay():
 
 
 def _int_parse_ids(raw):
-    """Invoice ids from a query string list or "12-15-18"; anything else is dropped."""
+    """Invoice ids from a query string list, "12-15-18", or both (the list's Pay Selected sends
+    one value per tick; the late-fee notice and the reminder emails send "12-15-18").
+    Anything else is dropped."""
     if isinstance(raw, str):
-        raw = raw.replace(",", "-").split("-")
+        raw = [raw]
     ids = []
-    for value in raw or []:
-        value = str(value).strip()
-        if value.isdigit() and int(value) not in ids:
-            ids.append(int(value))
+    for part in raw or []:
+        for value in str(part).replace(",", "-").split("-"):
+            value = value.strip()
+            if value.isdigit() and int(value) not in ids:
+                ids.append(int(value))
     return ids
 
 

@@ -158,3 +158,11 @@ class TestLateFees(InvoiceMixin, TransactionCase):
             self.assertEqual(pay, set((self.nov | self.dec | fee).ids), "Past due and the fee; not January")
             self._pay(fee)
             self.assertFalse(self.dealer._int_late_fee_notice(self.company))
+
+    def test_pay_links_with_several_invoices_are_read(self):
+        """The notice and the reminder emails send invoice_ids=12-15-18; the list sends one per tick."""
+        from odoo.addons.int_account_customizations.controllers.portal import _int_parse_ids
+        self.assertEqual(_int_parse_ids(["12-15-18"]), [12, 15, 18])
+        self.assertEqual(_int_parse_ids(["12", "15"]), [12, 15])
+        self.assertEqual(_int_parse_ids("12-15,15"), [12, 15])
+        self.assertEqual(_int_parse_ids(["x-3", ""]), [3])
