@@ -13,6 +13,26 @@
         </xpath>
     </t>
 
+    <t t-name="int_sale.CustomerSegmentSearchDialog" t-inherit="web.SelectCreateDialog" t-inherit-mode="primary">
+        <xpath expr="//View" position="before">
+            <div class="o_int_customer_segment_dialog">
+                <div class="o_int_customer_segment_tabs" role="tablist">
+                    <button type="button" role="tab"
+                        t-att-aria-selected="segmentState.segment === 'retail' ? 'true' : 'false'"
+                        t-att-class="{ active: segmentState.segment === 'retail' }"
+                        t-on-click="() => this.setSegment('retail')">Retail</button>
+                    <button type="button" role="tab"
+                        t-att-aria-selected="segmentState.segment === 'wholesale' ? 'true' : 'false'"
+                        t-att-class="{ active: segmentState.segment === 'wholesale' }"
+                        t-on-click="() => this.setSegment('wholesale')">Wholesale</button>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//View" position="attributes">
+            <attribute name="t-key">segmentState.segment</attribute>
+        </xpath>
+    </t>
+
     <t t-name="int_sale.CustomerMany2OneField">
         <div class="o_int_sale_customer" t-ref="segmentRoot">
             <Many2One t-props="m2oProps">
