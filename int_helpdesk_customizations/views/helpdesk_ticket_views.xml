@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="helpdesk_ticket_view_form_customer" model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.customer</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk.helpdesk_ticket_view_form"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
+                <attribute name="context">{'default_phone': partner_phone, 'res_partner_search_mode': 'customer'}</attribute>
+                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="quick_create_ticket_form_customer" model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.quick.create.customer</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk.quick_create_ticket_form"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="attributes">
+                <attribute name="context">{'res_partner_search_mode': 'customer'}</attribute>
+                <attribute name="domain">['&amp;', '|', ('company_id', '=', False), ('company_id', '=', company_id), '|', ('id', '=', partner_id), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

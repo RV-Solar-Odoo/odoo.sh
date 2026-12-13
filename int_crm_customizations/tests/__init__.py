@@ -5,3 +5,4 @@ from . import test_dealer_documents
 from . import test_lead_application
 from . import test_dealer_onboarding
 from . import test_address_change
+from . import test_lead_customer_tag

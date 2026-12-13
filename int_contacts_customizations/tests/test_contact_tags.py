@@ -84,6 +84,30 @@ class TestContactTags(TransactionCase):
         self.assertIn(RETAIL_TAG, company.category_id.mapped("name"))
         self.assertEqual(company.customer_rank, 1)
 
+    def test_a_dealer_tag_replaces_retail_and_a_rank_adds_the_tag(self):
+        partner = self.env["res.partner"].create({"name": "Became Dealer", "is_company": True})
+        person = self.env["res.partner"].create({
+            "name": "Dealer Person",
+            "parent_id": partner.id,
+        })
+        partner._int_link_tags([RETAIL_TAG])
+        self.assertIn(RETAIL_TAG, person.category_id.mapped("name"))
+        partner._int_link_tags([DEALER_TAG])
+        self.assertIn(DEALER_TAG, partner.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, partner.category_id.mapped("name"))
+        self.assertIn(DEALER_TAG, person.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, person.category_id.mapped("name"))
+
+        invoiced = self.env["res.partner"].create({"name": "Invoiced Later", "is_company": True})
+        invoiced.sudo().write({"customer_rank": 1, "supplier_rank": 1})
+        self.assertIn(RETAIL_TAG, invoiced.category_id.mapped("name"))
+        self.assertIn(VENDOR_TAG, invoiced.category_id.mapped("name"))
+
+    def test_the_contact_form_requires_a_tag(self):
+        arch = self.env.ref("int_contacts_customizations.view_partner_form_tag_required").arch
+        self.assertIn("category_id", arch)
+        self.assertIn("invoice", arch)
+
     def test_backfill_uses_orders_and_a_dealer_pricelist(self):
         if "sale.order" not in self.env.registry:
             self.skipTest("sale is not installed")

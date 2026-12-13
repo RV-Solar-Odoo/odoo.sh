@@ -30,6 +30,17 @@
             </xpath>
         </field>
     </record>
+    <record id="view_partner_form_tag_required" model="ir.ui.view">
+        <field name="name">res.partner.form.tag.required</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='category_id']" position="attributes">
+                <attribute name="required">type not in ('invoice', 'delivery', 'other', 'private')</attribute>
+            </xpath>
+        </field>
+    </record>
+
     <record id="view_res_partner_filter_contact_tags" model="ir.ui.view">
         <field name="name">res.partner.search.contact.tags</field>
         <field name="model">res.partner</field>

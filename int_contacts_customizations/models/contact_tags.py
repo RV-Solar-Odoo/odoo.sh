@@ -6,6 +6,8 @@ VENDOR_TAG = "Vendor"
 EMPLOYEE_TAG = "Employee"
 DEALER_TAG = "RVSB Dealer"
 COMPANY_TAGS = frozenset({RETAIL_TAG, VENDOR_TAG, DEALER_TAG})
+ROLE_TAGS = frozenset({RETAIL_TAG, VENDOR_TAG, DEALER_TAG, EMPLOYEE_TAG})
+ADDRESS_TYPES = ("invoice", "delivery", "other", "private")
 
 TAG_XMLIDS = {
     RETAIL_TAG: "int_contacts_customizations.partner_category_retail",
@@ -65,7 +67,9 @@ class ResPartner(models.Model):
                 commercial.with_context(int_skip_tag_rank=True).write({
                     "category_id": commands,
                 })
+            commercial._int_drop_retail_when_dealer()
             commercial._int_sync_ranks_from_tags()
+            commercial._int_copy_role_tags_down()
 
     def _int_copy_company_tags_up(self):
         """Retail, Vendor, and RVSB Dealer on a person also sit on the company."""
@@ -80,6 +84,41 @@ class ResPartner(models.Model):
             ]
             if names:
                 commercial._int_link_tags(names)
+
+    def _int_drop_retail_when_dealer(self):
+        """RVSB Dealer replaces Retail. A dealer stays on the wholesale list."""
+        for partner in self.sudo():
+            commercial = partner.commercial_partner_id
+            if not commercial or DEALER_TAG not in commercial._int_tag_names():
+                continue
+            people = commercial | commercial.child_ids.filtered(
+                lambda child: child.type not in ADDRESS_TYPES
+            )
+            for person in people:
+                retail = person.category_id.filtered(lambda category: category.name == RETAIL_TAG)
+                if retail:
+                    person.with_context(int_skip_tag_rank=True).write({
+                        "category_id": [Command.unlink(category.id) for category in retail],
+                    })
+            commercial._int_copy_role_tags_down()
+
+    def _int_copy_role_tags_down(self):
+        """People at a company keep the company's Retail, Vendor, Dealer, or Employee tag."""
+        for partner in self.sudo():
+            commercial = partner.commercial_partner_id
+            if not commercial:
+                continue
+            targets = partner.child_ids if partner == commercial else partner
+            targets = targets.filtered(
+                lambda child: child != commercial and child.type not in ADDRESS_TYPES
+            )
+            role = commercial.category_id.filtered(lambda category: category.name in ROLE_TAGS)
+            for child in targets:
+                missing = role - child.category_id
+                if missing:
+                    child.with_context(int_skip_tag_rank=True).write({
+                        "category_id": [Command.link(category.id) for category in missing],
+                    })
 
     def _int_tag_from_ranks(self):
         """A contact created from a customer or vendor list gets that tag."""
@@ -166,15 +205,20 @@ class ResPartner(models.Model):
         partners._int_copy_company_tags_up()
         partners._int_tag_from_ranks()
         partners._int_sync_ranks_from_tags()
+        partners._int_copy_role_tags_down()
         return partners
 
     def write(self, vals):
         result = super().write(vals)
         if self.env.context.get("int_skip_tag_rank"):
             return result
+        if any(key in vals for key in ("customer_rank", "supplier_rank")):
+            self._int_tag_from_ranks()
         if "category_id" in vals or "parent_id" in vals:
             self._int_copy_company_tags_up()
+            self._int_drop_retail_when_dealer()
             self._int_sync_ranks_from_tags()
+            self._int_copy_role_tags_down()
         return result
 
     def _int_backfill_contact_tags(self):
