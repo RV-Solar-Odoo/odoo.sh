@@ -35,4 +35,16 @@
     <template id="reset_password_email" inherit_id="auth_signup.reset_password_email" priority="99">
         <xpath expr="//a[contains(@href, 'utm_medium=auth')]/ancestor::tr[2]" position="replace"/>
     </template>
+
+    <!-- Quotes, orders, invoices and other Odoo PDFs on the Light layout: the company tagline
+         (Settings → Configure Document Layout → Tagline) sits under the logo instead of beside
+         it, like the dealer quote PDF. The other layouts already stack them. -->
+    <template id="external_layout_standard_tagline_below" inherit_id="web.external_layout_standard">
+        <xpath expr="//img[hasclass('o_company_logo_small')]/.." position="attributes">
+            <attribute name="class">d-flex flex-column align-items-start mb-2</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_company_tagline')]" position="attributes">
+            <attribute name="class">o_company_tagline fw-bold mt-2</attribute>
+        </xpath>
+    </template>
 </odoo>
