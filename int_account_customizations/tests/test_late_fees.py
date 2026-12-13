@@ -3,6 +3,7 @@ from datetime import date
 from freezegun import freeze_time
 
 from odoo import Command
+from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import format_date
 
@@ -39,14 +40,22 @@ class TestLateFees(InvoiceMixin, TransactionCase):
         for partner, term in ((cls.dealer, cls.net_10th), (cls.small, cls.net_10th), (cls.thirty, cls.net_30)):
             partner.with_company(cls.company).property_payment_term_id = term
 
-    def _fees(self, partner=None):
-        domain = [("int_is_late_fee", "=", True), ("company_id", "=", self.company.id)]
-        if partner:
-            domain.append(("commercial_partner_id", "=", partner.id))
-        return self.env["account.move"].search(domain)
+    def _fees(self, partners=None):
+        """Late fees for this test's customers only: the database may hold real Net 10th
+        customers with past-due invoices, and the run charges them too."""
+        partners = partners or (self.dealer | self.small | self.thirty)
+        return self.env["account.move"].search([
+            ("int_is_late_fee", "=", True),
+            ("company_id", "=", self.company.id),
+            ("commercial_partner_id", "in", partners.ids),
+        ])
+
+    def _post(self, day):
+        self.company._int_post_late_fees(day)
+        return self._fees().filtered(lambda move: move.invoice_date == day)
 
     def test_one_fee_on_the_past_due_balance(self):
-        fees = self.company._int_post_late_fees(FEE_DAY)
+        fees = self._post(FEE_DAY)
         self.assertEqual(fees.commercial_partner_id, self.dealer, "Net 10th only, and over the $1 minimum")
         self.assertEqual(fees.state, "posted")
         self.assertAlmostEqual(fees.amount_total, 6.0)  # 1.5% of 300 + 100; January isn't due yet
@@ -58,19 +67,23 @@ class TestLateFees(InvoiceMixin, TransactionCase):
         self.assertIn(self.nov.name, str(fees.narration))
         self.assertIn(self.dec.name, str(fees.narration))
         # Once a month: running again the same month charges nothing.
-        self.assertFalse(self.company._int_post_late_fees(date(2026, 12, 14)))
+        self.assertFalse(self._post(date(2026, 12, 14)))
         # Next month the fee itself isn't charged again; the invoices still unpaid are.
-        january = self.company._int_post_late_fees(date(2027, 1, 11))
+        january = self._post(date(2027, 1, 11))
         self.assertAlmostEqual(january.amount_total, self.company.currency_id.round((300 + 100 + 999) * 0.015))
 
     def test_a_cancelled_fee_can_be_charged_again(self):
-        fee = self.company._int_post_late_fees(FEE_DAY)
+        fee = self._post(FEE_DAY)
+        try:
+            fee.button_draft()
+        except UserError:
+            self.skipTest("This database locks posted invoices; can't reset one to draft here.")
         fee.button_cancel()
-        self.assertTrue(self.company._int_post_late_fees(FEE_DAY))
+        self.assertEqual(len(self._post(FEE_DAY).filtered(lambda move: move.state == "posted")), 1)
 
     def test_unpaid_fee_stops_ordering_on_account_until_paid(self):
         self.assertTrue(self.dealer._int_has_overdue_invoice(self.company))
-        fee = self.company._int_post_late_fees(FEE_DAY)
+        fee = self._post(FEE_DAY)
         for invoice in self.dec | self.nov:
             self._pay(invoice)
         with freeze_time(FEE_DAY):
