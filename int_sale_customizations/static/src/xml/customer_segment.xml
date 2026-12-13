@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="int_sale.AutoCompleteSegment" t-inherit="web.AutoComplete" t-inherit-mode="extension">
+        <xpath expr="//ul[hasclass('o-autocomplete--dropdown-menu')]/t[1]" position="before">
+            <t t-slot="dropdownHeader"/>
+        </xpath>
+    </t>
+
+    <t t-name="int_sale.PartnerAutoCompleteSegment" t-inherit="partner_autocomplete.PartnerAutoComplete" t-inherit-mode="extension">
+        <xpath expr="//ul[hasclass('o-autocomplete--dropdown-menu')]/t[1]" position="before">
+            <t t-slot="dropdownHeader"/>
+        </xpath>
+    </t>
+
+    <t t-name="int_sale.CustomerMany2OneField">
+        <div class="o_int_sale_customer" t-ref="segmentRoot">
+            <Many2One t-props="m2oProps">
+                <t t-set-slot="dropdownHeader">
+                    <li class="o_int_customer_segment_menu" t-on-mousedown.prevent="" t-on-click.stop="">
+                        <div class="o_int_customer_segment_tabs" role="tablist">
+                            <button type="button" role="tab"
+                                t-att-aria-selected="segment === 'retail' ? 'true' : 'false'"
+                                t-att-class="{ active: segment === 'retail' }"
+                                t-on-click.stop="() => this.setSegment('retail')">Retail</button>
+                            <button type="button" role="tab"
+                                t-att-aria-selected="segment === 'wholesale' ? 'true' : 'false'"
+                                t-att-class="{ active: segment === 'wholesale' }"
+                                t-on-click.stop="() => this.setSegment('wholesale')">Wholesale</button>
+                        </div>
+                    </li>
+                </t>
+                <t t-set-slot="partnerOption" t-slot-scope="partnerOptionScope">
+                    <t t-call="partner_autocomplete.DropdownOption">
+                        <t t-set="option" t-value="partnerOptionScope"/>
+                    </t>
+                </t>
+            </Many2One>
+        </div>
+    </t>
+
+</templates>

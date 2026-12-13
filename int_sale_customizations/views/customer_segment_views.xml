@@ -7,12 +7,10 @@
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="before">
-                <field name="int_customer_segment" widget="radio"
-                       options="{'horizontal': True}"
-                       class="o_int_customer_segment"
-                       readonly="state in ['cancel', 'sale']"/>
+                <field name="int_customer_segment" invisible="1"/>
             </xpath>
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
+                <attribute name="widget">int_sale_customer</attribute>
                 <attribute name="context">{'res_partner_search_mode': 'customer', 'show_address': 1, 'show_vat': True, 'int_customer_segment': int_customer_segment}</attribute>
                 <attribute name="domain">int_customer_segment == 'wholesale' and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')] or ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('category_id.name', '=', 'Retail')]</attribute>
             </xpath>

@@ -58,6 +58,8 @@ class TestCustomerSegment(TransactionCase):
     def test_customer_lists_are_on_the_order_invoice_and_purchase_forms(self):
         order_arch = self.env.ref("int_sale_customizations.view_order_form_customer_segment").arch
         self.assertIn("int_customer_segment", order_arch)
+        self.assertIn("int_sale_customer", order_arch)
+        self.assertNotIn("widget=\"radio\"", order_arch)
         self.assertIn("RVSB Dealer", order_arch)
         self.assertIn("RVSB Dealer - Additional Contact", order_arch)
         self.assertIn("('type', '=', 'delivery')", order_arch)
