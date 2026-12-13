@@ -50,7 +50,8 @@ class ResUsers(models.Model):
     def _int_portal_credit(self):
         """Credit snapshot for this user's company, or False when it must stay hidden.
 
-        Figures match the partner form: open receivables (``credit``) plus confirmed
+        Figures follow the partner form: open receivables (``credit``, less invoices In Payment,
+        see ``_int_credit_receivable``) plus confirmed
         orders not yet invoiced (``credit_to_invoice``), in the company currency.
         A negative receivable is money on account, not negative usage.
         """
@@ -66,7 +67,7 @@ class ResUsers(models.Model):
             return False
         currency = company.currency_id
         figures = self._int_portal_credit_figures(
-            commercial.credit,
+            commercial._int_credit_receivable(company),
             commercial.credit_to_invoice,
             limit,
             currency,

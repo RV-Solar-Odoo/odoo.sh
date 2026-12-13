@@ -166,3 +166,17 @@ class TestLateFees(InvoiceMixin, TransactionCase):
         self.assertEqual(_int_parse_ids(["12", "15"]), [12, 15])
         self.assertEqual(_int_parse_ids("12-15,15"), [12, 15])
         self.assertEqual(_int_parse_ids(["x-3", ""]), [3])
+
+
+@tagged("post_install", "-at_install")
+class TestCreditAfterPayment(InvoiceMixin, TransactionCase):
+    """A paid invoice stops using credit straight away, even while it's In Payment (paid, waiting
+    for the bank match), which Odoo 19 still counts in the customer's receivable."""
+
+    def test_paid_invoice_frees_credit_before_the_bank_match(self):
+        dealer = self.env["res.partner"].create({"name": "Credit Free Co", "is_company": True})
+        paid = self._invoice(dealer, date(2026, 12, 10), amount=100.0)
+        self._invoice(dealer, date(2026, 12, 10), amount=50.0)
+        self._pay(paid)
+        self.assertIn(paid.payment_state, ("paid", "in_payment"))
+        self.assertAlmostEqual(dealer._int_credit_receivable(self.env.company), 50.0)
