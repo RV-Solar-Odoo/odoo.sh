@@ -1,0 +1,83 @@
+INVOICE ADDRESS INVOICE DETAILS DELIVERY ADDRESS
+T: +14352295519
+E: casey@rvsolarandbattery.com
+RV Solar & Battery LLC
+335 S. Commerce St
+T: +14352295519
+RV Solar & Battery LLC
+335 S. Commerce St
+Customer nr. :
+:
+:
+:
+:
+:
+:
+:
+:
+Invoice nr.
+Order nr.
+Your order nr.
+Your VAT nr.
+Invoice date
+Del. conditions
+Packing list
+86-1915547
+2026-12-08
+122829
+8829673
+DDP
+Qty. Articlenumber Description Country of 
+origin
+Customs
+Tarif Code
+United States of AmericaUnited States of America
+Total to 
+be paid
+Price each
+INVOICE
+Victron Energy B.V.
+De Paal 35, 1351 JG Almere-Haven
+P.O.Box 50016, 1305 AA Almere-Haven
+The Netherlands
+Phone (207) 354-0493
+E-mail salesUSACanada@victronenergy.com
+www.victronenergy.com
+Wire Transfer Information:
+Bank : First American Bank
+700 Busse Road
+Elk Grove Village, IL 60007
+Account Number: REDACTED
+ABA# REDACTED
+SWIFT: REDACTED
+Bee Imagine, CaliforniaWarehouse:
+84780 Hurricane 84737 Hurricane
+LPM-Mike
+8829673-26097879
+The transaction is exempt from the Dutch VAT (export outside EU)
+Total Customs 
+Value
+Mrs. Casey ShirtsCasey Shirts
+Nr.
+26097879
+E: 
+Order 8829673 Your order nr.: LPM-Mike
+ 5 ASS030530250 VE.Direct Cable 5m China 8544.42.90.90  65,00 13,000  65,00 1 USD
+ 1 ORI241280020 Orion 24/12-80 DC-DC converter IP20 India 8504.40.95-80  67,50 67,500  67,50 2 USD
+ 4 LYN060102010 Lynx Distributor (M10) India 8536.90.85-85  548,00 137,000  548,00 3 USD
+ 1 SCC125110412 SmartSolar MPPT 250/100-Tr VE.Can India 8504.40.95-80  378,50 378,500  378,50 4 USD
+ 5 ASS030530310 VE.Direct Cable 10m China 8544.42.90.90  77,50 15,500  77,50 5 USD
+ 5 BPP900451100 Cerbo GX MK2 India 8517.18.00.50  802,50 160,500  802,50 6 USD
+ 10 BPP900450130 Cerbo GX MK3 Malaysia 8517.18.00.50  1.960,00 196,000  1.960,00 7 USD
+Other charges
+Ordercosts  65,00 USD
+USD 3.964,00
+Total VATTerms
+100 % Prepayment  0,00
+Please state with payment: Invoice26097879 - Customer 122829
+Total to 
+be paid
+ 3.899,00
+Total customs 
+value
+Our terms and conditions of sale apply - see our website or ask for a copy.

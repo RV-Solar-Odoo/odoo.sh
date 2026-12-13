@@ -1,6 +1,6 @@
 {
     "name": "Helpdesk Customizations",
-    "version": "19.0.1.14.1",
+    "version": "19.0.1.14.4",
     "category": "Services/Helpdesk",
     "summary": "Keep ticket email replies on the ticket, and the dealer Help & Feedback hub",
     "author": "Internal",
@@ -16,6 +16,7 @@
         "views/res_config_settings_views.xml",
         "views/portal_templates.xml",
         "views/website_templates.xml",
+        "views/helpdesk_ticket_views.xml",
     ],
     "assets": {
         "web.assets_frontend": [

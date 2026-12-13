@@ -1,0 +1,23 @@
+Packing Slip
+Victron
+Order# 1153971 Customer# 7
+Order Date 12/9/2026 CustPO# [object Object]
+Ref. Number 8829674/26098528 Shipped Via Estes
+Vendor # Mode LTL
+Mrs. Casey Shirts Mrs. Casey Shirts
+Ship To: RV Solar & Battery LLC Bill To: RV Solar & Battery LLC
+335 S. Commerce St 335 S. Commerce St
+Hurricane, UT 84737 Hurricane, UT 84737
+US US
+SKU Description Quantity Unit Dim. Qty Dim. UOM Cu M Kgs
+ASS 030530250 VE.Direct Cable 5m Pallet: 62234 50.00 Each 50.00 Each 0.024 0.99
+SKU#: 3241161
+ASS030530310 VE.Direct Cable 10m Pallet: 51743 25.00 Each 25.00 Each 0.022 8.50
+BPP 900451100 Cerbo GX Pallet: 56565 20.00 Each 20.00 Each 0.032 8.40
+SKU#: 513926
+BPP900453100 Nucleo GX - Outer box Pallet: 64743 5.00 Each 5.00 Each 0.000 0.00
+CCH012050000 Centaur Charger 12/50(3) 120-240V Pallet: 48659 3.00 Each 3.00 Each 0.112 14.25
+LYN060404010 Lynx Class-T Power In (M10) Pallet: 48087 10.00 Each 10.00 Each 0.073 25.00
+PMP 122305122 MultiPlus-II 12/3000/120-50 120V (UL) Pallet: 67571 3.00 Each 3.00 Each 0.158 71.10
+SKU#: 514271
+116.00 116.00 0.42 128.23

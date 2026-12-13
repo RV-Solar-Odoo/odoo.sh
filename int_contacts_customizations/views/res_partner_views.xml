@@ -30,4 +30,50 @@
             </xpath>
         </field>
     </record>
+    <record id="view_partner_form_tag_required" model="ir.ui.view">
+        <field name="name">res.partner.form.tag.required</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='category_id']" position="attributes">
+                <attribute name="required">type not in ('invoice', 'delivery', 'other', 'private')</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_res_partner_filter_contact_tags" model="ir.ui.view">
+        <field name="name">res.partner.search.contact.tags</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_res_partner_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='type_company']" position="after">
+                <separator/>
+                <filter string="Retail customers" name="int_retail_customers"
+                        domain="['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('category_id.name', '=', 'Retail')]"/>
+                <filter string="Wholesale customers" name="int_wholesale_customers"
+                        domain="['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')]"/>
+                <filter string="Vendors" name="int_vendors"
+                        domain="['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor')]"/>
+                <filter string="Employees" name="int_employees"
+                        domain="['|', ('category_id.name', '=', 'Employee'), ('commercial_partner_id.category_id.name', '=', 'Employee')]"/>
+                <filter string="Dealer additional contacts" name="int_extra_dealer_contacts"
+                        domain="[('category_id.name', '=', 'RVSB Dealer - Additional Contact')]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_res_partner_filter_hide_extra_from_ranks" model="ir.ui.view">
+        <field name="name">res.partner.search.hide.extra.dealer</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="account.res_partner_view_search"/>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='customer']" position="attributes">
+                <attribute name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+            </xpath>
+            <xpath expr="//filter[@name='supplier']" position="attributes">
+                <attribute name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('category_id.name', '=', 'Vendor'), ('commercial_partner_id.category_id.name', '=', 'Vendor')]</attribute>
+            </xpath>
+        </field>
+    </record>
 </odoo>

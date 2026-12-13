@@ -13,6 +13,23 @@
     <!-- Invoice list: the status badges, a tick box per open invoice and Pay Selected. -->
     <template id="portal_my_invoices_batch_pay" name="Invoice statuses and Pay Selected" inherit_id="account.portal_my_invoices">
         <xpath expr="//t[@t-if='invoices'][@t-call='portal.portal_table']" position="before">
+            <!-- Unpaid late fee (SPEC decision 79): what it is, and that ordering on account
+                 is paused until the past-due balance and the fee are paid. -->
+            <div t-if="int_late_fee_notice" class="alert alert-warning d-flex flex-wrap align-items-center gap-2 o_int_late_fee_notice" role="status">
+                <div class="flex-grow-1">
+                    <i class="fa fa-exclamation-triangle me-1"/>
+                    <t t-if="len(int_late_fee_notice['fees']) == 1">
+                        A late fee of <strong t-out="int_late_fee_notice['fee_total']"/> was added on
+                        <span t-out="int_late_fee_notice['date']" t-options="{'widget': 'date'}"/> for your past-due balance.
+                    </t>
+                    <t t-else="">
+                        Late fees of <strong t-out="int_late_fee_notice['fee_total']"/> are unpaid on your account.
+                    </t>
+                    Ordering on account is paused until your past-due invoices and the late fee are paid.
+                </div>
+                <a t-if="int_can_pay and int_late_fee_notice['pay_ids']" class="btn btn-primary btn-sm text-nowrap"
+                   t-attf-href="#{int_batch_pay_url}?invoice_ids=#{int_late_fee_notice['pay_ids']}">Pay Past-Due Balance</a>
+            </div>
             <t t-set="int_payable" t-value="[data for data in invoices if int_can_pay and data['invoice']._int_can_batch_pay(int_today)] if invoices else []"/>
             <form t-if="int_payable" id="int_batch_pay_form" t-att-action="int_batch_pay_url" method="get"
                   class="o_int_batch_pay d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -39,10 +56,35 @@
                        t-attf-aria-label="Pay #{invoice.name}"/>
             </td>
         </xpath>
+        <!-- Late fee rows: a Late Fee tag and what it was charged on. Charged invoices: when. -->
+        <xpath expr="//t[@t-foreach='invoices']/tr/td/a[@t-att-href='invoice.get_portal_url()']" position="after">
+            <span t-if="invoice.int_is_late_fee" class="badge rounded-pill ms-1 o_int_late_fee_tag">Late Fee</span>
+            <div t-if="invoice.int_is_late_fee" class="small text-muted o_int_late_fee_line">
+                <t t-out="invoice._int_late_fee_summary()"/><t t-if="invoice.int_late_fee_charged_ids">:
+                    <t t-foreach="invoice.int_late_fee_charged_ids" t-as="int_charged">
+                        <a t-att-href="int_charged.get_portal_url()" t-out="int_charged.name"/><t t-if="not int_charged_last">, </t>
+                    </t>
+                </t>
+            </div>
+            <t t-else="">
+                <t t-set="int_fees" t-value="invoice._int_posted_late_fees()"/>
+                <div t-if="int_fees" class="small text-muted o_int_late_fee_line">
+                    Late fee charged <span t-out="int_fees[0].invoice_date" t-options="{'widget': 'date'}"/>:
+                    <a t-att-href="int_fees[0].get_portal_url()" t-out="int_fees[0].name"/>
+                </div>
+            </t>
+        </xpath>
         <xpath expr="//t[@t-foreach='invoices']/tr/td[@name='invoice_status']" position="replace">
             <td name="invoice_status">
                 <t t-call="int_account_customizations.portal_invoice_status_badge"/>
             </td>
+        </xpath>
+    </template>
+
+    <!-- Invoice page sidebar: a Late Fee tag above the amount. -->
+    <template id="portal_invoice_page_late_fee" name="Late fee tag on the invoice page" inherit_id="account.portal_invoice_page">
+        <xpath expr="//h2[span[@t-field='invoice.amount_total']]" position="before">
+            <span t-if="invoice.int_is_late_fee" class="badge rounded-pill mx-auto mb-1 o_int_late_fee_tag">Late Fee</span>
         </xpath>
     </template>
 

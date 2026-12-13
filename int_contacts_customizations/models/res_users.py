@@ -2,7 +2,10 @@ from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Command
 from odoo.tools.image import image_data_uri
+
+from odoo.addons.int_contacts_customizations.models.contact_tags import EMPLOYEE_TAG
 
 # One table for every portal check. Owner can do all of these.
 INT_PORTAL_PERMISSIONS = {
@@ -50,6 +53,41 @@ class ResUsers(models.Model):
         store=True,
         readonly=True,
     )
+
+    def _int_is_internal_employee_user(self):
+        """An internal login. Portal customers and the public visitor are not staff."""
+        self.ensure_one()
+        root = self.env.ref("base.user_root", raise_if_not_found=False)
+        return bool(self.partner_id) and not self.share and not self._is_public() and self != root
+
+    def _int_tag_employee_contact(self):
+        """The contact on an internal login is an employee. The tag stays on that contact."""
+        category = self.env["res.partner"]._int_category(EMPLOYEE_TAG)
+        for user in self.sudo():
+            if not user._int_is_internal_employee_user():
+                continue
+            partner = user.partner_id
+            if category in partner.category_id:
+                continue
+            partner.with_context(
+                int_skip_tag_rank=True,
+                mail_notrack=True,
+                tracking_disable=True,
+            ).write({
+                "category_id": [Command.link(category.id)],
+            })
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        users = super().create(vals_list)
+        users._int_tag_employee_contact()
+        return users
+
+    def write(self, vals):
+        result = super().write(vals)
+        if any(key in vals for key in ("group_ids", "groups_id", "share", "partner_id")):
+            self._int_tag_employee_contact()
+        return result
 
     @api.model
     def _get_session_token_fields(self):

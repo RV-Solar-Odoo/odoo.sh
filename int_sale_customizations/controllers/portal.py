@@ -1,12 +1,15 @@
 import base64
+import os
+import re
 from datetime import date
 from urllib.parse import quote
 
 from odoo import _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request, route
 from odoo.tools.misc import formatLang
 
+from odoo.addons.int_sale_customizations.models.po_claude import IMAGE_TYPES
 from odoo.addons.portal.controllers.portal import pager as portal_pager
 from odoo.addons.sale.controllers.portal import CustomerPortal
 
@@ -253,17 +256,38 @@ class CustomerPortal(CustomerPortal):
     def _int_error_redirect(self, url, exc):
         return request.redirect(self._int_with_param(url, "int_error", exc.args[0]))
 
-    @route("/my/favorites", type="http", auth="user", website=True)
-    def int_portal_favorites(self, **kwargs):
+    def _int_cart_product_lines(self, cart):
+        """Product rows already in the cart. Delivery and note lines stay put."""
+        if not cart:
+            return request.env["sale.order.line"]
+        return cart.order_line.filtered(
+            lambda line: line.product_id and not line.display_type and not line.is_delivery
+        )
+
+    def _int_favorite_cart_fields(self, post):
+        """The posted selection, kept so a later confirm can replay the same lines."""
+        fields = []
+        if post.get("selected") == "1":
+            fields.append(("selected", "1"))
+        if post.get("confirm"):
+            fields.append(("confirm", "1"))
+        for key, value in post.items():
+            if not (key.startswith("line_") and key[5:].isdigit()):
+                continue
+            fields.append((key, "1"))
+            qty = post.get("qty_%s" % key[5:], value)
+            fields.append(("qty_%s" % key[5:], "1" if qty in (None, False, "") else qty))
+        return fields
+
+    def _int_favorites_page_values(self, open_id=False, error=""):
         user = request.env.user
-        if user.share and not user.int_portal_can("view_orders"):
-            return request.redirect("/my")
         favorites = request.env["int.favorite.order"]._int_for_user(user, self._int_company())
         prices = self._int_live_prices(favorites.line_ids.product_id)
         totals = {
             favorite.id: sum(prices[line.product_id.id] * line.quantity for line in favorite.line_ids)
             for favorite in favorites
         }
+        cart = request.website._get_and_cache_current_cart()
         values = self._prepare_portal_layout_values()
         values.update(self._int_order_tab_values("favorites"))
         values.update({
@@ -271,10 +295,23 @@ class CustomerPortal(CustomerPortal):
             "favorites": favorites,
             "int_prices": prices,
             "int_totals": totals,
-            "int_open_id": int(kwargs["open"]) if str(kwargs.get("open", "")).isdigit() else False,
-            "int_error": kwargs.get("int_error") or "",
+            "int_open_id": open_id,
+            "int_error": error or "",
             "int_owned_orders": favorites.source_order_id.filtered(lambda order: order._int_owned_by(user)),
+            "int_cart_count": len(self._int_cart_product_lines(cart)),
+            "int_cart_choice": False,
+            "int_cart_favorite": request.env["int.favorite.order"],
+            "int_cart_fields": [],
         })
+        return values
+
+    @route("/my/favorites", type="http", auth="user", website=True)
+    def int_portal_favorites(self, **kwargs):
+        user = request.env.user
+        if user.share and not user.int_portal_can("view_orders"):
+            return request.redirect("/my")
+        open_id = int(kwargs["open"]) if str(kwargs.get("open", "")).isdigit() else False
+        values = self._int_favorites_page_values(open_id=open_id, error=kwargs.get("int_error") or "")
         return request.render("int_sale_customizations.portal_my_favorites", values)
 
     @route("/my/favorites/<int:favorite_id>/edit", type="http", auth="user", website=True)
@@ -340,7 +377,7 @@ class CustomerPortal(CustomerPortal):
         return request.redirect(back)
 
     @route("/my/favorites/<int:favorite_id>/cart", type="http", auth="user", website=True, methods=["POST"])
-    def int_portal_favorite_cart(self, favorite_id, confirm=None, **post):
+    def int_portal_favorite_cart(self, favorite_id, confirm=None, mode=None, **post):
         user = request.env.user
         favorite = self._int_favorite(favorite_id)
         if not favorite or not user.int_portal_can("place_orders") or user.int_portal_ordering_blocked():
@@ -352,7 +389,20 @@ class CustomerPortal(CustomerPortal):
                 if key.startswith("line_") and key[5:].isdigit():
                     line_id = int(key[5:])
                     selected[line_id] = post.get(f"qty_{line_id}", value)
-        addable, skipped = favorite._int_cart_plan(request.website, selected)
+        website = request.website
+        addable, skipped = favorite._int_cart_plan(website, selected)
+        cart = website._get_and_cache_current_cart()
+        existing = self._int_cart_product_lines(cart)
+        # Same choice as the quote builder. Add keeps the cart and adds these
+        # products. Replace clears the product rows first. An empty cart just adds.
+        if existing and mode not in ("replace", "combine"):
+            values = self._int_favorites_page_values(open_id=favorite.id)
+            values.update({
+                "int_cart_choice": True,
+                "int_cart_favorite": favorite,
+                "int_cart_fields": self._int_favorite_cart_fields(post),
+            })
+            return request.render("int_sale_customizations.portal_my_favorites", values)
         if skipped and not confirm:
             return request.render("int_sale_customizations.portal_favorite_review", {
                 "page_name": "int_favorite",
@@ -360,14 +410,22 @@ class CustomerPortal(CustomerPortal):
                 "int_addable": addable,
                 "int_skipped": skipped,
                 "int_selected": selected,
+                "int_mode": mode if mode in ("replace", "combine") else "",
+                "int_cart_count": len(existing),
             })
         if not addable:
             return request.redirect(self._int_with_param(
                 "/my/favorites", "int_error", _("None of the selected products can be ordered online."),
             ))
-        cart = self._int_cart()
-        for product, qty in addable:
-            cart._cart_add(product_id=product.id, quantity=qty)
+        try:
+            if not cart:
+                cart = website._create_cart()
+            if mode == "replace" and existing:
+                existing.sudo().unlink()
+            for product, qty in addable:
+                cart._cart_add(product_id=product.id, quantity=qty)
+        except (UserError, AccessError, ValidationError) as exc:
+            return self._int_error_redirect("/my/favorites", exc)
         return request.redirect("/shop/cart")
 
     @route("/my/favorites/products", type="http", auth="user", website=True, methods=["GET"])
@@ -494,6 +552,97 @@ class CustomerPortal(CustomerPortal):
             ("Content-Disposition", "attachment; filename=po_template.xlsx"),
         ])
 
+    def _int_po_filename(self, name, default):
+        base = os.path.basename((name or "").replace("\\", "/")) 
+        base = re.sub(r"[^\w.\- ]+", "", base).strip()[:120]
+        return base or default
+
+    def _int_po_drop_pending(self):
+        pending = request.session.get("int_po_upload") or {}
+        attachment_id = pending.get("attachment_id")
+        if not attachment_id:
+            return
+        attachment = request.env["ir.attachment"].sudo().browse(attachment_id).exists()
+        if attachment and not attachment.res_id:
+            attachment.unlink()
+        request.session.pop("int_po_upload", None)
+
+    def _int_po_mimetype(self, filename):
+        ext = os.path.splitext((filename or "").lower())[1]
+        return {
+            ".pdf": "application/pdf",
+            ".csv": "text/csv",
+            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            **IMAGE_TYPES,
+        }.get(ext, "application/octet-stream")
+
+    def _int_po_keep(self, raw, filename):
+        self._int_po_drop_pending()
+        attachment = request.env["ir.attachment"].sudo().create({
+            "name": filename,
+            "datas": base64.b64encode(raw),
+            "mimetype": self._int_po_mimetype(filename),
+            "type": "binary",
+            "public": False,
+        })
+        return attachment
+
+    def _int_po_pending_file(self):
+        """The file in this session, still unattached to an order."""
+        pending = request.session.get("int_po_upload") or {}
+        attachment = request.env["ir.attachment"].sudo().browse(pending.get("attachment_id")).exists()
+        if not attachment or attachment.res_id:
+            return request.env["ir.attachment"]
+        return attachment
+
+    def _int_po_preview(self, pending):
+        """A small look at the uploaded file. The link opens the file itself."""
+        filename = pending.get("filename") or ""
+        preview = {
+            "filename": filename,
+            "url": "/my/po-upload/file" if self._int_po_pending_file() else "",
+            "mode": "file",
+            "rows": [],
+            "text": "",
+        }
+        attachment = self._int_po_pending_file()
+        if not attachment:
+            return preview
+        raw = base64.b64decode(attachment.datas or b"")
+        ext = os.path.splitext(filename)[1].lower()
+        SaleOrder = request.env["sale.order"]
+        if pending.get("kind") == "pdf" or ext == ".pdf":
+            preview["mode"] = "pdf"
+        elif ext in IMAGE_TYPES:
+            preview["mode"] = "image"
+        elif ext == ".csv":
+            preview["mode"] = "text"
+            preview["text"] = SaleOrder._int_po_text_preview(raw)
+        elif ext == ".xlsx":
+            try:
+                preview["rows"] = SaleOrder._int_po_sheet_preview(raw)
+                preview["mode"] = "sheet" if preview["rows"] else "file"
+            except Exception:
+                preview["mode"] = "file"
+        return preview
+
+    def _int_po_review(self, error=""):
+        pending = request.session.get("int_po_upload")
+        if not pending:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        cart = self._int_cart()
+        lines = pending.get("lines") or []
+        return request.render("int_sale_customizations.portal_po_review", {
+            "page_name": "int_po",
+            "int_error": error,
+            "int_po_number": pending.get("po_number") or "",
+            "int_lines": lines,
+            "int_filename": pending.get("filename") or "",
+            "int_is_pdf": pending.get("kind") in ("pdf", "image"),
+            "int_cart_count": len(cart.order_line),
+            "int_preview": self._int_po_preview(pending),
+        })
+
     @route("/my/po-upload", type="http", auth="user", website=True)
     def int_po_upload_page(self, **kwargs):
         if not request.env.user.int_portal_can("upload_po"):
@@ -513,49 +662,181 @@ class CustomerPortal(CustomerPortal):
         if not upload:
             return request.redirect("/my/po-upload?error=%s" % quote(_("Choose a file.")))
         raw = upload.read()
+        if not raw:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Choose a file.")))
         if len(raw) > 10 * 1024 * 1024:
             return request.redirect("/my/po-upload?error=%s" % quote(_("The file must be 10 MB or smaller.")))
-        name = (upload.filename or "").lower()
-        if name.endswith(".pdf"):
-            return self._int_po_pdf(user, raw, upload.filename, po_number)
-        try:
-            po_from_file, parsed = request.env["sale.order"]._int_po_rows_from_xlsx(raw)
-        except UserError as exc:
-            return request.redirect("/my/po-upload?error=%s" % quote(str(exc.args[0])))
-        po_number = (po_number or po_from_file or "").strip()
-        added, rejected = request.env["sale.order"]._int_match_po_rows(parsed, request.website)
-        cart = self._int_cart()
-        for product, quantity in added:
-            cart._cart_add(product_id=product.id, quantity=quantity)
-        if po_number:
-            cart.sudo().write({"client_order_ref": po_number})
-        return request.render("int_sale_customizations.portal_po_result", {
-            "page_name": "int_po",
-            "int_added": added,
-            "int_rejected": rejected,
-            "int_po_number": po_number,
-        })
+        filename = self._int_po_filename(upload.filename, "purchase-order")
+        ext = os.path.splitext(filename)[1].lower()
+        typed = (po_number or "").strip()[:80]
+        SaleOrder = request.env["sale.order"]
+        read = SaleOrder._int_po_from_claude(raw, filename, request.website)
+        if read:
+            po_from_file, lines = read
+            kind = "image" if ext in IMAGE_TYPES else ("pdf" if ext == ".pdf" else "sheet")
+        elif ext == ".pdf":
+            text = SaleOrder._int_po_text_from_pdf(raw)
+            if not text.strip():
+                return self._int_po_pdf(user, raw, filename, typed)
+            try:
+                po_from_file, lines = SaleOrder._int_po_review_from_text(text, request.website)
+            except UserError as exc:
+                return request.redirect("/my/po-upload?error=%s" % quote(str(exc.args[0])))
+            kind = "pdf"
+        elif ext == ".csv":
+            try:
+                po_from_file, parsed = SaleOrder._int_po_rows_from_csv(raw)
+                lines = SaleOrder._int_po_review_lines(parsed, request.website)
+            except UserError as exc:
+                return request.redirect("/my/po-upload?error=%s" % quote(str(exc.args[0])))
+            kind = "sheet"
+        elif ext == ".xlsx":
+            try:
+                po_from_file, parsed = SaleOrder._int_po_rows_from_xlsx(raw)
+                lines = SaleOrder._int_po_review_lines(parsed, request.website)
+            except UserError as exc:
+                return request.redirect("/my/po-upload?error=%s" % quote(str(exc.args[0])))
+            kind = "sheet"
+        elif ext in IMAGE_TYPES:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("We couldn't read that photo. Try again.")))
+        else:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload an Excel file, a CSV, a PDF, or a photo.")))
+        attachment = self._int_po_keep(raw, filename)
+        request.session["int_po_upload"] = {
+            "attachment_id": attachment.id,
+            "filename": filename,
+            "kind": kind,
+            "po_number": typed or po_from_file or "",
+            "lines": lines,
+        }
+        return self._int_po_review()
 
-    def _int_po_pdf(self, user, raw, filename, po_number):
+    @route("/my/po-upload/products", type="http", auth="user", website=True, methods=["GET"])
+    def int_po_upload_products(self, q="", **kwargs):
+        """Products to add to a PO review. The payload has no price."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.make_json_response({"products": []}, status=403)
+        products = request.env["sale.order"]._int_po_find_products(request.website, q)
+        return request.make_json_response({"products": products})
+
+    @route("/my/po-upload/file", type="http", auth="user", website=True, methods=["GET"])
+    def int_po_upload_file(self, **kwargs):
+        """The uploaded file, for the preview and for opening it."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.redirect("/my")
+        attachment = self._int_po_pending_file()
+        if not attachment:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        filename = self._int_po_filename(attachment.name, "purchase-order")
+        mimetype = attachment.mimetype or self._int_po_mimetype(filename)
+        inline = mimetype == "application/pdf" or mimetype.startswith("text/") or mimetype.startswith("image/")
+        return request.make_response(base64.b64decode(attachment.datas or b""), headers=[
+            ("Content-Type", mimetype),
+            ("Content-Disposition", '%s; filename="%s"' % ("inline" if inline else "attachment", filename)),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Cache-Control", "private, no-store"),
+        ])
+
+    @route("/my/po-upload/lines", type="http", auth="user", website=True, methods=["POST"])
+    def int_po_upload_lines(self, po_number="", **post):
+        """Remove a line or add a searched product. Does not touch the cart."""
+        if not request.env.user.int_portal_can("upload_po"):
+            return request.redirect("/my")
+        pending = request.session.get("int_po_upload")
+        if not pending:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        lines, error = request.env["sale.order"]._int_po_edit_review(
+            pending.get("lines") or [], post, request.website,
+        )
+        pending = dict(pending)
+        pending["lines"] = lines
+        pending["po_number"] = (po_number or "").strip()[:80]
+        request.session["int_po_upload"] = pending
+        return self._int_po_review(error=error)
+
+    @route("/my/po-upload/confirm", type="http", auth="user", website=True, methods=["POST"])
+    def int_po_upload_confirm(self, po_number="", fresh="", **post):
+        user = request.env.user
+        if not user.int_portal_can("upload_po") or user.int_portal_ordering_blocked():
+            return request.redirect("/my")
+        pending = request.session.get("int_po_upload")
+        if not pending:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        SaleOrder = request.env["sale.order"]
+        lines, chosen, problems = SaleOrder._int_po_review_from_post(
+            pending.get("lines") or [], post, request.website,
+        )
+        pending = dict(pending)
+        pending["lines"] = lines
+        pending["po_number"] = (po_number or "").strip()[:80]
+        request.session["int_po_upload"] = pending
+        if problems:
+            return self._int_po_review(error=_("Check these lines before adding them: %s", ", ".join(problems)))
+        if not chosen:
+            return self._int_po_review(error=_("Choose at least one product with a quantity."))
+        cart = self._int_cart()
+        if fresh == "1" and cart.order_line:
+            cart.order_line.sudo().unlink()
+        for product, quantity in chosen:
+            cart._cart_add(product_id=product.id, quantity=quantity)
+        values = {"int_uploaded_po": True}
+        if pending["po_number"]:
+            values["client_order_ref"] = pending["po_number"]
+        cart.sudo().write(values)
+        attachment = request.env["ir.attachment"].sudo().browse(pending.get("attachment_id")).exists()
+        if attachment and not attachment.res_id:
+            cart._int_po_keep_file(attachment)
+        request.session.pop("int_po_upload", None)
+        return request.redirect("/shop/cart")
+
+    @route("/my/orders/<int:order_id>/po-file", type="http", auth="user", website=True)
+    def int_po_file(self, order_id, **kwargs):
+        order = request.env["sale.order"].browse(order_id).exists()
+        user = request.env.user
+        if not order or not user.int_portal_can("view_orders") or not order._int_owned_by(user):
+            return request.redirect("/my")
+        attachment = order._int_po_attachment()
+        if not attachment or attachment.res_model != "sale.order" or attachment.res_id != order.id:
+            return request.redirect(order.get_portal_url())
+        filename = (attachment.name or "purchase-order").replace("\\", "").replace('"', "").replace("\r", "").replace("\n", "")
+        return request.make_response(base64.b64decode(attachment.datas or b""), headers=[
+            ("Content-Type", attachment.mimetype or "application/octet-stream"),
+            ("Content-Disposition", "attachment; filename=\"%s\"" % filename),
+        ])
+
+    @route("/my/po-upload/staff", type="http", auth="user", website=True, methods=["POST"])
+    def int_po_upload_staff(self, po_number="", **kwargs):
+        user = request.env.user
+        if not user.int_portal_can("upload_po"):
+            return request.redirect("/my")
+        pending = request.session.get("int_po_upload") or {}
+        if pending.get("kind") not in ("pdf", "image"):
+            return request.redirect("/my/po-upload")
+        attachment = request.env["ir.attachment"].sudo().browse(pending.get("attachment_id")).exists()
+        if not attachment or attachment.res_id:
+            return request.redirect("/my/po-upload?error=%s" % quote(_("Upload the file again.")))
+        raw = base64.b64decode(attachment.datas)
+        number = (po_number or pending.get("po_number") or "").strip()[:80]
+        request.session.pop("int_po_upload", None)
+        return self._int_po_pdf(user, raw, attachment.name, number, attachment)
+
+    def _int_po_pdf(self, user, raw, filename, po_number, attachment=None):
         website = request.website
         order = request.env["sale.order"].sudo().create({
             "partner_id": user.partner_id.id,
             "company_id": website.company_id.id,
             "website_id": website.id,
             "client_order_ref": (po_number or "").strip() or False,
+            "int_uploaded_po": True,
         })
-        attachment = request.env["ir.attachment"].sudo().create({
-            "name": filename or "purchase-order.pdf",
-            "datas": base64.b64encode(raw),
-            "res_model": "sale.order",
-            "res_id": order.id,
-            "type": "binary",
-            "public": False,
-        })
-        order.message_post(
-            body=_("Purchase order uploaded from My Portal."),
-            attachment_ids=[attachment.id],
-        )
+        if attachment is None:
+            attachment = request.env["ir.attachment"].sudo().create({
+                "name": filename or "purchase-order.pdf",
+                "datas": base64.b64encode(raw),
+                "type": "binary",
+                "public": False,
+            })
+        order._int_po_keep_file(attachment)
         salesperson = user.partner_id.commercial_partner_id.user_id
         if salesperson and not salesperson.share:
             order.activity_schedule(

@@ -30,6 +30,14 @@ My addresses has three tabs: My Business Locations, My Billing Addresses, and Cu
 - After sending, the button reads **Invite Sent** for 10 minutes (`INT_INVITE_COOLDOWN` in `models/res_users.py`), then returns to **Resend Invite**. Under the status, "Sent …" / "Last sent …" shows the time from `res.users.int_invite_sent_at`, which every create-password email sets, including the first invite.
 - The page shows "We sent the invite to … again." Each resend is logged on the dealer company's chatter.
 
+## Contact tags
+
+Retail, RVSB Dealer, Vendor, and Employee are ordinary contact tags. RVSB Dealer is the wholesale list (the dealer tag CRM already applies). Retail, Vendor, and RVSB Dealer on a person are copied onto the company contact. The customer and vendor lists follow the tag. Adding Retail or RVSB Dealer sets customer rank to 1 when it is still 0, and Vendor does the same for supplier rank. A higher rank is left alone, and removing a tag does not clear the rank, but that contact leaves the list until the tag is back. A vendor is not a customer until the account also has Retail or RVSB Dealer. A contact cannot be both Retail and RVSB Dealer. Making the account a dealer removes Retail. An internal login is tagged Employee on that contact. A portal login is not. Employee does not change either rank.
+
+The Contacts menu drops down to All contacts, Retail, Wholesale, Vendors, Employees, and Additional contacts. Wholesale is the RVSB Dealer tag. All contacts still opens on everyone. The same lists are in the search bar.
+
+Tags is required on a person or company. An invoice, delivery, or other address is not. People at a retail or vendor company get that tag. People at an RVSB Dealer get RVSB Dealer - Additional Contact instead, and they do not keep RVSB Dealer or Retail. The company keeps RVSB Dealer, so the account is the one on a wholesale order. A lead converted to a customer, a customer created from a helpdesk ticket, a sales order, or a posted customer invoice is tagged Retail unless the company is already an RVSB Dealer. A purchase order or vendor bill tags Vendor. Adding RVSB Dealer removes Retail. An additional contact stays in Contacts and can be the customer on a helpdesk ticket. They are left off sales orders, invoices, purchase orders, and the Customers and Vendors lists.
+
 ### Decisions made during build
 
 - 2026-11-18: the sent state comes from the server, not only the browser, so it survives a reload and shows for every owner. A 10-minute cooldown stops repeat emails. See SPEC.md decision 35.

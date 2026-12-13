@@ -103,3 +103,36 @@
 .o_int_credit_interest .o_int_credit_step_met .o_int_credit_bar > span {
     background: #2f9e44;
 }
+
+// Late fee (SPEC decision 79): an amber tag on the invoice list and the invoice page.
+.o_int_late_fee_tag {
+    background-color: #fff1d6;
+    color: #8a5300;
+    border: 1px solid #f0c36d;
+    font-weight: 600;
+}
+
+.o_int_late_fee_line {
+    margin-top: 2px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    a {
+        color: inherit;
+        text-decoration: underline;
+    }
+}
+
+// A compact notice, not a full-width banner: text and button on one line from tablets up.
+.o_int_late_fee_notice {
+    max-width: 46rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.925rem;
+    line-height: 1.4;
+    @media (min-width: 768px) {
+        flex-wrap: nowrap !important;
+    }
+    .btn {
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+}

@@ -316,6 +316,14 @@ class CrmLead(models.Model):
         # Odoo copies the business address; add the billing address under the new company.
         partner = super()._create_customer(with_parent=with_parent)
         self._int_add_billing_address(partner.commercial_partner_id)
+        commercial = partner.commercial_partner_id
+        if (
+            commercial
+            and partner.type not in ("invoice", "delivery", "other", "private")
+            and not commercial._int_is_public_partner()
+            and not commercial._int_is_wholesale_contact()
+        ):
+            commercial._int_link_tags(["Retail"])
         return partner
 
     def _handle_partner_assignment(self, force_partner_id=False, create_missing=True, with_parent=None):

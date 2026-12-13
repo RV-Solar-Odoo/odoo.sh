@@ -14,6 +14,26 @@
                         <field name="int_nexus_alert_user_id"/>
                     </setting>
                 </block>
+                <block title="Net 10th late fees" name="int_late_fees">
+                    <setting
+                        string="Net 10th Late Fees"
+                        help="On the 7th, Net 10th customers with a balance due get an email that payment is due on the 10th. On the 11th, each one with a balance still past due gets one posted late-fee invoice for this percent of it, due right away. Unpaid past-due invoices and late fees stop ordering on account until they're paid. Turning this on starts with the next 7th and 11th."
+                    >
+                        <field name="int_late_fee_active"/>
+                        <div class="mt-2" invisible="not int_late_fee_active">
+                            <label for="int_late_fee_percent" class="o_light_label me-2"/>
+                            <field name="int_late_fee_percent" class="oe_inline"/>
+                        </div>
+                        <div class="mt-2">
+                            <button name="action_int_send_due_reminders_now" type="object" string="Send Payment Reminders Now"
+                                    class="btn-link" icon="fa-envelope-o"
+                                    confirm="Email every Net 10th customer with a balance due by the coming 10th, today?"/>
+                            <button name="action_int_post_late_fees_now" type="object" string="Post Late Fees Now"
+                                    class="btn-link" icon="fa-file-text-o"
+                                    confirm="Post a late-fee invoice today for every Net 10th customer with a past-due balance who hasn't been charged this month?"/>
+                        </div>
+                    </setting>
+                </block>
             </block>
         </field>
     </record>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Contacts becomes a dropdown, the way Inventory > Operations lists Deliveries and Receipts. -->
+    <record id="contacts.res_partner_menu_contacts" model="ir.ui.menu">
+        <field name="action" eval="False"/>
+    </record>
+
+    <record id="action_contacts_retail" model="ir.actions.act_window">
+        <field name="name">Retail</field>
+        <field name="path">contacts-retail</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('category_id.name', '=', 'Retail')]</field>
+        <field name="context">{'default_is_company': True}</field>
+    </record>
+    <record id="action_contacts_wholesale" model="ir.actions.act_window">
+        <field name="name">Wholesale</field>
+        <field name="path">contacts-wholesale</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')]</field>
+        <field name="context">{'default_is_company': True}</field>
+    </record>
+    <record id="action_contacts_vendors" model="ir.actions.act_window">
+        <field name="name">Vendors</field>
+        <field name="path">contacts-vendors</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor')]</field>
+        <field name="context">{'default_is_company': True}</field>
+    </record>
+    <record id="action_contacts_employees" model="ir.actions.act_window">
+        <field name="name">Employees</field>
+        <field name="path">contacts-employees</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['|', ('category_id.name', '=', 'Employee'), ('commercial_partner_id.category_id.name', '=', 'Employee')]</field>
+        <field name="context">{'default_is_company': False}</field>
+    </record>
+    <record id="action_contacts_additional" model="ir.actions.act_window">
+        <field name="name">Additional contacts</field>
+        <field name="path">contacts-additional</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">[('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</field>
+        <field name="context">{'default_is_company': False}</field>
+    </record>
+
+    <menuitem id="menu_contacts_all" name="All contacts"
+        parent="contacts.res_partner_menu_contacts" action="contacts.action_contacts" sequence="10"/>
+    <menuitem id="menu_contacts_retail" name="Retail"
+        parent="contacts.res_partner_menu_contacts" action="action_contacts_retail" sequence="20"/>
+    <menuitem id="menu_contacts_wholesale" name="Wholesale"
+        parent="contacts.res_partner_menu_contacts" action="action_contacts_wholesale" sequence="30"/>
+    <menuitem id="menu_contacts_vendors" name="Vendors"
+        parent="contacts.res_partner_menu_contacts" action="action_contacts_vendors" sequence="40"/>
+    <menuitem id="menu_contacts_employees" name="Employees"
+        parent="contacts.res_partner_menu_contacts" action="action_contacts_employees" sequence="50"/>
+    <menuitem id="menu_contacts_additional" name="Additional contacts"
+        parent="contacts.res_partner_menu_contacts" action="action_contacts_additional" sequence="60"/>
+</odoo>

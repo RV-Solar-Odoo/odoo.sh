@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_customer_segment" model="ir.ui.view">
+        <field name="name">sale.order.form.customer.segment</field>
+        <field name="model">sale.order</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="before">
+                <field name="int_customer_segment" widget="radio"
+                       options="{'horizontal': True}"
+                       class="o_int_customer_segment"
+                       readonly="state in ['cancel', 'sale']"/>
+            </xpath>
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
+                <attribute name="context">{'res_partner_search_mode': 'customer', 'show_address': 1, 'show_vat': True, 'int_customer_segment': int_customer_segment}</attribute>
+                <attribute name="domain">int_customer_segment == 'wholesale' and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')] or ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('category_id.name', '=', 'Retail')]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_invoice_id']" position="attributes">
+                <attribute name="domain">['|', '|', ('id', '=', partner_invoice_id), '&amp;', '&amp;', ('parent_id', '=', False), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), '&amp;', ('type', '=', 'invoice'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_shipping_id']" position="attributes">
+                <attribute name="domain">['|', '|', ('id', '=', partner_shipping_id), '&amp;', '&amp;', ('parent_id', '=', False), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), '&amp;', ('type', '=', 'delivery'), '|', ('category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_form_partner_segment" model="ir.ui.view">
+        <field name="name">account.move.form.partner.segment</field>
+        <field name="model">account.move</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
+                <attribute name="domain">move_type in ('out_invoice', 'out_refund', 'out_receipt') and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])] or move_type in ('in_invoice', 'in_refund', 'in_receipt') and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor')] or []</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_form_partner_vendor" model="ir.ui.view">
+        <field name="name">purchase.order.form.partner.vendor</field>
+        <field name="model">purchase.order</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
+                <attribute name="domain">['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor')]</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

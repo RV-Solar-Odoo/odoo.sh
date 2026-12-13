@@ -78,7 +78,7 @@
             <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
             <p class="o_int_tab_hint">Saved lists of products for everyone at <t t-out="request.env.user.partner_id.commercial_partner_id.name"/>. Star an order on All Orders, save your cart, or use Add to Saved Order in the shop to add one.</p>
             <div t-if="not favorites" class="o_int_fav_empty">No saved orders yet.</div>
-            <div class="o_int_favs">
+            <div class="o_int_favs js-int-favs" t-att-data-cart-count="int_cart_count or 0" t-att-data-cart-choice="'1' if int_cart_choice else '0'">
                 <t t-foreach="favorites" t-as="fav">
                     <t t-set="is_open" t-value="int_open_id == fav.id"/>
                     <article t-attf-class="o_int_fav #{'o_int_fav_open' if is_open else ''}">
@@ -123,6 +123,7 @@
                             <form t-attf-action="/my/favorites/{{ fav.id }}/cart" method="post" class="o_int_fav_body">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <input type="hidden" name="selected" value="1"/>
+                                <input type="hidden" name="mode" class="js-int-fav-cart-mode" value=""/>
                                 <t t-foreach="fav.line_ids" t-as="line">
                                     <div class="o_int_fav_line">
                                         <input t-if="int_can_order" type="checkbox" class="form-check-input" t-attf-name="line_{{ line.id }}" value="1" checked="checked"
@@ -155,7 +156,25 @@
                     </article>
                 </t>
             </div>
+            <form t-if="int_cart_choice and int_cart_favorite" t-attf-action="/my/favorites/{{ int_cart_favorite.id }}/cart" method="post" class="d-none js-int-fav-cart-replay">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="mode" class="js-int-fav-cart-mode" value=""/>
+                <input t-foreach="int_cart_fields" t-as="int_field" type="hidden" t-att-name="int_field[0]" t-att-value="int_field[1]"/>
+            </form>
+            <t t-if="int_can_order" t-call="int_sale_customizations.portal_favorite_cart_dialog"/>
         </t>
+    </template>
+
+    <template id="portal_favorite_cart_dialog" name="Saved order cart choice">
+        <dialog class="o_int_quote_dialog js-int-fav-cart-dialog">
+            <h2>Your cart already has items</h2>
+            <p>Replace the cart with these products, or add them to what's already there.</p>
+            <div class="o_int_quote_dialog_actions">
+                <button type="button" class="btn btn-link js-int-fav-cart-cancel">Cancel</button>
+                <button type="button" class="btn btn-outline-primary js-int-fav-cart-combine">Add</button>
+                <button type="button" class="btn btn-primary js-int-fav-cart-replace">Replace</button>
+            </div>
+        </dialog>
     </template>
 
     <!-- Edit Favorite: rename, quantities, remove products, add products. -->
@@ -233,9 +252,10 @@
                     <span t-out="item[0]"/> — <span t-out="item[1]"/>
                 </li>
             </ul>
-            <form t-attf-action="/my/favorites/{{ favorite.id }}/cart" method="post" class="d-flex gap-2 flex-wrap">
+            <form t-attf-action="/my/favorites/{{ favorite.id }}/cart" method="post" class="d-flex gap-2 flex-wrap js-int-fav-cart-review" t-att-data-cart-count="int_cart_count or 0">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <input type="hidden" name="confirm" value="1"/>
+                <input type="hidden" name="mode" class="js-int-fav-cart-mode" t-att-value="int_mode or ''"/>
                 <t t-if="int_selected is not None">
                     <input type="hidden" name="selected" value="1"/>
                     <t t-foreach="int_selected.items()" t-as="int_pick">
@@ -246,6 +266,7 @@
                 <button t-if="int_addable" class="btn btn-primary" type="submit">Add the Available Products</button>
                 <a class="btn btn-outline-primary" t-attf-href="/my/favorites?open={{ favorite.id }}">Back</a>
             </form>
+            <t t-call="int_sale_customizations.portal_favorite_cart_dialog"/>
         </t>
     </template>
 

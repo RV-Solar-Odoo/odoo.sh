@@ -188,6 +188,9 @@ class TestFavoriteOrders(TransactionCase):
         arch = self.env.ref("int_sale_customizations.portal_my_favorites").arch
         for label in ("Add Selected to Cart", "Edit Saved Order", "View Original Order"):
             self.assertIn(label, arch)
+        dialog = self.env.ref("int_sale_customizations.portal_favorite_cart_dialog").arch
+        for label in ("Your cart already has items", "Add", "Replace"):
+            self.assertIn(label, dialog)
         edit = self.env.ref("int_sale_customizations.portal_favorite_edit").arch
         for label in ("Save Changes", "Delete This Saved Order"):
             self.assertIn(label, edit)

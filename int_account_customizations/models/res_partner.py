@@ -53,7 +53,26 @@ class ResPartner(models.Model):
         commercial = self.commercial_partner_id.sudo().with_company(company)
         return self._int_is_terms(commercial.property_payment_term_id)
 
+    def _int_credit_receivable(self, company):
+        """Open receivables for credit, in the company currency: Odoo's ``credit`` less invoices
+        already paid and waiting for the bank match (In Payment). Odoo 19 only clears those from
+        receivables at bank reconciliation when the payment method has no Outstanding Receipts
+        account; the customer has paid, so their credit frees up now. A payment that is
+        reversed later puts the invoice back to unpaid, and this follows."""
+        self.ensure_one()
+        commercial = self.commercial_partner_id.sudo().with_company(company)
+        in_payment = self.env["account.move"].sudo().search([
+            ("company_id", "=", company.id),
+            ("commercial_partner_id", "=", commercial.id),
+            ("move_type", "in", ("out_invoice", "out_receipt")),
+            ("state", "=", "posted"),
+            ("payment_state", "=", "in_payment"),
+        ])
+        return commercial.credit - sum(in_payment.mapped("amount_residual_signed"))
+
     def _int_has_overdue_invoice(self, company):
+        """A past-due invoice, or an unpaid late fee (SPEC decision 79), stops ordering on
+        account. Paying it (by card in My Portal, or a payment staff record) opens it again."""
         self.ensure_one()
         commercial = self.commercial_partner_id
         return bool(self.env["account.move"].sudo().search_count([
@@ -62,7 +81,9 @@ class ResPartner(models.Model):
             ("move_type", "=", "out_invoice"),
             ("state", "=", "posted"),
             ("payment_state", "in", ("not_paid", "partial")),
+            "|",
             ("invoice_date_due", "<", fields.Date.context_today(self)),
+            ("int_is_late_fee", "=", True),
         ], limit=1))
 
     def _int_terms_status(self, company, amount, show_figures=False):
@@ -104,11 +125,11 @@ class ResPartner(models.Model):
             return result
         if self._int_has_overdue_invoice(company):
             result["reason"] = self.env._(
-                "Your account has an overdue invoice. Please pay by card to complete your order. "
-                "Once it's paid under Invoices, you can order on terms again."
+                "Your account has a past-due balance. Please pay by card to complete your order. "
+                "Once it's paid under Invoices, you can order on account again."
             )
             return result
-        used = max(commercial.credit, 0.0) + max(commercial.credit_to_invoice or 0.0, 0.0)
+        used = max(self._int_credit_receivable(company), 0.0) + max(commercial.credit_to_invoice or 0.0, 0.0)
         available = currency.round(max(limit - used, 0.0))
         result["available"] = available
         if currency.compare_amounts(amount, available) > 0:

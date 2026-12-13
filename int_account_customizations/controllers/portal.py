@@ -140,7 +140,12 @@ class PortalAccount(PortalAccount):
                 return [move.sudo()._get_invoice_portal_extra_values() for move in moves]
 
             values["invoices"] = invoice_page
+        website = getattr(request, "website", None)
+        company = (website and website.company_id) or request.env.company
+        user = request.env.user
         values.update({
+            # Unpaid late fee: the notice above the list (SPEC decision 79).
+            "int_late_fee_notice": user.share and user.partner_id._int_late_fee_notice(company),
             "int_today": today,
             "int_statuses": dict(INT_PORTAL_STATUSES),
             "int_can_pay": _int_can_pay(),
