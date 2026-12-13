@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 import { _t } from "@web/core/l10n/translation";
+import { deepEqual } from "@web/core/utils/objects";
 import { patch } from "@web/core/utils/patch";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
@@ -124,6 +125,41 @@ export class CustomerSegmentMany2X extends PartnerMany2XAutocomplete {
         this.intAddDialog = useOwnedDialogs();
     }
 
+    // The field context still asks Odoo to print the street under a chosen
+    // customer. The list itself is only picking a name.
+    _intSelectionContext() {
+        const context = { ...(this.props.context || {}) };
+        delete context.show_address;
+        delete context.show_vat;
+        return context;
+    }
+
+    async search(name) {
+        const domain = this.props.getDomain();
+        const context = this._intSelectionContext();
+        if (
+            !this.props.preventMemoization &&
+            this.lastEmptySearch &&
+            deepEqual(this.lastEmptySearch.domain, domain) &&
+            deepEqual(this.lastEmptySearch.context, context) &&
+            (name.startsWith(this.lastEmptySearch.name) || name.length < this.props.searchThreshold)
+        ) {
+            return [];
+        }
+        const records = await this.orm.call(this.props.resModel, "web_name_search", [], {
+            name,
+            operator: "ilike",
+            domain,
+            limit: this.props.searchLimit + 1,
+            context,
+            specification: this.searchSpecification,
+        });
+        if (!records.length) {
+            this.lastEmptySearch = { context, domain, name };
+        }
+        return records;
+    }
+
     async _intQuickFilters(request, domain) {
         if (!request) {
             return [];
@@ -133,7 +169,7 @@ export class CustomerSegmentMany2X extends PartnerMany2XAutocomplete {
             domain,
             operator: "ilike",
             limit: this.props.searchMoreLimit,
-            context: this.props.context,
+            context: this._intSelectionContext(),
         });
         return [
             {
@@ -158,7 +194,7 @@ export class CustomerSegmentMany2X extends PartnerMany2XAutocomplete {
             noCreate: !this.activeActions.create,
             multiSelect: false,
             resModel: this.props.resModel,
-            context: this.props.context,
+            context: this._intSelectionContext(),
             domain,
             dynamicFilters,
             segment: this.props.intGetSegment(),
@@ -168,7 +204,7 @@ export class CustomerSegmentMany2X extends PartnerMany2XAutocomplete {
                 return {
                     domain: nextDomain,
                     dynamicFilters: await this._intQuickFilters(typed, nextDomain),
-                    context: this.props.context,
+                    context: this._intSelectionContext(),
                 };
             },
             onSelected: (resIds) => {
