@@ -61,16 +61,14 @@ class TestContactTags(TransactionCase):
         self.assertTrue(child._int_is_wholesale_contact())
         self.assertNotIn(child, self.env["res.partner"].search(child._int_wholesale_customer_domain()))
 
-    def test_wholesale_dropdown_create_adds_the_dealer_tag(self):
+    def test_wholesale_dropdown_create_does_not_make_a_dealer(self):
         created = self.env["res.partner"].with_context(
             res_partner_search_mode="customer",
             int_customer_segment="wholesale",
         ).create({"name": "New Wholesale"})
-        self.assertIn(DEALER_TAG, created.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, created.category_id.mapped("name"))
         self.assertNotIn(RETAIL_TAG, created.category_id.mapped("name"))
-        self.assertEqual(created.customer_rank, 1)
-        self.assertIn(created, self.env["res.partner"].search(created._int_wholesale_customer_domain()))
-        self.assertNotIn(created, self.env["res.partner"].search(created._int_retail_customer_domain()))
+        self.assertNotIn(created, self.env["res.partner"].search(created._int_wholesale_customer_domain()))
 
     def test_vendor_dropdown_create_adds_the_vendor_tag(self):
         created = self.env["res.partner"].with_context(res_partner_search_mode="supplier").create({

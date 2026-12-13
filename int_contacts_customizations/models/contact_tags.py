@@ -228,14 +228,17 @@ class ResPartner(models.Model):
         ]
 
     def _int_tag_from_ranks(self):
-        """A contact created from a customer or vendor list gets that tag."""
-        segment = self.env.context.get("int_customer_segment")
+        """A contact created from a customer or vendor list gets that tag.
+
+        RVSB Dealer is not one of those tags. A new lead, and a name typed on
+        the wholesale list, stay untagged until the dealer application is approved.
+        """
+        if self.env.context.get("int_customer_segment") == "wholesale":
+            return
         for partner in self.sudo():
             commercial = partner.commercial_partner_id
             if not commercial or commercial._int_is_public_partner():
                 continue
-            if segment == "wholesale":
-                commercial._int_link_tags([DEALER_TAG])
             names = commercial._int_tag_names()
             customer = partner.customer_rank or commercial.customer_rank
             supplier = partner.supplier_rank or commercial.supplier_rank
