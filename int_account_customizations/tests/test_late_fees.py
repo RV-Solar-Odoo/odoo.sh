@@ -180,3 +180,13 @@ class TestCreditAfterPayment(InvoiceMixin, TransactionCase):
         self._pay(paid)
         self.assertIn(paid.payment_state, ("paid", "in_payment"))
         self.assertAlmostEqual(dealer._int_credit_receivable(self.env.company), 50.0)
+
+    def test_paid_invoice_has_no_pay_now(self):
+        self.env["ir.config_parameter"].sudo().set_param("account_payment.enable_portal_payment", True)
+        dealer = self.env["res.partner"].create({"name": "Pay Now Co", "is_company": True})
+        paid = self._invoice(dealer, date(2026, 12, 10), amount=100.0)
+        unpaid = self._invoice(dealer, date(2026, 12, 10), amount=50.0)
+        self.assertTrue(paid._has_to_be_paid())
+        self._pay(paid)
+        self.assertFalse(paid._has_to_be_paid(), "Paid or In Payment: no Pay Now")
+        self.assertTrue(unpaid._has_to_be_paid())
