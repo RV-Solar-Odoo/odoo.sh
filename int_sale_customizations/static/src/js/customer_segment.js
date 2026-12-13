@@ -4,8 +4,9 @@ import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
-import { onMounted, onPatched, useRef, useState } from "@odoo/owl";
+import { onMounted, onPatched, useChildSubEnv, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
+import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
 import { buildM2OFieldDescription } from "@web/views/fields/many2one/many2one_field";
 import {
@@ -83,6 +84,10 @@ export class CustomerSegmentSearchDialog extends SelectCreateDialog {
             domain: this.props.domain,
             dynamicFilters: this.props.dynamicFilters,
             context: this.props.context,
+        });
+        useChildSubEnv({
+            intCustomerSegment: this.segmentState,
+            intSetCustomerSegment: (segment) => this.setSegment(segment),
         });
     }
 
@@ -236,6 +241,40 @@ export class CustomerSegmentMany2one extends PartnerAutoCompleteMany2one {
         input.dispatchEvent(new Event("input", { bubbles: true }));
     }
 }
+
+patch(ControlPanel.prototype, {
+    setup() {
+        super.setup();
+        onMounted(() => this._intPlaceCustomerSegment());
+        onPatched(() => this._intPlaceCustomerSegment());
+    },
+
+    // Sit the tabs under the search box, and no wider than that box.
+    _intPlaceCustomerSegment() {
+        if (!this.env.intCustomerSegment) {
+            return;
+        }
+        const root = this.root.el;
+        if (!root) {
+            return;
+        }
+        const search = root.querySelector(".o_cp_searchview");
+        const tabs = root.querySelector(".o_int_customer_segment_tabs");
+        if (!search || !tabs) {
+            return;
+        }
+        const searchBox = search.getBoundingClientRect();
+        const holder = tabs.parentElement;
+        if (!searchBox.width || !holder) {
+            return;
+        }
+        const width = Math.max(Math.floor(searchBox.width) - 8, 180);
+        const inset = (searchBox.width - width) / 2;
+        const offset = searchBox.left - holder.getBoundingClientRect().left + inset;
+        tabs.style.width = `${width}px`;
+        tabs.style.marginLeft = `${Math.max(offset, 0)}px`;
+    },
+});
 
 registry.category("fields").add("int_sale_customer", {
     ...buildM2OFieldDescription(CustomerSegmentMany2one),
