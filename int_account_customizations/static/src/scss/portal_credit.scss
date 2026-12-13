@@ -122,6 +122,17 @@
     }
 }
 
-.o_int_late_fee_notice .btn {
-    margin-left: auto;
+// A compact notice, not a full-width banner: text and button on one line from tablets up.
+.o_int_late_fee_notice {
+    max-width: 46rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.925rem;
+    line-height: 1.4;
+    @media (min-width: 768px) {
+        flex-wrap: nowrap !important;
+    }
+    .btn {
+        margin-left: auto;
+        flex-shrink: 0;
+    }
 }
