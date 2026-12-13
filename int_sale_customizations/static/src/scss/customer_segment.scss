@@ -1,45 +1,37 @@
-.o_form_view .o_int_customer_segment .o_horizontal {
-    display: inline-flex;
-    align-items: stretch;
-    border: 1px solid var(--o-input-border-color, #ced4da);
-    border-radius: 6px;
-    overflow: hidden;
+.o-autocomplete--dropdown-menu > .o_int_customer_segment_menu {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 8px 6px;
+    list-style: none;
+    cursor: default;
+    background-color: var(--dropdown-bg, var(--o-dropdown-bg, #fff));
 
-    .o_radio_item {
-        position: relative;
+    .o_int_customer_segment_tabs {
         display: flex;
-        margin: 0;
-        padding: 0;
-        min-height: 0;
+        border: 1px solid var(--o-input-border-color, #ced4da);
+        border-radius: 6px;
+        overflow: hidden;
 
-        // Bootstrap's form-check keeps a left pad for the radio circle.
-        // That pad showed as a gap inside the rounded end of Retail.
-        .o_radio_input {
-            position: absolute;
-            opacity: 0;
-            width: 1px;
-            height: 1px;
+        button {
+            flex: 1 1 0;
             margin: 0;
-            pointer-events: none;
-        }
-
-        .o_form_label {
-            margin: 0;
-            padding: 4px 16px;
-            cursor: pointer;
+            padding: 4px 12px;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            font: inherit;
             line-height: 1.5;
-        }
+            cursor: pointer;
 
-        &:has(.o_radio_input:checked) {
-            background: var(--o-brand-odoo, #714b67);
+            & + button {
+                box-shadow: inset 1px 0 0 var(--o-input-border-color, #ced4da);
+            }
 
-            .o_form_label {
+            &.active {
+                background: var(--o-brand-odoo, #714b67);
                 color: #fff;
             }
-        }
-
-        & + .o_radio_item {
-            border-left: 1px solid var(--o-input-border-color, #ced4da);
         }
     }
 }

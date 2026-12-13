@@ -1,6 +1,6 @@
 {
     "name": "Sales Customizations",
-    "version": "19.0.1.29.19",
+    "version": "19.0.1.29.20",
     "category": "Sales/Sales",
     "summary": "Dealer orders, checkout, and customer quotes priced at MAP or MSRP",
     "author": "Internal",
@@ -9,6 +9,7 @@
         "sale_stock",
         "stock_delivery",
         "website_sale",
+        "partner_autocomplete",
         "account",
         "payment",
         "loyalty",
@@ -41,6 +42,8 @@
     "assets": {
         "web.assets_backend": [
             "int_sale_customizations/static/src/scss/customer_segment.scss",
+            "int_sale_customizations/static/src/xml/customer_segment.xml",
+            "int_sale_customizations/static/src/js/customer_segment.js",
         ],
         "web.assets_frontend": [
             "int_sale_customizations/static/src/scss/portal_tracking.scss",
