@@ -85,9 +85,15 @@ class ResPartner(models.Model):
             "specific_property_product_pricelist": pricelist.id,
         })
         category = self._int_rvsb_dealer_category()
+        retail = self._int_category("Retail")
         for partner in commercial | self:
+            commands = []
             if category not in partner.category_id:
-                partner.write({"category_id": [Command.link(category.id)]})
+                commands.append(Command.link(category.id))
+            drop = partner.category_id.filtered(lambda tag: tag == retail)
+            commands.extend(Command.unlink(tag.id) for tag in drop)
+            if commands:
+                partner.write({"category_id": commands})
         return commercial
 
     @api.model

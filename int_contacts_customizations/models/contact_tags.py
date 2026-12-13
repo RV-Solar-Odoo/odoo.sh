@@ -1,4 +1,5 @@
-from odoo import api, models
+from odoo import _, api, models
+from odoo.exceptions import ValidationError
 from odoo.fields import Command
 
 RETAIL_TAG = "Retail"
@@ -62,9 +63,14 @@ class ResPartner(models.Model):
                 continue
             commands = []
             for name in names:
+                if name == RETAIL_TAG and DEALER_TAG in names:
+                    continue
                 category = self._int_category(name)
                 if category not in commercial.category_id:
                     commands.append(Command.link(category.id))
+            if DEALER_TAG in names:
+                retail = commercial.category_id.filtered(lambda category: category.name == RETAIL_TAG)
+                commands.extend(Command.unlink(category.id) for category in retail)
             if commands:
                 commercial.with_context(int_skip_tag_rank=True).write({
                     "category_id": commands,
@@ -86,6 +92,17 @@ class ResPartner(models.Model):
             ]
             if names:
                 commercial._int_link_tags(names)
+
+    @api.constrains("category_id")
+    def _int_check_customer_segment(self):
+        """A contact is Retail or RVSB Dealer, not both."""
+        for partner in self:
+            names = set(partner.category_id.mapped("name"))
+            if RETAIL_TAG in names and DEALER_TAG in names:
+                raise ValidationError(_(
+                    "%(name)s can't be both Retail and RVSB Dealer. Remove one of those tags.",
+                    name=partner.display_name,
+                ))
 
     def _int_drop_retail_when_dealer(self):
         """RVSB Dealer replaces Retail. A dealer stays on the wholesale list."""
@@ -315,7 +332,7 @@ class ResPartner(models.Model):
         """Tag existing companies from orders, bills, ranks, and dealer pricelists.
 
         A dealer pricelist, or the RVSB Dealer tag, wins over Retail.
-        Employee contacts are left for someone to tag by hand.
+        An internal login is tagged Employee separately. Anyone else is left for someone to tag by hand.
         """
         Partner = self.env["res.partner"].sudo().with_context(active_test=False)
         public = self.env.ref("base.public_user", raise_if_not_found=False)

@@ -1,4 +1,5 @@
-from odoo.fields import Command
+from odoo import Command
+from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.int_contacts_customizations.models.contact_tags import (
@@ -156,6 +157,45 @@ class TestContactTags(TransactionCase):
         self.assertIn(VENDOR_TAG, vendor.category_id.mapped("name"))
         self.assertIn(vendor, Partner.search(Partner._int_retail_customer_domain()))
         self.assertIn(vendor, Partner.search(Partner._int_vendor_domain()))
+
+    def test_retail_and_dealer_cannot_be_on_the_same_contact(self):
+        partner = self.env["res.partner"].create({"name": "Both Segments", "is_company": True})
+        partner._int_link_tags([RETAIL_TAG])
+        dealer = partner._int_category(DEALER_TAG)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            partner.write({"category_id": [Command.link(dealer.id)]})
+        self.assertIn(RETAIL_TAG, partner.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, partner.category_id.mapped("name"))
+        partner._int_link_tags([DEALER_TAG])
+        self.assertIn(DEALER_TAG, partner.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, partner.category_id.mapped("name"))
+
+    def test_an_internal_login_is_an_employee_and_a_portal_login_is_not(self):
+        staff = self.env["res.partner"].create({"name": "Office Staff", "email": "office-staff@example.com"})
+        self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Office Staff",
+            "login": "office-staff@example.com",
+            "email": "office-staff@example.com",
+            "partner_id": staff.id,
+            "company_id": self.env.company.id,
+            "company_ids": [Command.set([self.env.company.id])],
+            "group_ids": [Command.set([self.env.ref("base.group_user").id])],
+        })
+        self.assertIn(EMPLOYEE_TAG, staff.category_id.mapped("name"))
+        self.assertEqual(staff.customer_rank, 0)
+        self.assertEqual(staff.supplier_rank, 0)
+
+        portal = self.env["res.partner"].create({"name": "Portal Buyer", "email": "portal-buyer-tag@example.com"})
+        self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Portal Buyer",
+            "login": "portal-buyer-tag@example.com",
+            "email": "portal-buyer-tag@example.com",
+            "partner_id": portal.id,
+            "company_id": self.env.company.id,
+            "company_ids": [Command.set([self.env.company.id])],
+            "group_ids": [Command.set([self.env.ref("base.group_portal").id])],
+        })
+        self.assertNotIn(EMPLOYEE_TAG, portal.category_id.mapped("name"))
 
     def test_the_contact_form_requires_a_tag(self):
         arch = self.env.ref("int_contacts_customizations.view_partner_form_tag_required").arch
