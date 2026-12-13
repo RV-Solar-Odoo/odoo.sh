@@ -197,6 +197,24 @@ class TestContactTags(TransactionCase):
         })
         self.assertNotIn(EMPLOYEE_TAG, portal.category_id.mapped("name"))
 
+    def test_the_contacts_menu_lists_each_tag(self):
+        parent = self.env.ref("contacts.res_partner_menu_contacts")
+        self.assertFalse(parent.action)
+        names = self.env["ir.ui.menu"].search([("parent_id", "=", parent.id)]).mapped("name")
+        for label in ("All contacts", "Retail", "Wholesale", "Vendors", "Employees", "Additional contacts"):
+            self.assertIn(label, names)
+        self.assertFalse(self.env.ref("contacts.action_contacts").domain)
+        retail = self.env.ref("int_contacts_customizations.action_contacts_retail")
+        self.assertIn("Retail", retail.domain)
+        self.assertIn("RVSB Dealer", retail.domain)
+        self.assertIn("RVSB Dealer", self.env.ref("int_contacts_customizations.action_contacts_wholesale").domain)
+        self.assertIn("Vendor", self.env.ref("int_contacts_customizations.action_contacts_vendors").domain)
+        self.assertIn("Employee", self.env.ref("int_contacts_customizations.action_contacts_employees").domain)
+        self.assertIn(
+            "RVSB Dealer - Additional Contact",
+            self.env.ref("int_contacts_customizations.action_contacts_additional").domain,
+        )
+
     def test_the_contact_form_requires_a_tag(self):
         arch = self.env.ref("int_contacts_customizations.view_partner_form_tag_required").arch
         self.assertIn("category_id", arch)

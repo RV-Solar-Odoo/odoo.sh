@@ -2,53 +2,49 @@
 
 Proposal for Casey. This is not built yet.
 
-Two smaller rules are already being turned on, separate from this proposal. An internal login is tagged Employee. A portal login is not. A contact cannot be saved as both Retail and RVSB Dealer. Making an account a dealer removes Retail.
+Two smaller rules are already on. An internal login is tagged Employee. A portal login is not. A contact cannot be saved as both Retail and RVSB Dealer. Making an account a dealer removes Retail.
+
+The Contacts menu now drops down to All contacts, Retail, Wholesale, Vendors, Employees, and Additional contacts. Wholesale is the RVSB Dealer tag. Those lists are the same for everyone until this proposal is turned on.
 
 ## The rule
 
-Every internal user can see every contact, until someone adds a tag on that user.
+Every internal user can browse every contact list, until someone adds a tag on that user.
 
-Adding a tag does not grant an extra list. It limits the user to contacts with the tags listed there. Leave the field empty for accounting, admins, and anyone else who should keep seeing everyone.
+Adding a tag limits which contact lists they see. It does not take away sales orders, purchase orders, invoices, bills, tickets, or deliveries. Those stay on the permissions Sales, Purchase, Accounting, Inventory, and Helpdesk already use.
+
+Leave the field empty for accounting, admins, and anyone else who should keep every contact list. Empty means every contact. The first tag added is the limit.
 
 The tags are the ones already on contacts: Retail, RVSB Dealer, Vendor, Employee, and RVSB Dealer - Additional Contact.
 
-A vendor who also has Retail or RVSB Dealer is a customer and a vendor. A user limited to Retail can see them. A user limited to Vendor can see them too.
+A vendor who also has Retail or RVSB Dealer shows on both the customer list and the vendor list. A user limited to either tag sees that account in the list that matches their tag.
 
-## What they can still open
+## What stays open
 
-These stay visible even when the user is limited:
+A sales order, purchase order, invoice, bill, ticket, or delivery stays available under the access that app already gives. Opening it still shows the customer, the vendor, the addresses, and the chatter.
 
-- Their own contact.
-- Every coworker. An internal login is not hidden from another internal user. A comment from staff on a sales order, invoice, or ticket still opens.
-- The people and addresses under a company they are allowed to see. If they can see a Retail company, they can see that company's invoice address, delivery address, and the people who work there.
+Clicking the customer on an order they can already open still opens that contact. They need the address and the phone to do the work. The limit is the Contacts directory, not the documents.
 
-A sales order, invoice, bill, or ticket is not hidden because of this. What changes is which contacts they can open and which names they can pick.
+We will not hide the contact record itself. Hiding the record is what would block an order or a ticket because of who the customer is, or because a coworker commented.
 
-## What they cannot open
+## What the Contacts menu shows
 
-A contact outside those tags, and outside the exceptions above.
+| User | Tags on the user | Contacts menu | Orders, bills, and tickets |
+| --- | --- | --- | --- |
+| Accounting | None | Every list, including All contacts | Unchanged |
+| Sales | Retail, RVSB Dealer | Retail, Wholesale, and the people and addresses under those companies | Whatever Sales and Helpdesk already allow |
+| Purchasing | Vendor | Vendors, and the people and addresses under those companies | Whatever Purchase already allows |
+| Helpdesk | Retail, RVSB Dealer | Same as sales, including people at a dealer | Whatever Helpdesk already allows |
 
-A salesperson limited to Retail and RVSB Dealer does not see a vendor that has only the Vendor tag. They do not get a list of employees as if those were customers. They still see coworkers, because coworkers are the exception, not because Employee is one of their tags.
+For a limited user, All contacts means every contact they are allowed to browse. It does not mean the whole database.
 
-A purchasing user limited to Vendor does not see retail or dealer accounts.
-
-Someone limited to RVSB Dealer can see that dealer company and the people under it, including a person tagged only as RVSB Dealer - Additional Contact. They do not see a retail account.
-
-## Examples
-
-| User | Tags on the user | What they see |
-| --- | --- | --- |
-| Accounting | None | Every contact, as today |
-| Sales | Retail, RVSB Dealer | Retail customers, dealer companies, and the people and addresses under those companies. Coworkers. Not a vendor-only account |
-| Purchasing | Vendor | Vendors, and the people and addresses under those companies. Coworkers. Not customers |
-| Helpdesk | Retail, RVSB Dealer | Same as sales, so a dealer and the people at that dealer can be the customer on a ticket |
+A salesperson limited to Retail and RVSB Dealer does not get the vendor directory. A purchasing user limited to Vendor does not get the retail or dealer directory. Someone limited to RVSB Dealer sees that dealer company and the people under it, including a person tagged only as an additional contact.
 
 ## What we need confirmed before building this
 
-Adding a tag restricts that user. It does not add a list on top of everyone.
+The limit is the Contacts lists. Orders, bills, tickets, and deliveries keep the permissions they already have.
 
-Coworkers stay visible, so a staff comment does not block an order, an invoice, or a ticket.
+A user can still open a contact from a document they are allowed to open.
 
-People and addresses under an allowed company stay visible, so a delivery address with no tag of its own does not block the order.
+Adding a tag restricts which contact lists they browse. An empty field means every list.
 
-Empty means see everyone. We will not turn this on for all users at once.
+We will not turn this on for all users at once.
