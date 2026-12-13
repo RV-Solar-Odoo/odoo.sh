@@ -1,7 +1,7 @@
 {
     "name": "Accounting Customizations",
     "summary": "Sales tax threshold emails, the credit card on My Portal, dealer payment terms, invoice statuses, Pay Selected and payment reminder emails",
-    "version": "19.0.1.9.2",
+    "version": "19.0.1.10.0",
     "category": "Accounting/Accounting",
     "author": "Internal",
     "license": "LGPL-3",
@@ -27,6 +27,7 @@
         "views/res_config_settings_views.xml",
         "views/portal_templates.xml",
         "views/portal_invoice_templates.xml",
+        "views/report_invoice.xml",
         "views/res_partner_views.xml",
     ],
     "assets": {

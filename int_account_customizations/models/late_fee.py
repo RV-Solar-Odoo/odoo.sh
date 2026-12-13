@@ -189,9 +189,11 @@ class ResCompany(models.Model):
                         "invoice_date_due": today,
                         "invoice_payment_term_id": immediate.id if immediate else False,
                         "invoice_origin": ", ".join(invoices.mapped("name"))[:250],
-                        "narration": self.env._("Past-due invoices: %(names)s", names=", ".join(invoices.mapped("name"))),
                         "int_is_late_fee": True,
                         "int_late_fee_month": month,
+                        "int_late_fee_charged_ids": [Command.set(invoices.ids)],
+                        "int_late_fee_base": balance,
+                        "int_late_fee_percent": percent,
                         "invoice_line_ids": [Command.create({
                             "product_id": product.id,
                             "name": label,
@@ -280,6 +282,41 @@ class AccountMove(models.Model):
 
     int_is_late_fee = fields.Boolean(string="Late Fee", readonly=True, copy=False, index=True)
     int_late_fee_month = fields.Date(readonly=True, copy=False)
+    # On a late fee: the past-due invoices it was charged on, their balance then, and the rate.
+    int_late_fee_charged_ids = fields.Many2many(
+        "account.move", "int_late_fee_charged_rel", "fee_id", "invoice_id",
+        string="Charged On", readonly=True, copy=False,
+    )
+    # On a charged invoice: its late fees.
+    int_late_fee_ids = fields.Many2many(
+        "account.move", "int_late_fee_charged_rel", "invoice_id", "fee_id",
+        string="Late Fees", readonly=True, copy=False,
+    )
+    int_late_fee_base = fields.Monetary(string="Past-Due Balance Charged", currency_field="currency_id",
+                                        readonly=True, copy=False)
+    int_late_fee_percent = fields.Float(string="Late Fee Rate (%)", readonly=True, copy=False)
+
+    def _int_late_fee_summary(self):
+        """'1.5% of $595.45 past due on Dec 11, 2026' for a late fee, else ''."""
+        self.ensure_one()
+        if not self.int_is_late_fee:
+            return ""
+        percent = ("%.2f" % (self.int_late_fee_percent or 0.0)).rstrip("0").rstrip(".") + "%"
+        if not self.int_late_fee_base:
+            return self.env._("Late fee on the past-due balance")
+        return self.env._(
+            "%(percent)s of %(balance)s past due on %(date)s",
+            percent=percent,
+            balance=format_amount(self.env, self.int_late_fee_base, self.currency_id),
+            date=format_date(self.env, self.invoice_date),
+        )
+
+    def _int_posted_late_fees(self):
+        """Posted late fees charged on this invoice, newest first."""
+        self.ensure_one()
+        return self.int_late_fee_ids.filtered(lambda fee: fee.state == "posted").sorted(
+            lambda fee: (fee.invoice_date or fields.Date.today(), fee.id), reverse=True,
+        )
 
 
 class ResPartner(models.Model):
@@ -308,6 +345,30 @@ class ResPartner(models.Model):
 
     def _int_late_fee_rate_label(self):
         return self.env.company._int_late_fee_rate_label()
+
+    def _int_late_fee_notice(self, company):
+        """For the invoice list's notice: this customer's unpaid late fees on ``company``, and
+        the past-due invoices and fees to pay to order on account again. False when none."""
+        self.ensure_one()
+        commercial = self.commercial_partner_id
+        Move = self.env["account.move"].sudo()
+        base = company._int_open_invoice_domain() + [("commercial_partner_id", "=", commercial.id)]
+        fees = Move.search(base + [("int_is_late_fee", "=", True)], order="invoice_date desc, id desc")
+        if not fees:
+            return False
+        today = fields.Date.context_today(self)
+        to_pay = Move.search(
+            base + ["|", ("invoice_date_due", "<", today), ("int_is_late_fee", "=", True)],
+            order="invoice_date_due, id",
+        )
+        currency = fees[0].currency_id
+        same_currency = len(to_pay.currency_id) == 1
+        return {
+            "fees": fees,
+            "fee_total": format_amount(self.env, sum(fees.mapped("amount_residual")), currency),
+            "date": fees[0].invoice_date,
+            "pay_ids": "-".join(str(move_id) for move_id in to_pay.ids) if same_currency else "",
+        }
 
     def _int_followup_on_account(self):
         """True when the customer can order on account (payment terms other than Immediate)."""

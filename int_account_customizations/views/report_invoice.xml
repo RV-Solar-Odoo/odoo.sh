@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Late-fee invoices (SPEC decision 79): say so under the title, with the rate, the
+         past-due balance and the invoices it was charged on. The invoice's portal page shows
+         this same document, so the note is there too. -->
+    <template id="report_invoice_document_late_fee" inherit_id="account.report_invoice_document">
+        <xpath expr="//div[@id='informations']" position="before">
+            <div t-if="o.int_is_late_fee" class="mb-4 o_int_late_fee_report"
+                 style="border-left: 4px solid #e8a33d; background-color: #fff6e5; padding: 8px 12px;">
+                <strong>Late Fee</strong>:
+                <t t-out="o._int_late_fee_summary()"/><t t-if="o.int_late_fee_charged_ids">, charged on
+                    <t t-out="', '.join(o.int_late_fee_charged_ids.mapped('name'))"/></t>.
+            </div>
+        </xpath>
+    </template>
+</odoo>

@@ -136,3 +136,25 @@ class TestLateFees(InvoiceMixin, TransactionCase):
         self.assertIn("1.5% late fee is charged on the 11th", body)
         self.assertIn("can't be placed on account credit", body)
         self.assertNotIn("interest", body)
+
+    def test_fee_and_charged_invoices_point_at_each_other(self):
+        fee = self._post(FEE_DAY)
+        self.assertEqual(fee.int_late_fee_charged_ids, self.nov | self.dec)
+        self.assertAlmostEqual(fee.int_late_fee_base, 400.0)
+        self.assertIn("1.5% of", fee._int_late_fee_summary())
+        self.assertIn("400.00", fee._int_late_fee_summary())
+        self.assertEqual(self.dec._int_posted_late_fees(), fee)
+        self.assertFalse(self.jan._int_posted_late_fees())
+        self.assertEqual(self.dec._int_late_fee_summary(), "")
+
+    def test_notice_lists_what_to_pay_until_the_fee_is_paid(self):
+        self.assertFalse(self.dealer._int_late_fee_notice(self.company), "No fee yet")
+        fee = self._post(FEE_DAY)
+        with freeze_time("2026-12-13"):
+            notice = self.dealer._int_late_fee_notice(self.company)
+            self.assertEqual(notice["fees"], fee)
+            self.assertIn("6.00", notice["fee_total"])
+            pay = {int(i) for i in notice["pay_ids"].split("-")}
+            self.assertEqual(pay, set((self.nov | self.dec | fee).ids), "Past due and the fee; not January")
+            self._pay(fee)
+            self.assertFalse(self.dealer._int_late_fee_notice(self.company))
