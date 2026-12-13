@@ -5,6 +5,9 @@
         <field name="model">crm.lead</field>
         <field name="inherit_id" ref="crm.crm_lead_view_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id']" position="attributes">
+                <attribute name="domain">['|', ('id', '=', partner_id), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</attribute>
+            </xpath>
             <xpath expr="//field[@name='partner_id'][not(contains(@context, 'res_partner_search_mode'))]" position="attributes">
                 <attribute name="context">{
                     'res_partner_search_mode': 'customer',

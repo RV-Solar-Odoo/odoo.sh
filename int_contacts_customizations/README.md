@@ -36,7 +36,7 @@ Retail, RVSB Dealer, Vendor, and Employee are ordinary contact tags. RVSB Dealer
 
 Contacts search has Retail customers, Wholesale customers, Vendors, and Employees. The list still opens on everyone.
 
-Tags is required on a person or company. An invoice, delivery, or other address is not. People at a company get the company's tag. A lead converted to a customer, a customer created from a helpdesk ticket, a sales order, or a posted customer invoice is tagged Retail unless the company is already an RVSB Dealer. A purchase order or vendor bill tags Vendor. Adding RVSB Dealer removes Retail.
+Tags is required on a person or company. An invoice, delivery, or other address is not. People at a company get the company's tag. A lead converted to a customer, a customer created from a helpdesk ticket, a sales order, or a posted customer invoice is tagged Retail unless the company is already an RVSB Dealer. A purchase order or vendor bill tags Vendor. Adding RVSB Dealer removes Retail. A person tagged RVSB Dealer - Additional Contact stays in Contacts and can be the customer on a helpdesk ticket. They are left off sales orders, invoices, purchase orders, and the Customers and Vendors lists. The company keeps RVSB Dealer.
 
 ### Decisions made during build
 

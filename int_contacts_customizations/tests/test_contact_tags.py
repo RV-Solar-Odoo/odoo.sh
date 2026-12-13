@@ -4,6 +4,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.addons.int_contacts_customizations.models.contact_tags import (
     DEALER_TAG,
     EMPLOYEE_TAG,
+    EXTRA_DEALER_TAG,
     RETAIL_TAG,
     VENDOR_TAG,
 )
@@ -102,6 +103,26 @@ class TestContactTags(TransactionCase):
         invoiced.sudo().write({"customer_rank": 1, "supplier_rank": 1})
         self.assertIn(RETAIL_TAG, invoiced.category_id.mapped("name"))
         self.assertIn(VENDOR_TAG, invoiced.category_id.mapped("name"))
+
+    def test_an_additional_dealer_contact_is_not_a_customer_on_an_order(self):
+        company = self.env["res.partner"].create({"name": "Extra Dealer Co", "is_company": True})
+        company._int_link_tags([DEALER_TAG])
+        person = self.env["res.partner"].create({
+            "name": "Shop Helper",
+            "parent_id": company.id,
+            "type": "contact",
+        })
+        self.assertIn(DEALER_TAG, person.category_id.mapped("name"))
+        person.write({"category_id": [Command.link(person._int_category(EXTRA_DEALER_TAG).id)]})
+        self.assertIn(EXTRA_DEALER_TAG, person.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, person.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, person.category_id.mapped("name"))
+        self.assertIn(DEALER_TAG, company.category_id.mapped("name"))
+        Partner = self.env["res.partner"]
+        self.assertIn(company, Partner.search(Partner._int_wholesale_customer_domain()))
+        self.assertNotIn(person, Partner.search(Partner._int_wholesale_customer_domain()))
+        person.sudo().write({"customer_rank": 3})
+        self.assertNotIn(person, Partner.search(Partner._int_retail_customer_domain()))
 
     def test_the_contact_form_requires_a_tag(self):
         arch = self.env.ref("int_contacts_customizations.view_partner_form_tag_required").arch

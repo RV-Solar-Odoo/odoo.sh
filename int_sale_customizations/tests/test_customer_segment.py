@@ -59,6 +59,7 @@ class TestCustomerSegment(TransactionCase):
         order_arch = self.env.ref("int_sale_customizations.view_order_form_customer_segment").arch
         self.assertIn("int_customer_segment", order_arch)
         self.assertIn("RVSB Dealer", order_arch)
+        self.assertIn("RVSB Dealer - Additional Contact", order_arch)
         invoice_arch = self.env.ref("int_sale_customizations.view_move_form_partner_segment").arch
         self.assertIn("Vendor", invoice_arch)
         self.assertIn("RVSB Dealer", invoice_arch)

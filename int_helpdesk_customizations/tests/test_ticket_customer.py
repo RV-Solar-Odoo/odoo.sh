@@ -8,6 +8,7 @@ class TestTicketCustomer(TransactionCase):
         arch = self.env.ref("int_helpdesk_customizations.helpdesk_ticket_view_form_customer").arch
         self.assertIn("res_partner_search_mode", arch)
         self.assertIn("RVSB Dealer", arch)
+        self.assertIn("RVSB Dealer - Additional Contact", arch)
         quick = self.env.ref("int_helpdesk_customizations.quick_create_ticket_form_customer").arch
         self.assertIn("res_partner_search_mode", quick)
 

@@ -14,7 +14,13 @@
             </xpath>
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
                 <attribute name="context">{'res_partner_search_mode': 'customer', 'show_address': 1, 'show_vat': True, 'int_customer_segment': int_customer_segment}</attribute>
-                <attribute name="domain">int_customer_segment == 'wholesale' and ['|', ('id', '=', partner_id), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')] or ['|', ('id', '=', partner_id), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0)]</attribute>
+                <attribute name="domain">int_customer_segment == 'wholesale' and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')] or ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0)]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_invoice_id']" position="attributes">
+                <attribute name="domain">['|', ('id', '=', partner_invoice_id), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_shipping_id']" position="attributes">
+                <attribute name="domain">['|', ('id', '=', partner_shipping_id), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</attribute>
             </xpath>
         </field>
     </record>
@@ -26,7 +32,7 @@
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
-                <attribute name="domain">move_type in ('out_invoice', 'out_refund', 'out_receipt') and ['|', ('id', '=', partner_id), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])] or move_type in ('in_invoice', 'in_refund', 'in_receipt') and ['|', ('id', '=', partner_id), '|', '|', '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor'), ('commercial_partner_id.supplier_rank', '&gt;', 0), ('supplier_rank', '&gt;', 0)] or []</attribute>
+                <attribute name="domain">move_type in ('out_invoice', 'out_refund', 'out_receipt') and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', '|', '|', ('commercial_partner_id.customer_rank', '&gt;', 0), ('customer_rank', '&gt;', 0), ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])] or move_type in ('in_invoice', 'in_refund', 'in_receipt') and ['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', '|', '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor'), ('commercial_partner_id.supplier_rank', '&gt;', 0), ('supplier_rank', '&gt;', 0)] or []</attribute>
             </xpath>
         </field>
     </record>
@@ -38,7 +44,7 @@
         <field name="inherit_id" ref="purchase.purchase_order_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
-                <attribute name="domain">['|', ('id', '=', partner_id), '|', '|', '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor'), ('commercial_partner_id.supplier_rank', '&gt;', 0), ('supplier_rank', '&gt;', 0)]</attribute>
+                <attribute name="domain">['|', ('id', '=', partner_id), '&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', '|', '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor'), ('commercial_partner_id.supplier_rank', '&gt;', 0), ('supplier_rank', '&gt;', 0)]</attribute>
             </xpath>
         </field>
     </record>

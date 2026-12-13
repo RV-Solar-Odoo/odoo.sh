@@ -10,5 +10,8 @@
         <record id="partner_category_employee" model="res.partner.category">
             <field name="name">Employee</field>
         </record>
+        <record id="partner_category_extra_dealer" model="res.partner.category">
+            <field name="name">RVSB Dealer - Additional Contact</field>
+        </record>
     </data>
 </odoo>

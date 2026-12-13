@@ -5,6 +5,7 @@ RETAIL_TAG = "Retail"
 VENDOR_TAG = "Vendor"
 EMPLOYEE_TAG = "Employee"
 DEALER_TAG = "RVSB Dealer"
+EXTRA_DEALER_TAG = "RVSB Dealer - Additional Contact"
 COMPANY_TAGS = frozenset({RETAIL_TAG, VENDOR_TAG, DEALER_TAG})
 ROLE_TAGS = frozenset({RETAIL_TAG, VENDOR_TAG, DEALER_TAG, EMPLOYEE_TAG})
 ADDRESS_TYPES = ("invoice", "delivery", "other", "private")
@@ -13,6 +14,7 @@ TAG_XMLIDS = {
     RETAIL_TAG: "int_contacts_customizations.partner_category_retail",
     VENDOR_TAG: "int_contacts_customizations.partner_category_vendor",
     EMPLOYEE_TAG: "int_contacts_customizations.partner_category_employee",
+    EXTRA_DEALER_TAG: "int_contacts_customizations.partner_category_extra_dealer",
 }
 
 
@@ -110,7 +112,11 @@ class ResPartner(models.Model):
                 continue
             targets = partner.child_ids if partner == commercial else partner
             targets = targets.filtered(
-                lambda child: child != commercial and child.type not in ADDRESS_TYPES
+                lambda child: (
+                    child != commercial
+                    and child.type not in ADDRESS_TYPES
+                    and EXTRA_DEALER_TAG not in child.category_id.mapped("name")
+                )
             )
             role = commercial.category_id.filtered(lambda category: category.name in ROLE_TAGS)
             for child in targets:
@@ -119,6 +125,46 @@ class ResPartner(models.Model):
                     child.with_context(int_skip_tag_rank=True).write({
                         "category_id": [Command.link(category.id) for category in missing],
                     })
+
+    def _int_strip_transacting_tags_from_extra_contacts(self):
+        """An additional dealer contact keeps that tag and not Retail or RVSB Dealer.
+
+        The company keeps RVSB Dealer, so the account still shows on wholesale orders.
+        """
+        partners = self.sudo()
+        if not partners:
+            partners = self.env["res.partner"].sudo().search([
+                ("category_id.name", "=", EXTRA_DEALER_TAG),
+            ])
+        for partner in partners:
+            commercial = partner.commercial_partner_id or partner
+            people = partner | commercial.child_ids
+            for person in people:
+                if EXTRA_DEALER_TAG not in person.category_id.mapped("name"):
+                    continue
+                if person.is_company:
+                    extra = person.category_id.filtered(
+                        lambda category: category.name == EXTRA_DEALER_TAG
+                    )
+                    person.with_context(int_skip_tag_rank=True).write({
+                        "category_id": [Command.unlink(category.id) for category in extra],
+                    })
+                    continue
+                drop = person.category_id.filtered(
+                    lambda category: category.name in (RETAIL_TAG, DEALER_TAG)
+                )
+                if drop:
+                    person.with_context(int_skip_tag_rank=True).write({
+                        "category_id": [Command.unlink(category.id) for category in drop],
+                    })
+
+    def _int_without_extra_contacts(self, domain):
+        """Keep additional dealer contacts out of a customer or vendor list."""
+        return [
+            "&",
+            "!", ("category_id.name", "=", EXTRA_DEALER_TAG),
+            *domain,
+        ]
 
     def _int_tag_from_ranks(self):
         """A contact created from a customer or vendor list gets that tag."""
@@ -161,7 +207,7 @@ class ResPartner(models.Model):
     @api.model
     def _int_retail_customer_domain(self):
         """Customers that are not RVSB Dealers."""
-        return [
+        return self._int_without_extra_contacts([
             "&",
             "!", "|",
             ("commercial_partner_id.category_id.name", "=", DEALER_TAG),
@@ -170,24 +216,24 @@ class ResPartner(models.Model):
             ("commercial_partner_id.category_id.name", "=", RETAIL_TAG),
             ("commercial_partner_id.customer_rank", ">", 0),
             ("customer_rank", ">", 0),
-        ]
+        ])
 
     @api.model
     def _int_wholesale_customer_domain(self):
-        return [
+        return self._int_without_extra_contacts([
             "|",
             ("commercial_partner_id.category_id.name", "=", DEALER_TAG),
             ("category_id.name", "=", DEALER_TAG),
-        ]
+        ])
 
     @api.model
     def _int_vendor_domain(self):
-        return [
+        return self._int_without_extra_contacts([
             "|", "|",
             ("commercial_partner_id.category_id.name", "=", VENDOR_TAG),
             ("commercial_partner_id.supplier_rank", ">", 0),
             ("supplier_rank", ">", 0),
-        ]
+        ])
 
     @api.model
     def _int_employee_domain(self):
@@ -206,6 +252,7 @@ class ResPartner(models.Model):
         partners._int_tag_from_ranks()
         partners._int_sync_ranks_from_tags()
         partners._int_copy_role_tags_down()
+        partners._int_strip_transacting_tags_from_extra_contacts()
         return partners
 
     def write(self, vals):
@@ -219,6 +266,7 @@ class ResPartner(models.Model):
             self._int_drop_retail_when_dealer()
             self._int_sync_ranks_from_tags()
             self._int_copy_role_tags_down()
+            self._int_strip_transacting_tags_from_extra_contacts()
         return result
 
     def _int_backfill_contact_tags(self):
