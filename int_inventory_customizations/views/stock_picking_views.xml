@@ -25,6 +25,19 @@
         </field>
     </record>
 
+    <!-- Outgoing deliveries: a child contact is listed only as a delivery address. -->
+    <record id="view_picking_form_delivery_contact" model="ir.ui.view">
+        <field name="name">stock.picking.form.delivery.contact</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">99</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_id'][@nolabel='1']" position="attributes">
+                <attribute name="domain">picking_type_code == 'outgoing' and ['|', ('id', '=', partner_id), '|', ('parent_id', '=', False), ('type', '=', 'delivery')] or []</attribute>
+            </xpath>
+        </field>
+    </record>
+
     <record id="vpicktree_tracking_number_label" model="ir.ui.view">
         <field name="name">stock.picking.list.int.tracking.number</field>
         <field name="model">stock.picking</field>

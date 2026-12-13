@@ -20,7 +20,7 @@
                 <attribute name="domain">['|', ('id', '=', partner_invoice_id), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</attribute>
             </xpath>
             <xpath expr="//field[@name='partner_shipping_id']" position="attributes">
-                <attribute name="domain">['|', ('id', '=', partner_shipping_id), '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact')]</attribute>
+                <attribute name="domain">['|', ('id', '=', partner_shipping_id), '|', ('parent_id', '=', False), ('type', '=', 'delivery')]</attribute>
             </xpath>
         </field>
     </record>
