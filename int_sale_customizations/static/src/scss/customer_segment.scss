@@ -1,3 +1,15 @@
+.o_int_sale_customer .o-autocomplete--dropdown-menu {
+    max-width: none;
+
+    .o-autocomplete--dropdown-item,
+    .dropdown-item,
+    .ui-menu-item-wrapper {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
 .o-autocomplete--dropdown-menu > .o_int_customer_segment_menu {
     position: sticky;
     top: 0;
@@ -8,18 +20,14 @@
     background-color: var(--dropdown-bg, var(--o-dropdown-bg, #fff));
 
     .o_int_customer_segment_tabs {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         width: 100%;
-        min-width: 16rem;
         border: 1px solid var(--o-input-border-color, #ced4da);
         border-radius: 6px;
         overflow: hidden;
 
         button {
-            // width 0 lets the two labels split the bar in half.
-            // Otherwise Wholesale stays wider because the word is longer.
-            flex: 1 1 0%;
-            width: 0;
             min-width: 0;
             margin: 0;
             padding: 4px 12px;
@@ -31,6 +39,8 @@
             line-height: 1.5;
             text-align: center;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             cursor: pointer;
 
             & + button {
