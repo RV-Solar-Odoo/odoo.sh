@@ -71,6 +71,11 @@ class AccountMove(models.Model):
             return open_ & (Domain("invoice_date_due", ">", until) | Domain("invoice_date_due", "=", False))
         raise ValueError(status)
 
+    def _has_to_be_paid(self):
+        """No Pay Now on an invoice that's already paid. Odoo still offers it on In Payment
+        (paid, waiting for the bank match) because the balance stays open until then."""
+        return super()._has_to_be_paid() and self.payment_state not in INT_PAID_STATES
+
     def _int_portal_sort_key(self, today):
         """Overdue, Due Now, Unpaid, Credit, Paid; oldest due date first, newest first once paid."""
         self.ensure_one()
