@@ -30,6 +30,12 @@ My addresses has three tabs: My Business Locations, My Billing Addresses, and Cu
 - After sending, the button reads **Invite Sent** for 10 minutes (`INT_INVITE_COOLDOWN` in `models/res_users.py`), then returns to **Resend Invite**. Under the status, "Sent …" / "Last sent …" shows the time from `res.users.int_invite_sent_at`, which every create-password email sets, including the first invite.
 - The page shows "We sent the invite to … again." Each resend is logged on the dealer company's chatter.
 
+## Contact tags
+
+Retail, RVSB Dealer, Vendor, and Employee are ordinary contact tags. RVSB Dealer is the wholesale list (the dealer tag CRM already applies). Retail, Vendor, and RVSB Dealer on a person are copied onto the company contact. Adding Retail or RVSB Dealer sets customer rank to 1 when it is still 0, and Vendor does the same for supplier rank, so Customers and Vendors keep working. A higher rank is left alone, and removing a tag does not clear it. Employee does not change either rank.
+
+Contacts search has Retail customers, Wholesale customers, Vendors, and Employees. The list still opens on everyone.
+
 ### Decisions made during build
 
 - 2026-11-18: the sent state comes from the server, not only the browser, so it survives a reload and shows for every owner. A 10-minute cooldown stops repeat emails. See SPEC.md decision 35.

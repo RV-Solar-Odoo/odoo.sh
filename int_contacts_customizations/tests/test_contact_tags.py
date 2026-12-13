@@ -1,0 +1,126 @@
+from odoo.fields import Command
+from odoo.tests import TransactionCase, tagged
+
+from odoo.addons.int_contacts_customizations.models.contact_tags import (
+    DEALER_TAG,
+    EMPLOYEE_TAG,
+    RETAIL_TAG,
+    VENDOR_TAG,
+)
+
+
+@tagged("post_install", "-at_install")
+class TestContactTags(TransactionCase):
+
+    def test_retail_and_vendor_tags_raise_a_zero_rank_to_one(self):
+        partner = self.env["res.partner"].create({"name": "Rank From Tags"})
+        self.assertEqual(partner.customer_rank, 0)
+        self.assertEqual(partner.supplier_rank, 0)
+        partner._int_link_tags([RETAIL_TAG, VENDOR_TAG])
+        self.assertEqual(partner.customer_rank, 1)
+        self.assertEqual(partner.supplier_rank, 1)
+        partner.sudo().write({"customer_rank": 5})
+        partner._int_link_tags([RETAIL_TAG])
+        self.assertEqual(partner.customer_rank, 5)
+
+    def test_removing_a_tag_leaves_the_rank(self):
+        partner = self.env["res.partner"].create({"name": "Tag Removed"})
+        partner._int_link_tags([RETAIL_TAG])
+        partner.write({"category_id": [Command.clear()]})
+        self.assertEqual(partner.customer_rank, 1)
+        self.assertIn(partner, self.env["res.partner"].search(partner._int_retail_customer_domain()))
+
+    def test_employee_tag_does_not_change_ranks(self):
+        partner = self.env["res.partner"].create({"name": "Office Employee"})
+        partner._int_link_tags([EMPLOYEE_TAG])
+        self.assertEqual(partner.customer_rank, 0)
+        self.assertEqual(partner.supplier_rank, 0)
+        self.assertIn(partner, self.env["res.partner"].search(partner._int_employee_domain()))
+        self.assertNotIn(partner, self.env["res.partner"].search(partner._int_retail_customer_domain()))
+
+    def test_customer_dropdown_create_adds_retail_and_a_dealer_child_does_not(self):
+        created = self.env["res.partner"].with_context(res_partner_search_mode="customer").create({
+            "name": "Dropdown Retail",
+        })
+        self.assertIn(RETAIL_TAG, created.category_id.mapped("name"))
+        self.assertEqual(created.customer_rank, 1)
+
+        dealer = self.env["res.partner"].create({"name": "Dropdown Dealer", "is_company": True})
+        dealer._int_link_tags([DEALER_TAG])
+        child = self.env["res.partner"].with_context(res_partner_search_mode="customer").create({
+            "name": "Dealer Staff",
+            "parent_id": dealer.id,
+        })
+        self.assertNotIn(RETAIL_TAG, dealer.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, child.category_id.mapped("name"))
+        self.assertTrue(child._int_is_wholesale_contact())
+
+    def test_wholesale_dropdown_create_adds_the_dealer_tag(self):
+        created = self.env["res.partner"].with_context(
+            res_partner_search_mode="customer",
+            int_customer_segment="wholesale",
+        ).create({"name": "New Wholesale"})
+        self.assertIn(DEALER_TAG, created.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, created.category_id.mapped("name"))
+        self.assertEqual(created.customer_rank, 1)
+        self.assertIn(created, self.env["res.partner"].search(created._int_wholesale_customer_domain()))
+        self.assertNotIn(created, self.env["res.partner"].search(created._int_retail_customer_domain()))
+
+    def test_vendor_dropdown_create_adds_the_vendor_tag(self):
+        created = self.env["res.partner"].with_context(res_partner_search_mode="supplier").create({
+            "name": "Dropdown Vendor",
+        })
+        self.assertIn(VENDOR_TAG, created.category_id.mapped("name"))
+        self.assertEqual(created.supplier_rank, 1)
+        self.assertIn(created, self.env["res.partner"].search(created._int_vendor_domain()))
+
+    def test_a_company_tag_on_a_person_is_copied_to_the_company(self):
+        company = self.env["res.partner"].create({"name": "Tag Company", "is_company": True})
+        person = self.env["res.partner"].create({
+            "name": "Tag Person",
+            "parent_id": company.id,
+        })
+        person.write({"category_id": [Command.link(person._int_category(RETAIL_TAG).id)]})
+        self.assertIn(RETAIL_TAG, company.category_id.mapped("name"))
+        self.assertEqual(company.customer_rank, 1)
+
+    def test_backfill_uses_orders_and_a_dealer_pricelist(self):
+        if "sale.order" not in self.env.registry:
+            self.skipTest("sale is not installed")
+        company = self.env.company
+        buyer = self.env["res.partner"].create({"name": "Backfill Buyer", "is_company": True})
+        self.env["sale.order"].create({"partner_id": buyer.id})
+        buyer.write({"category_id": [Command.clear()]})
+        buyer.sudo().write({"customer_rank": 0})
+
+        public = self.env.ref("base.public_user").partner_id.commercial_partner_id
+        public_list = self.env["product.pricelist"].create({
+            "name": "Backfill Public",
+            "company_id": company.id,
+            "currency_id": company.currency_id.id,
+        })
+        dealer_list = self.env["product.pricelist"].create({
+            "name": "Backfill Dealer",
+            "company_id": company.id,
+            "currency_id": company.currency_id.id,
+        })
+        public.with_company(company).specific_property_product_pricelist = public_list
+        buyer.with_company(company).specific_property_product_pricelist = public_list
+        dealer = self.env["res.partner"].create({"name": "Backfill Dealer Co", "is_company": True})
+        dealer.with_company(company).specific_property_product_pricelist = dealer_list
+
+        vendor = self.env["res.partner"].create({
+            "name": "Backfill Vendor",
+            "is_company": True,
+            "supplier_rank": 1,
+        })
+        vendor.with_company(company).specific_property_product_pricelist = public_list
+        vendor.write({"category_id": [Command.clear()]})
+
+        (buyer | dealer | vendor)._int_backfill_contact_tags()
+        self.assertIn(RETAIL_TAG, buyer.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, buyer.category_id.mapped("name"))
+        self.assertIn(DEALER_TAG, dealer.category_id.mapped("name"))
+        self.assertNotIn(RETAIL_TAG, dealer.category_id.mapped("name"))
+        self.assertIn(VENDOR_TAG, vendor.category_id.mapped("name"))
+        self.assertEqual(buyer.customer_rank, 1)

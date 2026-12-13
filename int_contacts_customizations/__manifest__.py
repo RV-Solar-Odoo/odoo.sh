@@ -1,14 +1,15 @@
 {
     "name": "Contacts Customizations",
-    "version": "19.0.1.6.1",
+    "version": "19.0.1.7.0",
     "category": "Sales/CRM",
     "summary": "Dealer account email, portal role, and the sales rep card on My Portal",
     "author": "Internal",
     "license": "LGPL-3",
-    "depends": ["contacts", "portal", "auth_signup", "sales_team"],
+    "depends": ["contacts", "portal", "auth_signup", "sales_team", "account"],
     "application": False,
     "data": [
         "data/mail_template.xml",
+        "data/partner_categories.xml",
         "views/res_partner_views.xml",
         "views/portal_templates.xml",
     ],

@@ -1,0 +1,29 @@
+.o_form_view .o_int_customer_segment .o_horizontal {
+    display: inline-flex;
+    gap: 0;
+    border: 1px solid var(--o-input-border-color, #ced4da);
+    border-radius: 6px;
+    overflow: hidden;
+
+    .o_radio_item {
+        margin: 0;
+
+        .o_radio_input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .o_form_label {
+            margin: 0;
+            padding: 4px 14px;
+            cursor: pointer;
+        }
+
+        &:has(.o_radio_input:checked) .o_form_label {
+            background: var(--o-brand-odoo, #714b67);
+            color: #fff;
+        }
+    }
+}
