@@ -13,7 +13,6 @@ Black / gray back office with Nomadiq blue (`#3a4efd`, the website's `--brand-bl
 | Active tab in forms | Blue top edge |
 | Chatter "Send message" | Charcoal |
 | Apps home (Enterprise) | Black (a company background image set in Settings still wins) |
-| Save / Discard on forms | Written-out buttons with their icons: blue **Save**, gray **Discard**, same place and hotkeys (`static/src/xml/form_status_indicator.xml`, extends `web.FormStatusIndicator`) |
 | Everything else | Light gray background, white sheets — reads like stock Odoo |
 
 Per-user **dark mode** still works; in dark mode only the top bar and logo are themed, the rest stays Odoo's dark palette.
