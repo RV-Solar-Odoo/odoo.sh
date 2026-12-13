@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <!-- Save and Discard on every form: written out next to their icons, as real buttons
-         (blue Save, gray Discard) instead of two small icons. Same place, same hotkeys
+         (primary-color Save, gray Discard) instead of two small icons. Same place, same hotkeys
          (Alt+S, Alt+J). -->
     <t t-inherit="web.FormStatusIndicator" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('o_form_status_indicator_buttons')]" position="attributes">
