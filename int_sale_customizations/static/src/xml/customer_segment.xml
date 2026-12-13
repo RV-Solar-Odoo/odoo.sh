@@ -14,22 +14,25 @@
     </t>
 
     <t t-name="int_sale.CustomerSegmentSearchDialog" t-inherit="web.SelectCreateDialog" t-inherit-mode="primary">
-        <xpath expr="//View" position="before">
-            <div class="o_int_customer_segment_dialog">
-                <div class="o_int_customer_segment_tabs" role="tablist">
-                    <button type="button" role="tab"
-                        t-att-aria-selected="segmentState.segment === 'retail' ? 'true' : 'false'"
-                        t-att-class="{ active: segmentState.segment === 'retail' }"
-                        t-on-click="() => this.setSegment('retail')">Retail</button>
-                    <button type="button" role="tab"
-                        t-att-aria-selected="segmentState.segment === 'wholesale' ? 'true' : 'false'"
-                        t-att-class="{ active: segmentState.segment === 'wholesale' }"
-                        t-on-click="() => this.setSegment('wholesale')">Wholesale</button>
-                </div>
-            </div>
-        </xpath>
         <xpath expr="//View" position="attributes">
             <attribute name="t-key">segmentState.segment</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="int_sale.ControlPanelCustomerSegment" t-inherit="web.ControlPanel" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_control_panel_main')]" position="after">
+            <div t-if="env.intCustomerSegment" class="o_int_customer_segment_dialog">
+                <div class="o_int_customer_segment_tabs" role="tablist">
+                    <button type="button" role="tab"
+                        t-att-aria-selected="env.intCustomerSegment.segment === 'retail' ? 'true' : 'false'"
+                        t-att-class="{ active: env.intCustomerSegment.segment === 'retail' }"
+                        t-on-click="() => env.intSetCustomerSegment('retail')">Retail</button>
+                    <button type="button" role="tab"
+                        t-att-aria-selected="env.intCustomerSegment.segment === 'wholesale' ? 'true' : 'false'"
+                        t-att-class="{ active: env.intCustomerSegment.segment === 'wholesale' }"
+                        t-on-click="() => env.intSetCustomerSegment('wholesale')">Wholesale</button>
+                </div>
+            </div>
         </xpath>
     </t>
 

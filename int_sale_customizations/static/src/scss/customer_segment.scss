@@ -10,13 +10,14 @@
     }
 }
 
-.o_int_customer_segment_dialog {
-    padding: 12px 16px 8px;
+.o_control_panel > .o_int_customer_segment_dialog {
+    padding: 0;
 
     .o_int_customer_segment_tabs {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        width: 100%;
+        width: 24rem;
+        max-width: 100%;
         border: 1px solid var(--o-input-border-color, #ced4da);
         border-radius: 6px;
         overflow: hidden;
