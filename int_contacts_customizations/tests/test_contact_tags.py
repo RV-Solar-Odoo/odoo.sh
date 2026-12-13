@@ -54,7 +54,11 @@ class TestContactTags(TransactionCase):
         })
         self.assertNotIn(RETAIL_TAG, dealer.category_id.mapped("name"))
         self.assertNotIn(RETAIL_TAG, child.category_id.mapped("name"))
+        self.assertIn(EXTRA_DEALER_TAG, child.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, child.category_id.mapped("name"))
+        self.assertIn(DEALER_TAG, dealer.category_id.mapped("name"))
         self.assertTrue(child._int_is_wholesale_contact())
+        self.assertNotIn(child, self.env["res.partner"].search(child._int_wholesale_customer_domain()))
 
     def test_wholesale_dropdown_create_adds_the_dealer_tag(self):
         created = self.env["res.partner"].with_context(
@@ -96,7 +100,8 @@ class TestContactTags(TransactionCase):
         partner._int_link_tags([DEALER_TAG])
         self.assertIn(DEALER_TAG, partner.category_id.mapped("name"))
         self.assertNotIn(RETAIL_TAG, partner.category_id.mapped("name"))
-        self.assertIn(DEALER_TAG, person.category_id.mapped("name"))
+        self.assertIn(EXTRA_DEALER_TAG, person.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, person.category_id.mapped("name"))
         self.assertNotIn(RETAIL_TAG, person.category_id.mapped("name"))
 
         invoiced = self.env["res.partner"].create({"name": "Invoiced Later", "is_company": True})
@@ -112,15 +117,30 @@ class TestContactTags(TransactionCase):
             "parent_id": company.id,
             "type": "contact",
         })
-        self.assertIn(DEALER_TAG, person.category_id.mapped("name"))
-        person.write({"category_id": [Command.link(person._int_category(EXTRA_DEALER_TAG).id)]})
+        address = self.env["res.partner"].create({
+            "name": "Shop Dock",
+            "parent_id": company.id,
+            "type": "delivery",
+        })
         self.assertIn(EXTRA_DEALER_TAG, person.category_id.mapped("name"))
         self.assertNotIn(DEALER_TAG, person.category_id.mapped("name"))
         self.assertNotIn(RETAIL_TAG, person.category_id.mapped("name"))
+        self.assertNotIn(EXTRA_DEALER_TAG, address.category_id.mapped("name"))
+        self.assertNotIn(DEALER_TAG, address.category_id.mapped("name"))
         self.assertIn(DEALER_TAG, company.category_id.mapped("name"))
+        person.write({"category_id": [Command.unlink(person._int_category(EXTRA_DEALER_TAG).id)]})
+        self.assertIn(EXTRA_DEALER_TAG, person.category_id.mapped("name"))
+        person.write({"category_id": [Command.link(person._int_category(DEALER_TAG).id)]})
+        self.assertNotIn(DEALER_TAG, person.category_id.mapped("name"))
+        self.assertIn(EXTRA_DEALER_TAG, person.category_id.mapped("name"))
+        account = self.env["res.partner"].create({"name": "Solo Dealer"})
+        account._int_link_tags([DEALER_TAG])
+        self.assertIn(DEALER_TAG, account.category_id.mapped("name"))
+        self.assertNotIn(EXTRA_DEALER_TAG, account.category_id.mapped("name"))
         Partner = self.env["res.partner"]
         self.assertIn(company, Partner.search(Partner._int_wholesale_customer_domain()))
         self.assertNotIn(person, Partner.search(Partner._int_wholesale_customer_domain()))
+        self.assertIn(account, Partner.search(Partner._int_wholesale_customer_domain()))
         person.sudo().write({"customer_rank": 3})
         self.assertNotIn(person, Partner.search(Partner._int_retail_customer_domain()))
 

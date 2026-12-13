@@ -28,4 +28,6 @@ class TestLeadCustomerTag(TransactionCase):
         partner = lead._create_customer(with_parent=dealer)
         self.assertEqual(partner.commercial_partner_id, dealer)
         self.assertNotIn("Retail", dealer.category_id.mapped("name"))
-        self.assertIn("RVSB Dealer", partner.category_id.mapped("name"))
+        self.assertIn("RVSB Dealer", dealer.category_id.mapped("name"))
+        self.assertIn("RVSB Dealer - Additional Contact", partner.category_id.mapped("name"))
+        self.assertNotIn("RVSB Dealer", partner.category_id.mapped("name"))

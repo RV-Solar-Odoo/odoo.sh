@@ -104,11 +104,55 @@ class ResPartner(models.Model):
                     })
             commercial._int_copy_role_tags_down()
 
+    def _int_dealer_people(self, commercial):
+        """People at this company. Invoice and delivery addresses are not people."""
+        return self.env["res.partner"].sudo().with_context(active_test=False).search([
+            ("id", "child_of", commercial.id),
+            ("id", "!=", commercial.id),
+            ("is_company", "=", False),
+            ("type", "not in", ADDRESS_TYPES),
+        ])
+
+    def _int_mark_people_extra(self, people):
+        """These people are additional dealer contacts, not dealers and not retail."""
+        people = people.sudo()
+        if not people:
+            return
+        extra = self._int_category(EXTRA_DEALER_TAG)
+        for person in people:
+            commands = []
+            if extra not in person.category_id:
+                commands.append(Command.link(extra.id))
+            drop = person.category_id.filtered(
+                lambda category: category.name in (RETAIL_TAG, DEALER_TAG)
+            )
+            commands.extend(Command.unlink(category.id) for category in drop)
+            if commands:
+                person.with_context(int_skip_tag_rank=True).write({
+                    "category_id": commands,
+                })
+
+    def _int_mark_dealer_people_as_extra(self):
+        """People under an RVSB Dealer take the additional-contact tag."""
+        partners = self.sudo()
+        if not partners:
+            partners = self.env["res.partner"].sudo().search([
+                ("category_id.name", "=", DEALER_TAG),
+            ]).commercial_partner_id
+        partners._int_copy_role_tags_down()
+
     def _int_copy_role_tags_down(self):
-        """People at a company keep the company's Retail, Vendor, Dealer, or Employee tag."""
+        """People at a retail or vendor company keep that tag.
+
+        People at an RVSB Dealer are additional contacts. The company keeps
+        RVSB Dealer, so the account stays on wholesale orders. The people do not.
+        """
         for partner in self.sudo():
             commercial = partner.commercial_partner_id
             if not commercial:
+                continue
+            if DEALER_TAG in commercial.category_id.mapped("name"):
+                self._int_mark_people_extra(self._int_dealer_people(commercial))
                 continue
             targets = partner.child_ids if partner == commercial else partner
             targets = targets.filtered(
