@@ -54,6 +54,8 @@ class ResPartner(models.Model):
         return self._int_is_terms(commercial.property_payment_term_id)
 
     def _int_has_overdue_invoice(self, company):
+        """A past-due invoice, or an unpaid late fee (SPEC decision 79), stops ordering on
+        account. Paying it (by card in My Portal, or a payment staff record) opens it again."""
         self.ensure_one()
         commercial = self.commercial_partner_id
         return bool(self.env["account.move"].sudo().search_count([
@@ -62,7 +64,9 @@ class ResPartner(models.Model):
             ("move_type", "=", "out_invoice"),
             ("state", "=", "posted"),
             ("payment_state", "in", ("not_paid", "partial")),
+            "|",
             ("invoice_date_due", "<", fields.Date.context_today(self)),
+            ("int_is_late_fee", "=", True),
         ], limit=1))
 
     def _int_terms_status(self, company, amount, show_figures=False):
@@ -104,8 +108,8 @@ class ResPartner(models.Model):
             return result
         if self._int_has_overdue_invoice(company):
             result["reason"] = self.env._(
-                "Your account has an overdue invoice. Please pay by card to complete your order. "
-                "Once it's paid under Invoices, you can order on terms again."
+                "Your account has a past-due balance. Please pay by card to complete your order. "
+                "Once it's paid under Invoices, you can order on account again."
             )
             return result
         used = max(commercial.credit, 0.0) + max(commercial.credit_to_invoice or 0.0, 0.0)

@@ -1,0 +1,275 @@
+import logging
+
+from dateutil.relativedelta import relativedelta
+
+from odoo import Command, api, fields, models
+from odoo.tools import format_amount, format_date
+
+from .account_move import INT_PAID_STATES, INT_PAYABLE_TYPES
+from .followup import INT_NET_10TH_XMLID
+
+_logger = logging.getLogger(__name__)
+
+# Net 10th late fee and due-date reminder (SPEC decision 79).
+# Invoices are due on the 10th. The reminder goes out on the 7th; on the 11th each Net 10th
+# customer with a past-due balance gets one late-fee invoice for a percent of it.
+INT_REMINDER_DAY = 7
+INT_DUE_DAY = 10
+INT_LATE_FEE_DAY = 11
+# The daily check catches up for a few days if the server missed the exact day.
+INT_CATCH_UP_DAYS = 4
+INT_LATE_FEE_MINIMUM = 1.0
+
+
+class ResCompany(models.Model):
+    _inherit = "res.company"
+
+    int_late_fee_active = fields.Boolean(
+        string="Net 10th Late Fees",
+        help="Email Net 10th customers on the 7th that payment is due on the 10th, and post "
+             "a late-fee invoice on the 11th for any balance still past due.",
+    )
+    int_late_fee_percent = fields.Float(string="Late Fee (%)", default=1.5, digits=(16, 2))
+    int_late_fee_last_run = fields.Date(readonly=True, copy=False)
+    int_due_reminder_last_run = fields.Date(readonly=True, copy=False)
+
+    def write(self, vals):
+        # Turning it on starts with the next 7th and 11th, so it never charges for a month
+        # that is already under way. Use the Settings buttons to run it by hand.
+        if vals.get("int_late_fee_active"):
+            turning_on = self.filtered(lambda company: not company.int_late_fee_active)
+        else:
+            turning_on = self.browse()
+        result = super().write(vals)
+        if turning_on:
+            today = fields.Date.context_today(self)
+            turning_on.sudo().write({"int_late_fee_last_run": today, "int_due_reminder_last_run": today})
+        return result
+
+    @api.model
+    def _int_cron_late_fees(self):
+        """Daily: the due-date reminder from the 7th, late fees from the 11th, once a month each."""
+        today = fields.Date.context_today(self)
+        for company in self.sudo().search([("int_late_fee_active", "=", True)]):
+            company = company.with_company(company)
+            reminder_day = today.replace(day=INT_REMINDER_DAY)
+            if (
+                INT_REMINDER_DAY <= today.day < INT_DUE_DAY
+                and not (company.int_due_reminder_last_run and company.int_due_reminder_last_run >= reminder_day)
+            ):
+                company._int_send_due_reminders(today)
+                company.int_due_reminder_last_run = today
+            fee_day = today.replace(day=INT_LATE_FEE_DAY)
+            if (
+                INT_LATE_FEE_DAY <= today.day < INT_LATE_FEE_DAY + INT_CATCH_UP_DAYS
+                and not (company.int_late_fee_last_run and company.int_late_fee_last_run >= fee_day)
+            ):
+                company._int_post_late_fees(today)
+                company.int_late_fee_last_run = today
+
+    def _int_net_10th_partners(self, partners):
+        self.ensure_one()
+        term = self.env.ref(INT_NET_10TH_XMLID, raise_if_not_found=False)
+        if not term:
+            return partners.browse()
+        return partners.filtered(
+            lambda partner: partner.with_company(self).property_payment_term_id == term
+        )
+
+    def _int_open_invoice_domain(self):
+        self.ensure_one()
+        return [
+            ("company_id", "=", self.id),
+            ("move_type", "in", INT_PAYABLE_TYPES),
+            ("state", "=", "posted"),
+            ("payment_state", "not in", INT_PAID_STATES),
+            ("amount_residual", ">", 0),
+        ]
+
+    # ------------------------------------------------------------------ the 7th
+
+    def _int_send_due_reminders(self, today):
+        """Email each Net 10th customer with a balance due by the coming 10th. Returns the count."""
+        self.ensure_one()
+        company = self.sudo().with_company(self)
+        due_by = company.env["res.partner"]._int_due_reminder_date(today)
+        groups = company.env["account.move"]._read_group(
+            company._int_open_invoice_domain() + [("invoice_date_due", "<=", due_by)],
+            ["commercial_partner_id"],
+        )
+        customers = company._int_net_10th_partners(
+            company.env["res.partner"].union(*(partner for (partner,) in groups))
+        )
+        template = company.env.ref("int_account_customizations.mail_template_due_reminder")
+        sent = 0
+        for customer in customers:
+            recipient = customer.browse(customer.address_get(["invoice"])["invoice"])
+            if not recipient.email:
+                recipient = customer
+            if not recipient.email:
+                customer.message_post(
+                    body=self.env._("No payment reminder sent: this customer has no email address."),
+                    subtype_xmlid="mail.mt_note",
+                )
+                continue
+            template.with_company(company).send_mail(recipient.id)
+            customer.message_post(
+                body=self.env._("Payment reminder emailed to %(email)s: payment due %(date)s.",
+                                email=recipient.email, date=format_date(self.env, due_by)),
+                subtype_xmlid="mail.mt_note",
+            )
+            sent += 1
+        return sent
+
+    # ------------------------------------------------------------------ the 11th
+
+    def _int_post_late_fees(self, today):
+        """One posted late-fee invoice per Net 10th customer (and currency) for the balance past
+        due on ``today``. Late fees themselves aren't charged again. Skips a customer already
+        charged this month. Returns the new invoices."""
+        self.ensure_one()
+        company = self.sudo().with_company(self)
+        Move = company.env["account.move"]
+        product = company.env.ref("int_account_customizations.product_late_fee", raise_if_not_found=False)
+        immediate = company.env.ref("account.account_payment_term_immediate", raise_if_not_found=False)
+        month = today.replace(day=1)
+        percent = company.int_late_fee_percent or 0.0
+        if percent <= 0 or not product:
+            return Move
+        groups = Move._read_group(
+            company._int_open_invoice_domain() + [
+                ("invoice_date_due", "<", today),
+                ("int_is_late_fee", "=", False),
+            ],
+            ["commercial_partner_id", "currency_id"],
+            ["id:recordset"],
+        )
+        on_net_10th = company._int_net_10th_partners(
+            company.env["res.partner"].union(*(partner for partner, _currency, _moves in groups))
+        )
+        fees = Move
+        for partner, currency, invoices in groups:
+            if partner not in on_net_10th:
+                continue
+            if Move.search_count([
+                ("company_id", "=", company.id),
+                ("commercial_partner_id", "=", partner.id),
+                ("currency_id", "=", currency.id),
+                ("int_is_late_fee", "=", True),
+                ("int_late_fee_month", "=", month),
+                ("state", "!=", "cancel"),
+            ], limit=1):
+                continue
+            balance = sum(invoices.mapped("amount_residual"))
+            amount = currency.round(balance * percent / 100.0)
+            if currency.compare_amounts(amount, INT_LATE_FEE_MINIMUM) < 0:
+                continue
+            invoices = invoices.sorted(lambda move: (move.invoice_date_due, move.id))
+            label = self.env._(
+                "Late fee: %(percent)s of %(balance)s past due on %(date)s",
+                percent=company._int_late_fee_rate_label(),
+                balance=format_amount(self.env, balance, currency),
+                date=format_date(self.env, today),
+            )
+            try:
+                with self.env.cr.savepoint():
+                    fee = Move.create({
+                        "move_type": "out_invoice",
+                        "company_id": company.id,
+                        "partner_id": partner.id,
+                        "currency_id": currency.id,
+                        "invoice_date": today,
+                        "invoice_date_due": today,
+                        "invoice_payment_term_id": immediate.id if immediate else False,
+                        "invoice_origin": ", ".join(invoices.mapped("name"))[:250],
+                        "narration": self.env._("Past-due invoices: %(names)s", names=", ".join(invoices.mapped("name"))),
+                        "int_is_late_fee": True,
+                        "int_late_fee_month": month,
+                        "invoice_line_ids": [Command.create({
+                            "product_id": product.id,
+                            "name": label,
+                            "quantity": 1,
+                            "price_unit": amount,
+                            "tax_ids": [Command.clear()],
+                        })],
+                    })
+                    fee.action_post()
+            except Exception:
+                _logger.exception("Late fee for partner %s on company %s failed", partner.id, company.id)
+                continue
+            fees |= fee
+        return fees
+
+    def _int_late_fee_rate_label(self):
+        self.ensure_one()
+        percent = self.int_late_fee_percent or 0.0
+        return ("%.2f" % percent).rstrip("0").rstrip(".") + "%"
+
+
+class ResConfigSettings(models.TransientModel):
+    _inherit = "res.config.settings"
+
+    int_late_fee_active = fields.Boolean(related="company_id.int_late_fee_active", readonly=False)
+    int_late_fee_percent = fields.Float(related="company_id.int_late_fee_percent", readonly=False)
+
+    def _int_notify(self, message):
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {"message": message, "type": "success", "sticky": False},
+        }
+
+    def action_int_send_due_reminders_now(self):
+        """Testing: send the 7th's reminder today, for this company."""
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        sent = self.company_id._int_send_due_reminders(today)
+        return self._int_notify(self.env._("Payment reminders sent: %(count)s.", count=sent))
+
+    def action_int_post_late_fees_now(self):
+        """Testing: post the 11th's late fees today, for the balance past due today. A customer
+        already charged this month is skipped; cancel that late fee to charge again."""
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        fees = self.company_id._int_post_late_fees(today)
+        return self._int_notify(self.env._("Late-fee invoices posted: %(count)s.", count=len(fees)))
+
+
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    int_is_late_fee = fields.Boolean(string="Late Fee", readonly=True, copy=False, index=True)
+    int_late_fee_month = fields.Date(readonly=True, copy=False)
+
+
+class ResPartner(models.Model):
+    _inherit = "res.partner"
+
+    @api.model
+    def _int_due_reminder_date(self, today=None):
+        """The coming 10th: this month's, or next month's once the 10th has passed."""
+        today = today or fields.Date.context_today(self)
+        due = today.replace(day=INT_DUE_DAY)
+        if today > due:
+            due += relativedelta(months=1)
+        return due
+
+    def _int_due_reminder_invoices(self):
+        """Open invoices due by the coming 10th (including past-due ones), oldest first."""
+        self.ensure_one()
+        company = self.env.company
+        return self.env["account.move"].sudo().search(
+            company._int_open_invoice_domain() + [
+                ("commercial_partner_id", "=", self.commercial_partner_id.id),
+                ("invoice_date_due", "<=", self._int_due_reminder_date()),
+            ],
+            order="invoice_date_due, id",
+        )
+
+    def _int_late_fee_rate_label(self):
+        return self.env.company._int_late_fee_rate_label()
+
+    def _int_followup_on_account(self):
+        """True when the customer can order on account (payment terms other than Immediate)."""
+        self.ensure_one()
+        return self._int_on_terms(self.env.company)

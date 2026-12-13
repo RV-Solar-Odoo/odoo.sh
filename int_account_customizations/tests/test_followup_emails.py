@@ -67,8 +67,8 @@ class TestFollowupEmails(InvoiceMixin, TransactionCase):
         self.assertFalse(self.other._int_followup_on_net_10th())
         reminder, _subject = self._render("mail_template_followup_reminder", self.dealer)
         final, _subject = self._render("mail_template_followup_final", self.dealer)
-        self.assertIn("1.5% interest is applied on the 1st of each month", reminder)
-        self.assertIn("1.5% interest will be applied", final)
+        self.assertIn("1.5% late fee is charged on the 11th of each month", reminder)
+        self.assertIn("1.5% late fee will be charged", final)
         for xmlid in TEMPLATES:
             body, _subject = self._render(xmlid, self.other)
             self.assertNotIn("1.5%", body, xmlid)

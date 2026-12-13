@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Net 10th late fee (SPEC decision 79). Set its Income Account in Accounting if late
+         fees should post somewhere other than the category's default income account. -->
+    <record id="product_late_fee" model="product.product" forcecreate="True">
+        <field name="name">Late Fee</field>
+        <field name="type">service</field>
+        <field name="sale_ok" eval="False"/>
+        <field name="purchase_ok" eval="False"/>
+        <field name="list_price">0</field>
+        <field name="default_code">LATE-FEE</field>
+        <field name="taxes_id" eval="[Command.clear()]"/>
+        <field name="supplier_taxes_id" eval="[Command.clear()]"/>
+    </record>
+
+    <!-- Daily, but it acts once a month: the reminder from the 7th, late fees from the 11th,
+         only for companies with Net 10th Late Fees turned on in Settings. -->
+    <record id="ir_cron_late_fees" model="ir.cron">
+        <field name="name">Net 10th: payment reminder (7th) and late fees (11th)</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="code">model._int_cron_late_fees()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

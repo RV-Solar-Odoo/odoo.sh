@@ -4,7 +4,8 @@
          Follow-up Levels → Email Template:
            0 days  Payment Due           +1 days  Past Due
            +6, +11 Past Due Reminder     +18 days Final Notice
-         The interest sentences show only for customers on Net 10th. Kept in code: edits made
+         The late-fee sentences show only for customers on Net 10th; the account-credit sentence
+         only for customers on terms. Kept in code: edits made
          in Odoo are replaced on the next module update. -->
 
     <!-- 0 days: due today -->
@@ -83,6 +84,9 @@
         We haven't received payment for the invoices below, and they are now past due.
         Please pay at your earliest convenience.
     </p>
+    <p t-if="object._int_followup_on_account()" style="margin: 12px 0 0 0;">
+        While your account has a past-due balance, orders can't be placed on account credit. Once it's paid, you can order on account again.
+    </p>
     <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
     <t t-if="int_invoices">
         <p style="margin: 16px 0 8px 0; font-size: 16px;">
@@ -146,7 +150,10 @@
         This is a reminder that the balance below is still past due.
     </p>
     <p t-if="object._int_followup_on_net_10th()" style="margin: 12px 0 0 0;">
-        Under your Net 10th terms, 1.5% interest is applied on the 1st of each month to any outstanding balance.
+        Under your Net 10th terms, a <t t-out="object._int_late_fee_rate_label()"/> late fee is charged on the 11th of each month on any balance still past due.
+    </p>
+    <p t-if="object._int_followup_on_account()" style="margin: 12px 0 0 0;">
+        While your account has a past-due balance, orders can't be placed on account credit. Once it's paid, you can order on account again.
     </p>
     <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
     <t t-if="int_invoices">
@@ -212,12 +219,87 @@
         to this email if there's a problem with any of these invoices.
     </p>
     <p t-if="object._int_followup_on_net_10th()" style="margin: 12px 0 0 0;">
-        If the balance isn't paid by the 1st, 1.5% interest will be applied to it on the 1st.
+        If the balance is still unpaid on the 11th, a <t t-out="object._int_late_fee_rate_label()"/> late fee will be charged on it.
+    </p>
+    <p t-if="object._int_followup_on_account()" style="margin: 12px 0 0 0;">
+        While your account has a past-due balance, orders can't be placed on account credit. Once it's paid, you can order on account again.
     </p>
     <t t-set="int_invoices" t-value="object._int_followup_invoices()"/>
     <t t-if="int_invoices">
         <p style="margin: 16px 0 8px 0; font-size: 16px;">
             Total past due: <strong t-out="object._int_followup_total(int_invoices)"/>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date_due)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay Now</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal. You can also open an invoice above and pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard this email.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
+</div>
+        </field>
+    </record>
+
+    <!-- The 7th: Net 10th customers, sent by the daily late-fee check (SPEC decision 79). -->
+    <record id="mail_template_due_reminder" model="mail.template">
+        <field name="name">Payment Reminder: Due on the 10th (Net 10th)</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="subject">{{ object.env.company.name }}: payment due {{ format_date(object._int_due_reminder_date()) }}</field>
+        <field name="partner_to">{{ object.id }}</field>
+        <field name="email_from">{{ object.env.company.email_formatted or user.email_formatted }}</field>
+        <field name="lang">{{ object.lang }}</field>
+        <field name="email_layout_xmlid">mail.mail_notification_light</field>
+        <field name="description">Sent automatically on the 7th to Net 10th customers (Settings → Invoicing → Net 10th Late Fees); not a follow-up level</field>
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0; font-size: 14px;">
+    <p style="margin: 0 0 12px 0;">Hello <t t-out="object._int_followup_greeting()"/>,</p>
+    <p style="margin: 0;">
+        This is a friendly reminder that payment on your account is due on
+        <strong t-out="format_date(object._int_due_reminder_date())"/>.
+    </p>
+    <p style="margin: 12px 0 0 0;">
+        Any balance still unpaid after the 10th is charged a <t t-out="object._int_late_fee_rate_label()"/> late fee on the 11th:
+        one charge on your total past-due balance, not one per invoice.
+    </p>
+    <p style="margin: 12px 0 0 0;">
+        Also, from the 11th, orders can't be placed on your account credit while a past-due balance
+        or a late fee is unpaid. As soon as it's paid, you can order on account again.
+    </p>
+    <t t-set="int_invoices" t-value="object._int_due_reminder_invoices()"/>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Total due by the 10th: <strong t-out="object._int_followup_total(int_invoices)"/>
         </p>
         <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>

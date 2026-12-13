@@ -23,6 +23,8 @@ Sales tax threshold emails, the credit card on My Portal, dealer payment terms, 
 - Pay Selected uses Odoo's multi-invoice transaction (the same one as its own Pay Overdue page) instead of custom reconciliation. The amount is always the sum of the balances, recomputed on the server.
 - An order over the available credit is paid by card. A temporary override is parked until after go-live (SPEC Section 11).
 
+- Net 10th late fee and due-date reminder (SPEC decision 79): Net 10th only (matched by XML ID); one late-fee invoice per customer per month for the balance past due, never charging a late fee again, nothing under $1, credit notes not subtracted. The fee is due right away, so an unpaid fee keeps ordering on account closed. Turning the setting on records today as the last run, so it can't charge for a month already under way; the Settings buttons run it by hand for testing.
+
 ## Payment reminder emails (manual setup)
 
 Templates: Payment Reminder: Payment Due / Past Due / Past Due Reminder / Final Notice
@@ -38,3 +40,12 @@ Templates: Payment Reminder: Payment Due / Past Due / Past Due Reminder / Final 
 
 Tick Email and Automatic on each. Templates are kept in code: edits made in Odoo are replaced
 on the next module update, so change `data/followup_mail_templates.xml` instead.
+
+## Net 10th late fees (SPEC decision 79)
+
+Settings → Invoicing → **Net 10th Late Fees** (per company), with the percent (1.5).
+Scheduled action "Net 10th: payment reminder (7th) and late fees (11th)" runs daily and acts
+once a month each. Template: Payment Reminder: Due on the 10th (Net 10th), sent by that action
+(not a follow-up level). Late-fee invoices use the **Late Fee** product (LATE-FEE): set its
+Income Account if late fees should post to their own account. For testing, Settings has
+**Send Payment Reminders Now** and **Post Late Fees Now**.
