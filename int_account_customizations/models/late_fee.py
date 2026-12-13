@@ -124,10 +124,12 @@ class ResCompany(models.Model):
 
     # ------------------------------------------------------------------ the 11th
 
-    def _int_post_late_fees(self, today):
+    def _int_post_late_fees(self, today, report=None):
         """One posted late-fee invoice per Net 10th customer (and currency) for the balance past
         due on ``today``. Late fees themselves aren't charged again. Skips a customer already
-        charged this month. Returns the new invoices."""
+        charged this month. Returns the new invoices. ``report``, a list, collects why a
+        customer with a past-due balance wasn't charged (for the Settings button)."""
+        report = [] if report is None else report
         self.ensure_one()
         company = self.sudo().with_company(self)
         Move = company.env["account.move"]
@@ -136,6 +138,7 @@ class ResCompany(models.Model):
         month = today.replace(day=1)
         percent = company.int_late_fee_percent or 0.0
         if percent <= 0:
+            report.append(self.env._("The late fee percent is 0 for %(company)s.", company=company.name))
             return Move
         groups = Move._read_group(
             company._int_open_invoice_domain() + [
@@ -151,6 +154,7 @@ class ResCompany(models.Model):
         fees = Move
         for partner, currency, invoices in groups:
             if partner not in on_net_10th:
+                report.append(self.env._("%(name)s: not on Net 10th.", name=partner.name))
                 continue
             if Move.search_count([
                 ("company_id", "=", company.id),
@@ -160,10 +164,12 @@ class ResCompany(models.Model):
                 ("int_late_fee_month", "=", month),
                 ("state", "!=", "cancel"),
             ], limit=1):
+                report.append(self.env._("%(name)s: already charged this month.", name=partner.name))
                 continue
             balance = sum(invoices.mapped("amount_residual"))
             amount = currency.round(balance * percent / 100.0)
             if currency.compare_amounts(amount, INT_LATE_FEE_MINIMUM) < 0:
+                report.append(self.env._("%(name)s: fee under $1.", name=partner.name))
                 continue
             invoices = invoices.sorted(lambda move: (move.invoice_date_due, move.id))
             label = self.env._(
@@ -195,8 +201,10 @@ class ResCompany(models.Model):
                         })],
                     })
                     fee.action_post()
-            except Exception:
+            except Exception as exc:
                 _logger.exception("Late fee for partner %s on company %s failed", partner.id, company.id)
+                report.append(self.env._("%(name)s: couldn't post the late fee (%(error)s).",
+                                         name=partner.name, error=str(exc)[:200]))
                 continue
             fees |= fee
         return fees
@@ -240,11 +248,11 @@ class ResConfigSettings(models.TransientModel):
     int_late_fee_active = fields.Boolean(related="company_id.int_late_fee_active", readonly=False)
     int_late_fee_percent = fields.Float(related="company_id.int_late_fee_percent", readonly=False)
 
-    def _int_notify(self, message):
+    def _int_notify(self, message, sticky=False):
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
-            "params": {"message": message, "type": "success", "sticky": False},
+            "params": {"message": message, "type": "warning" if sticky else "success", "sticky": sticky},
         }
 
     def action_int_send_due_reminders_now(self):
@@ -259,8 +267,12 @@ class ResConfigSettings(models.TransientModel):
         already charged this month is skipped; cancel that late fee to charge again."""
         self.ensure_one()
         today = fields.Date.context_today(self)
-        fees = self.company_id._int_post_late_fees(today)
-        return self._int_notify(self.env._("Late-fee invoices posted: %(count)s.", count=len(fees)))
+        report = []
+        fees = self.company_id._int_post_late_fees(today, report)
+        message = self.env._("Late-fee invoices posted: %(count)s.", count=len(fees))
+        if report:
+            message += " " + self.env._("Not charged:") + " " + " ".join(report[:10])
+        return self._int_notify(message, sticky=bool(report))
 
 
 class AccountMove(models.Model):
