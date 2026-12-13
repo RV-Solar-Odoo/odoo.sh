@@ -19,6 +19,7 @@ INT_LATE_FEE_DAY = 11
 # The daily check catches up for a few days if the server missed the exact day.
 INT_CATCH_UP_DAYS = 4
 INT_LATE_FEE_MINIMUM = 1.0
+INT_LATE_FEE_PRODUCT_XMLID = "int_account_customizations.product_late_fee"
 
 
 class ResCompany(models.Model):
@@ -130,11 +131,11 @@ class ResCompany(models.Model):
         self.ensure_one()
         company = self.sudo().with_company(self)
         Move = company.env["account.move"]
-        product = company.env.ref("int_account_customizations.product_late_fee", raise_if_not_found=False)
+        product = company._int_late_fee_product()
         immediate = company.env.ref("account.account_payment_term_immediate", raise_if_not_found=False)
         month = today.replace(day=1)
         percent = company.int_late_fee_percent or 0.0
-        if percent <= 0 or not product:
+        if percent <= 0:
             return Move
         groups = Move._read_group(
             company._int_open_invoice_domain() + [
@@ -199,6 +200,33 @@ class ResCompany(models.Model):
                 continue
             fees |= fee
         return fees
+
+    @api.model
+    def _int_late_fee_product(self):
+        """The Late Fee product, created the first time it's needed. Not in a data file:
+        while this module loads, apps it doesn't depend on (eCommerce adds a required field
+        to products) may not be loaded yet, and creating a product there fails.
+        Set its Income Account if late fees should post to their own account."""
+        product = self.env.ref(INT_LATE_FEE_PRODUCT_XMLID, raise_if_not_found=False)
+        if product:
+            return product.sudo()
+        product = self.env["product.product"].sudo().create({
+            "name": "Late Fee",
+            "type": "service",
+            "sale_ok": False,
+            "purchase_ok": False,
+            "list_price": 0.0,
+            "default_code": "LATE-FEE",
+            "company_id": False,
+            "taxes_id": [Command.clear()],
+            "supplier_taxes_id": [Command.clear()],
+        })
+        module, name = INT_LATE_FEE_PRODUCT_XMLID.split(".")
+        self.env["ir.model.data"].sudo().create({
+            "module": module, "name": name, "model": "product.product",
+            "res_id": product.id, "noupdate": True,
+        })
+        return product
 
     def _int_late_fee_rate_label(self):
         self.ensure_one()

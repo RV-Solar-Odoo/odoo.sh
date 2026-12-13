@@ -60,7 +60,7 @@ class TestLateFees(InvoiceMixin, TransactionCase):
         self.assertEqual(fees.state, "posted")
         self.assertAlmostEqual(fees.amount_total, 6.0)  # 1.5% of 300 + 100; January isn't due yet
         self.assertFalse(fees.invoice_line_ids.tax_ids)
-        self.assertEqual(fees.invoice_line_ids.product_id, self.env.ref("int_account_customizations.product_late_fee"))
+        self.assertEqual(fees.invoice_line_ids.product_id, self.env["res.company"]._int_late_fee_product())
         self.assertEqual(fees.invoice_date_due, FEE_DAY, "Due right away")
         self.assertEqual(fees.int_late_fee_month, date(2026, 12, 1))
         self.assertIn("1.5%", fees.invoice_line_ids.name)
