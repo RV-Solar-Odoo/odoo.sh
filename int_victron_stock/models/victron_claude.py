@@ -9,6 +9,8 @@ import json
 import re
 from datetime import date, datetime
 
+from .victron_receipt import VictronReceiptError, _aggregate_packing_lines
+
 MODEL = "claude-haiku-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2026-10-21"
@@ -21,8 +23,14 @@ ORDER_INSTRUCTION = (
     "payment terms, delivery terms, the buyer's reference, and one line per product. "
     "sku is the article or part number. qty is the quantity. price is the unit price. "
     "amount is the line total. Use plain numbers: 1.960,00 means 1960 and a unit price of 13,000 means 13. "
+    "nbr is the line number printed on that line. "
     "name is the product description, without the country of origin or the customs code. "
+    "planned_date is the date in that line's Planned for column, or an empty string when the line has none. "
+    "Write every date as YYYY-MM-DD. Dates like 12/15/26 on a proforma are month/day/year. "
     "Include an order fee or order cost as the last line with sku ORDER, qty 1, and that fee as price and amount. "
+    "printed_total is the total amount to be paid printed at the end of the document, including the order fee. "
+    "It is not a page subtotal such as Transport, and not the customs value. "
+    "Return every line on every page. "
     "Do not invent lines. Do not include bank details, tax, or the grand total as a product."
 )
 
@@ -30,16 +38,18 @@ PACKING_INSTRUCTION = (
     "Read this Victron packing list. Return the order number and the shipment number "
     "from the reference (8829674/26098528 means order 8829674 and shipment 26098528), "
     "who it shipped with, and one line per part number. "
+    "When a part number is printed on several rows, add the rows together into one line. "
     "qty is how many units shipped, not a weight. "
     "serials are the serial numbers printed on that product, or an empty list. "
     "A product with only a quantity, such as a cable, still gets its quantity and no serials. "
+    "printed_total is the total quantity printed under the quantity column, or 0 when none is printed. "
     "Do not invent serials. Do not turn a pallet number, a weight, or the printed total into a product."
 )
 
 _LINE = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["nbr", "sku", "name", "qty", "price", "amount"],
+    "required": ["nbr", "sku", "name", "qty", "price", "amount", "planned_date"],
     "properties": {
         "nbr": {"type": "integer"},
         "sku": {"type": "string"},
@@ -47,15 +57,20 @@ _LINE = {
         "qty": {"type": "number"},
         "price": {"type": "number"},
         "amount": {"type": "number"},
+        "planned_date": {"type": "string"},
     },
 }
 
 ORDER_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["order_number", "invoice_number", "order_date", "payment_terms", "ship_terms", "your_order", "lines"],
+    "required": [
+        "order_number", "invoice_number", "order_date", "payment_terms",
+        "ship_terms", "your_order", "printed_total", "lines",
+    ],
     "properties": {
         "order_number": {"type": "string"},
+        "printed_total": {"type": "number"},
         "invoice_number": {"type": "string"},
         "order_date": {"type": "string"},
         "payment_terms": {"type": "string"},
@@ -68,9 +83,10 @@ ORDER_SCHEMA = {
 PACKING_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["order_number", "shipment_number", "shipped_via", "lines"],
+    "required": ["order_number", "shipment_number", "shipped_via", "printed_total", "lines"],
     "properties": {
         "order_number": {"type": "string"},
+        "printed_total": {"type": "number"},
         "shipment_number": {"type": "string"},
         "shipped_via": {"type": "string"},
         "lines": {
@@ -159,6 +175,8 @@ def order_from_payload(payload):
             continue
         if amount is None:
             amount = round(qty * price, 2)
+        if abs(round(qty * price, 2) - amount) > 0.011:
+            raise VictronReadError("line %s does not add up" % sku)
         name = str(item.get("name") or sku).strip()[:240]
         if sku == "ORDER" and name.lower() in {"order", "sku"}:
             name = "Ordercosts"
@@ -169,21 +187,23 @@ def order_from_payload(payload):
             "qty": qty,
             "price": float(price),
             "amount": float(amount),
+            "planned": _date(item.get("planned_date")),
         })
         if len(lines) >= 500:
             break
     if not lines:
         raise VictronReadError("no lines")
-    for index, line in enumerate(lines, start=1):
-        if line["nbr"] <= 0:
-            line["nbr"] = index
+    _check_line_numbers(lines)
     order_date = _date(data.get("order_date")) or date.today()
     for line in lines:
-        line["date"] = order_date
+        line["date"] = line.pop("planned") or order_date
     order_number = _digits(data.get("order_number"))
     if not order_number:
         raise VictronReadError("no order number")
     total = round(sum(line["amount"] for line in lines), 2)
+    printed = _number(data.get("printed_total"))
+    if printed and abs(printed - total) > 0.005:
+        raise VictronReadError("lines add up to %s, printed total is %s" % (total, printed))
     document = "invoice" if str(data.get("invoice_number") or "").strip() else "proforma"
     return {
         "order_number": order_number,
@@ -202,13 +222,12 @@ def order_from_payload(payload):
 def packing_from_payload(payload):
     data = _json_object(payload)
     lines = []
-    seen = set()
     for item in data.get("lines") or []:
         if not isinstance(item, dict):
             continue
         sku = _sku(item.get("sku"))
         qty = _number(item.get("qty"))
-        if not sku or qty is None or sku in seen:
+        if not sku or qty is None or qty <= 0:
             continue
         serials = []
         for serial in item.get("serials") or []:
@@ -222,11 +241,21 @@ def packing_from_payload(payload):
             "pallet": str(item.get("pallet") or "").strip()[:40],
             "serials": serials,
         })
-        seen.add(sku)
         if len(lines) >= 500:
             break
     if not lines:
         raise VictronReadError("no lines")
+    try:
+        lines = _aggregate_packing_lines(lines)
+    except VictronReceiptError as exc:
+        raise VictronReadError(str(exc)) from exc
+    for line in lines:
+        if len(line["serials"]) > line["qty"]:
+            raise VictronReadError("%s has more serials than units" % line["sku"])
+    units = sum(line["qty"] for line in lines)
+    printed = _number(data.get("printed_total"))
+    if printed and abs(printed - units) > 0.001:
+        raise VictronReadError("units add up to %s, printed total is %s" % (units, printed))
     order_number = _digits(data.get("order_number"))
     if not order_number:
         raise VictronReadError("no order number")
@@ -250,7 +279,7 @@ def packing_from_payload(payload):
         "order_number": order_number,
         "shipment_number": _digits(data.get("shipment_number")),
         "shipped_via": str(data.get("shipped_via") or "").strip()[:80],
-        "total": float(sum(line["qty"] for line in lines)),
+        "total": float(units),
         "lines": lines,
         "serials": {"lines": serial_rows, "by_sku": by_sku},
     }
@@ -310,6 +339,23 @@ def _json_object(payload):
     return data
 
 
+def _check_line_numbers(lines):
+    """Product lines are numbered 1..n with none missing. The order fee goes last."""
+    products = [line for line in lines if line["sku"] != "ORDER"]
+    numbers = sorted(line["nbr"] for line in products)
+    if any(number <= 0 for number in numbers):
+        for index, line in enumerate(products, start=1):
+            line["nbr"] = index
+    elif numbers != list(range(1, len(products) + 1)):
+        raise VictronReadError("a line number is missing")
+    lines.sort(key=lambda line: (line["sku"] == "ORDER", line["nbr"]))
+    last = max((line["nbr"] for line in products), default=0)
+    for line in lines:
+        if line["sku"] == "ORDER" and line["nbr"] <= last:
+            last += 1
+            line["nbr"] = last
+
+
 def _sku(value):
     text = re.sub(r"\s+", "", str(value or "").upper())
     text = re.sub(r"[^A-Z0-9]", "", text)
@@ -352,8 +398,8 @@ def _date(value):
         return None
     for pattern, fmt in (
         (r"(\d{4}-\d{2}-\d{2})", "%Y-%m-%d"),
-        (r"(\d{2}/\d{2}/\d{4})", "%m/%d/%Y"),
-        (r"(\d{2}/\d{2}/\d{2})", "%m/%d/%y"),
+        (r"(?<!\d)(\d{1,2}/\d{1,2}/\d{4})(?!\d)", "%m/%d/%Y"),
+        (r"(?<!\d)(\d{1,2}/\d{1,2}/\d{2})(?!\d)", "%m/%d/%y"),
     ):
         found = re.search(pattern, text)
         if not found:

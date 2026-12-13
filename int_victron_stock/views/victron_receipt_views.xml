@@ -20,6 +20,9 @@
                     <field name="shipment_number"/>
                     <field name="missing_count" invisible="1"/>
                 </group>
+                <div class="alert alert-warning" role="alert" invisible="not received_note">
+                    <field name="received_note" nolabel="1"/>
+                </div>
                 <div class="alert alert-warning" role="alert" invisible="not missing_count">
                     Lines in red are not on this receipt. Change the part number to the one on the purchase order, or choose the product under Receive as. Otherwise they are listed and not received.
                 </div>

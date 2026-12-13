@@ -4,6 +4,10 @@ from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
+import base64
+import json
+
+from odoo.addons.int_victron_stock.models.victron_claude import VictronReadError, packing_from_payload
 from odoo.addons.int_victron_stock.models.victron_receipt import (
     merge_victron_serials,
     parse_victron_packing_list,
@@ -283,3 +287,55 @@ BPP900451100 Cerbo GX Pallet: 56565 20.00 Each 20.00 Each 0.032 8.40
         self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == mk2).quantity, 20.0)
         self.assertEqual(receipt.move_ids.filtered(lambda move: move.product_id == later).quantity, 0.0)
         self.assertIn("BPP900450110", "\n".join(receipt.message_ids.mapped("body")))
+
+    def _claude_packing(self, lines, printed_total=0):
+        return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({
+            "order_number": "8829673",
+            "shipment_number": "26097879",
+            "shipped_via": "FedEx Ground",
+            "printed_total": printed_total,
+            "lines": lines,
+        })}]}
+
+    def test_claude_rows_for_one_part_number_add_up(self):
+        row = {"sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 1, "pallet": ""}
+        parsed = packing_from_payload(self._claude_packing([
+            {"sku": "ASS030530250", "name": "VE.Direct Cable 5m", "qty": 5, "pallet": "", "serials": []},
+            dict(row, serials=["HQ2636C6ZHZ"]),
+            dict(row, serials=["HQ2636FUT26"]),
+        ], printed_total=7))
+        by_sku = {line["sku"]: line for line in parsed["lines"]}
+        self.assertEqual(by_sku["BPP900450130"]["qty"], 2.0)
+        self.assertEqual(by_sku["BPP900450130"]["serials"], ["HQ2636C6ZHZ", "HQ2636FUT26"])
+        self.assertEqual(len(parsed["serials"]["by_sku"]["BPP900450130"]), 2)
+        self.assertEqual(parsed["total"], 7.0)
+        with self.assertRaises(VictronReadError):
+            packing_from_payload(self._claude_packing([dict(row, serials=[])], printed_total=31))
+        with self.assertRaises(VictronReadError):
+            packing_from_payload(self._claude_packing([dict(row, serials=["HQ1", "HQ2"])]))
+
+    def test_a_shipment_already_received_is_flagged(self):
+        cable = self._product("VE.Direct Cable 5m", "ASS030530250")
+        cerbo = self._product("Cerbo GX", "BPP900451100", tracking="serial")
+        first = self._receipt([(cable, 50), (cerbo, 2)], "8829674")
+        first._int_apply_victron_shipment(
+            parse_victron_packing_list(SHORT_PACKING), parse_victron_serials(SHORT_SERIALS), [],
+        )
+        first.button_validate()
+        self.assertEqual(first.state, "done")
+        second = self._receipt([(cerbo, 2)], "8829675")
+        wizard = self.env["int.victron.receipt.wizard"].create({
+            "picking_id": second.id,
+            "serial_file": base64.b64encode(SHORT_SERIALS.encode()),
+            "serial_filename": "serials_8829675_26098529.csv",
+        })
+        wizard.action_read()
+        self.assertIn("2 of the 2 serial numbers", wizard.received_note)
+        self.assertIn(first.name, wizard.received_note)
+        fresh = self.env["int.victron.receipt.wizard"].create({
+            "picking_id": second.id,
+            "serial_file": base64.b64encode(SHORT_SERIALS.replace("HQ1", "HQ9").replace("HQ2", "HQ8").encode()),
+            "serial_filename": "serials_8829675_26098529.csv",
+        })
+        fresh.action_read()
+        self.assertFalse(fresh.received_note)

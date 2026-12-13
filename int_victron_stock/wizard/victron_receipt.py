@@ -34,6 +34,7 @@ class VictronReceiptWizard(models.TransientModel):
     line_ids = fields.One2many("int.victron.receipt.wizard.line", "wizard_id")
     parsed_payload = fields.Text(copy=False)
     missing_count = fields.Integer(compute="_compute_missing_count")
+    received_note = fields.Char(readonly=True)
     receipt_product_ids = fields.Many2many(
         "product.product",
         compute="_compute_receipt_product_ids",
@@ -177,6 +178,33 @@ class VictronReceiptWizard(models.TransientModel):
             }))
         return commands
 
+    def _int_received_note(self, serials):
+        """Say so when serials in this file are already on a done receipt."""
+        self.ensure_one()
+        names = list({
+            (row.get("serial") or "").strip()
+            for row in (serials or {}).get("lines") or []
+            if (row.get("serial") or "").strip()
+        })
+        if not names:
+            return False
+        done = self.env["stock.move.line"].search([
+            ("lot_id.name", "in", names),
+            ("state", "=", "done"),
+            ("picking_id.picking_type_code", "=", "incoming"),
+            ("company_id", "=", self.picking_id.company_id.id),
+        ])
+        found = set(done.lot_id.mapped("name")) & set(names)
+        if not found:
+            return False
+        return self.env._(
+            "%(count)s of the %(total)s serial numbers in this file were already received on %(receipts)s. "
+            "This shipment may already be in Odoo.",
+            count=len(found),
+            total=len(names),
+            receipts=", ".join(sorted(set(done.picking_id.mapped("name")))),
+        )
+
     def action_read(self):
         self.ensure_one()
         if not self.picking_id:
@@ -187,6 +215,7 @@ class VictronReceiptWizard(models.TransientModel):
             "order_number": (packing or {}).get("order_number") or "",
             "shipment_number": (packing or {}).get("shipment_number") or "",
             "line_ids": self._int_preview_lines(packing, serials),
+            "received_note": self._int_received_note(serials),
         })
         return {
             "type": "ir.actions.act_window",

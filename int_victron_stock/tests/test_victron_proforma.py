@@ -250,6 +250,57 @@ class TestVictronProforma(TransactionCase):
         with self.assertRaises(VictronReadError):
             order_from_payload({"stop_reason": "max_tokens", "content": []})
 
+    def _claude(self, data):
+        return {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(data)}]}
+
+    def _claude_order(self, lines, printed_total=0, order_date="2026-12-02"):
+        return {
+            "order_number": "8829674",
+            "invoice_number": "",
+            "order_date": order_date,
+            "payment_terms": "100 % Prepayment",
+            "ship_terms": "DDP",
+            "your_order": "",
+            "printed_total": printed_total,
+            "lines": lines,
+        }
+
+    def test_claude_keeps_each_lines_planned_date(self):
+        parsed = order_from_payload(self._claude(self._claude_order([
+            {"nbr": 1, "sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 2,
+             "price": 176.4, "amount": 352.8, "planned_date": "2026-12-15"},
+            {"nbr": 2, "sku": "PMP483105000", "name": "MultiPlus-II", "qty": 2,
+             "price": 1131.5, "amount": 2263.0, "planned_date": "1/5/27"},
+            {"nbr": 0, "sku": "ORDER", "name": "Ordercosts", "qty": 1,
+             "price": 65.0, "amount": 65.0, "planned_date": ""},
+        ], printed_total=2680.8)))
+        self.assertEqual(
+            [(line["sku"], line["nbr"], line["date"]) for line in parsed["lines"]],
+            [
+                ("BPP900450130", 1, date(2026, 12, 15)),
+                ("PMP483105000", 2, date(2027, 1, 5)),
+                ("ORDER", 3, date(2026, 12, 2)),
+            ],
+        )
+        self.assertAlmostEqual(parsed["total"], 2680.8, places=2)
+        po = self.env["purchase.order"]._int_create_from_victron_proforma(parsed, "8829674.pdf", b"")
+        self.assertEqual(po.order_line.filtered(lambda line: line.product_id == self.product).date_planned.date(), date(2026, 12, 15))
+
+    def test_claude_json_that_does_not_add_up_is_refused(self):
+        cerbo = {"sku": "BPP900450130", "name": "Cerbo GX MK3", "qty": 2,
+                 "price": 176.4, "amount": 352.8, "planned_date": ""}
+        with self.assertRaises(VictronReadError):
+            # Line 2 is missing.
+            order_from_payload(self._claude(self._claude_order([
+                dict(cerbo, nbr=1), dict(cerbo, nbr=3),
+            ])))
+        with self.assertRaises(VictronReadError):
+            # The lines do not reach the printed total.
+            order_from_payload(self._claude(self._claude_order([dict(cerbo, nbr=1)], printed_total=999.0)))
+        with self.assertRaises(VictronReadError):
+            # Quantity times price is not the line amount.
+            order_from_payload(self._claude(self._claude_order([dict(cerbo, nbr=1, amount=400.0)])))
+
     def test_claude_reads_the_purchase_pdf_when_the_key_is_set(self):
         params = self.env["ir.config_parameter"].sudo()
         params.set_param("ai.anthropic_key", "sk-victron")

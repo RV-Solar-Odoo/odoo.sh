@@ -1,6 +1,6 @@
 {
     "name": "Victron Stock",
-    "version": "19.0.1.31.0",
+    "version": "19.0.1.32.0",
     "category": "Inventory/Inventory",
     "summary": "Show warehouse and Victron availability on the shop, draft a purchase order for the shortfall, and take backorders",
     "author": "Internal",
