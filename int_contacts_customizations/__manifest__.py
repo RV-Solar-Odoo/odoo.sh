@@ -1,6 +1,6 @@
 {
     "name": "Contacts Customizations",
-    "version": "19.0.1.7.6",
+    "version": "19.0.1.7.7",
     "category": "Sales/CRM",
     "summary": "Dealer account email, portal role, and the sales rep card on My Portal",
     "author": "Internal",
