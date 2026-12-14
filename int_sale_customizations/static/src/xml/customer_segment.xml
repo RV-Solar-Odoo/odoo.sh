@@ -2,13 +2,13 @@
 <templates xml:space="preserve">
 
     <t t-name="int_sale.AutoCompleteSegment" t-inherit="web.AutoComplete" t-inherit-mode="extension">
-        <xpath expr="//ul[hasclass('o-autocomplete--dropdown-menu')]/t[1]" position="before">
+        <xpath expr="//ul[@t-ref='sourcesList']/t[1]" position="before">
             <t t-slot="dropdownHeader"/>
         </xpath>
     </t>
 
     <t t-name="int_sale.PartnerAutoCompleteSegment" t-inherit="partner_autocomplete.PartnerAutoComplete" t-inherit-mode="extension">
-        <xpath expr="//ul[hasclass('o-autocomplete--dropdown-menu')]/t[1]" position="before">
+        <xpath expr="//ul[@t-ref='sourcesList']/t[1]" position="before">
             <t t-slot="dropdownHeader"/>
         </xpath>
     </t>
