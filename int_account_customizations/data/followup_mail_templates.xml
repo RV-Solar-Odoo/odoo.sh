@@ -342,4 +342,83 @@
 </div>
         </field>
     </record>
+
+    <!-- The 1st: monthly statement for customers on terms, sent by the daily statement check
+         (SPEC decision 81). -->
+    <record id="mail_template_statement" model="mail.template">
+        <field name="name">Monthly Statement (1st)</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="subject">{{ object.env.company.name }}: your statement for {{ object._int_statement_month() }}</field>
+        <field name="partner_to">{{ object.id }}</field>
+        <field name="email_from">{{ object.env.company.email_formatted or user.email_formatted }}</field>
+        <field name="lang">{{ object.lang }}</field>
+        <field name="email_layout_xmlid">mail.mail_notification_light</field>
+        <field name="description">Sent automatically on the 1st to customers on account terms with an open balance (Settings → Invoicing → Monthly Statements); not a follow-up level</field>
+        <field name="body_html" type="html">
+<div style="margin: 0; padding: 0; font-size: 14px;">
+    <p style="margin: 0 0 12px 0;">Hello <t t-out="object._int_followup_greeting()"/>,</p>
+    <p style="margin: 0;">
+        Here is your statement for <t t-out="object._int_statement_month()"/>: every invoice on your
+        account that's still open.
+    </p>
+    <t t-set="int_invoices" t-value="object._int_statement_invoices()"/>
+    <t t-set="int_past_due" t-value="object._int_statement_past_due(int_invoices)"/>
+    <p t-if="object._int_followup_on_net_10th()" style="margin: 12px 0 0 0;">
+        Under your Net 10th terms, invoices due this month are due on the
+        <strong t-out="format_date(object._int_due_reminder_date())"/>.
+        <t t-if="object.env.company.int_late_fee_active">Any balance still unpaid after the 10th is charged a <t t-out="object._int_late_fee_rate_label()"/> late fee on the 11th.</t>
+    </p>
+    <p t-if="int_past_due and object._int_followup_on_account()" style="margin: 12px 0 0 0;">
+        While your account has a past-due balance, orders can't be placed on account credit. Once it's paid, you can order on account again.
+    </p>
+    <t t-if="int_invoices">
+        <p style="margin: 16px 0 8px 0; font-size: 16px;">
+            Balance: <strong t-out="object._int_followup_total(int_invoices)"/>
+            <t t-if="int_past_due"><br/><span style="font-size: 14px; color: #b42318;">Past due: <strong t-out="object._int_followup_total(int_past_due)"/></span></t>
+        </p>
+        <table cellpadding="0" cellspacing="0" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background-color: #f2f4f8;">
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Invoice</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Date</th>
+                    <th style="padding: 6px 8px; text-align: left; border-bottom: 1px solid #d3d7e2;">Due</th>
+                    <th style="padding: 6px 8px; text-align: right; border-bottom: 1px solid #d3d7e2;">Amount Due</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr t-foreach="int_invoices" t-as="int_inv">
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <a t-att-href="object._int_followup_invoice_url(int_inv)" style="color: #0054a8;" t-out="int_inv.name"/>
+                        <t t-if="int_inv.int_is_late_fee"> (late fee)</t>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;" t-out="format_date(int_inv.invoice_date)"/>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3;">
+                        <t t-out="format_date(int_inv.invoice_date_due)"/>
+                        <t t-if="int_inv in int_past_due"><br/><span style="color: #b42318; font-weight: bold;">Past due</span></t>
+                    </td>
+                    <td style="padding: 6px 8px; border-bottom: 1px solid #e3e6f3; text-align: right; white-space: nowrap;"
+                        t-out="format_amount(int_inv.amount_residual, int_inv.currency_id)"/>
+                </tr>
+            </tbody>
+        </table>
+        <p t-if="len(int_invoices.currency_id) == 1" style="margin: 20px 0 8px 0;">
+            <a t-att-href="object._int_followup_pay_url(int_invoices)"
+               style="display: inline-block; padding: 10px 22px; background-color: #0054a8; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Pay All</a>
+        </p>
+        <p style="margin: 0 0 16px 0; font-size: 13px;">
+            <a t-att-href="object._int_followup_account_url()" style="color: #0054a8;">View Your Account</a>
+            to see all your invoices in My Portal, or open an invoice above to pay it on its own.
+        </p>
+    </t>
+    <p style="margin: 16px 0 0 0;">
+        If you've already sent payment, thank you, and please disregard it here.
+        Questions about an invoice? Just reply to this email.
+    </p>
+    <p style="margin: 16px 0 0 0;">
+        Thank you,<br/>
+        <t t-out="object.env.company.name"/> Accounts
+    </p>
+</div>
+        </field>
+    </record>
 </odoo>

@@ -25,6 +25,8 @@ Sales tax threshold emails, the credit card on My Portal, dealer payment terms, 
 
 - Net 10th late fee and due-date reminder (SPEC decision 79): Net 10th only (matched by XML ID); one late-fee invoice per customer per month for the balance past due, never charging a late fee again, nothing under $1, credit notes not subtracted. The fee is due right away, so an unpaid fee keeps ordering on account closed. Turning the setting on records today as the last run, so it can't charge for a month already under way; the Settings buttons run it by hand for testing.
 
+- Monthly statement (SPEC decision 81): customers on account terms with an open invoice only; all open invoices listed, credit notes left out; Pay All only when they're in one currency. Separate setting from late fees so either can run alone.
+
 ## Payment reminder emails (manual setup)
 
 Templates: Payment Reminder: Payment Due / Past Due / Past Due Reminder / Final Notice
@@ -49,3 +51,9 @@ once a month each. Template: Payment Reminder: Due on the 10th (Net 10th), sent 
 (not a follow-up level). Late-fee invoices use the **Late Fee** product (LATE-FEE): set its
 Income Account if late fees should post to their own account. For testing, Settings has
 **Send Payment Reminders Now** and **Post Late Fees Now**.
+
+## Monthly statement (SPEC decision 81)
+
+Settings → Invoicing → **Monthly Statements** (per company). Scheduled action "Monthly statements (1st)"
+runs daily and sends once a month, from the 1st. Template: Monthly Statement (1st), not a follow-up level.
+**Send Statements Now** sends this month's statement today (testing, or a missed month).
