@@ -12,4 +12,17 @@
         <field name="user_id" ref="base.user_root"/>
         <field name="active" eval="True"/>
     </record>
+
+    <!-- Daily, but it acts once a month: the statement from the 1st, for companies with
+         Monthly Statements turned on in Settings. -->
+    <record id="ir_cron_statements" model="ir.cron">
+        <field name="name">Monthly statements (1st)</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="code">model._int_cron_statements()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>
