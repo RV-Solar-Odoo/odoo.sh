@@ -1,6 +1,6 @@
 {
     "name": "Website Customizations",
-    "version": "19.0.1.30.3",
+    "version": "19.0.1.31.0",
     "category": "Website/Website",
     "summary": "Checkout delivery rules, MAP pricing on the shop, and a Google check on public address forms",
     "author": "Internal",
@@ -34,6 +34,8 @@
             "int_website_customizations/static/src/scss/dealer_home.scss",
             "int_website_customizations/static/src/interactions/wishlist_toggle.js",
             "int_website_customizations/static/src/scss/header_nav.scss",
+            "int_website_customizations/static/src/scss/product_sku.scss",
+            "int_website_customizations/static/src/interactions/copy_sku.js",
         ],
     },
     "post_init_hook": "post_init_hook",
