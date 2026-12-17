@@ -350,12 +350,17 @@
         </xpath>
     </template>
 
-    <!-- SPEC decision 83: Clear Cart under the products, with a confirm. -->
+    <!-- SPEC decision 83: a footer under the products, Continue Shopping left and Clear Cart
+         right (with a confirm). -->
     <template id="cart_clear_button" inherit_id="website_sale.cart" name="Clear Cart">
         <xpath expr="//div[@id='shop_cart']//t[@t-call='website_sale.cart_lines']" position="after">
             <t t-set="int_cart_lines" t-value="request.cart.website_order_line if request.cart else []"/>
             <t t-if="int_cart_lines">
                 <div class="o_int_clear_cart">
+                    <a href="/shop" class="btn o_int_clear_cart_btn">
+                        <i class="fa fa-angle-left" role="img" aria-hidden="true"/>
+                        Continue Shopping
+                    </a>
                     <button type="button" class="btn o_int_clear_cart_btn"
                             data-bs-toggle="modal" data-bs-target="#o_int_clear_cart_modal">
                         <i class="fa fa-trash-o" role="img" aria-hidden="true"/>

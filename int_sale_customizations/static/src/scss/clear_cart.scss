@@ -1,19 +1,32 @@
 // SPEC decision 83: Clear Cart under the cart's products, and its confirm.
+// Footer under the products: a divider 24px below the last product (its own padding),
+// with Continue Shopping left and Clear Cart right. The negative margin takes back the
+// 32px Odoo leaves under the product list (#cart_products.mb32), which left a big gap.
 .o_int_clear_cart {
-    padding-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: -32px;
+    margin-bottom: 1.5rem;
+    padding-top: .875rem;
+    border-top: 1px solid #e3e6f3;
 }
 
 .o_int_clear_cart_btn {
     display: inline-flex;
     align-items: center;
     gap: .5rem;
-    min-height: 44px;
-    padding: 0 1.1rem;
+    min-height: 40px;
+    padding: 0 .9rem;
     border: 1px solid #d3d7e2;
-    border-radius: 8px;
+    border-radius: 6px;
     background: #ffffff;
     color: #161b2e;
+    font-size: .9rem;
     font-weight: 500;
+    text-decoration: none;
 
     &:hover,
     &:focus-visible {
