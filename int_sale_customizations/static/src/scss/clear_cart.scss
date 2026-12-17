@@ -1,0 +1,38 @@
+// SPEC decision 83: Clear Cart under the cart's products, and its confirm.
+.o_int_clear_cart {
+    padding-top: 1rem;
+}
+
+.o_int_clear_cart_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    border: 1px solid #d3d7e2;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #161b2e;
+    font-weight: 500;
+
+    &:hover,
+    &:focus-visible {
+        border-color: #b4bacb;
+        background: #f4f5f9;
+        color: #161b2e;
+    }
+}
+
+.o_int_clear_cart_dialog {
+    border: 0;
+    border-radius: 10px;
+
+    .o_int_clear_cart_confirm {
+        min-height: 44px;
+        padding: 0 1.1rem;
+        border-color: #b42318;
+        border-radius: 8px;
+        background: #b42318;
+        font-weight: 500;
+    }
+}

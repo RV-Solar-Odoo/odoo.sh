@@ -33,6 +33,13 @@ class Cart(Cart):
             return {"error": _("Ask your account owner to order.")}
         return super().update_cart(line_id, quantity, product_id=product_id, **kwargs)
 
+    @route("/shop/cart/int_clear", type="http", auth="public", methods=["POST"], website=True, sitemap=False)
+    def int_clear_cart(self, **kwargs):
+        """Clear Cart on the cart page (SPEC decision 83). Only the visitor's own cart."""
+        if request.cart:
+            request.cart._int_clear_cart()
+        return request.redirect("/shop/cart")
+
 
 class PaymentPortal(PaymentPortal):
 

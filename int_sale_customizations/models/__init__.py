@@ -11,3 +11,4 @@ from . import stock_picking
 from . import product_dealer_prices
 from . import website
 from . import customer_segment
+from . import clear_cart

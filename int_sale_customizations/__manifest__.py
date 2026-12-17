@@ -1,6 +1,6 @@
 {
     "name": "Sales Customizations",
-    "version": "19.0.1.29.26",
+    "version": "19.0.1.30.0",
     "category": "Sales/Sales",
     "summary": "Dealer orders, checkout, and customer quotes priced at MAP or MSRP",
     "author": "Internal",
@@ -49,6 +49,7 @@
             "int_sale_customizations/static/src/scss/portal_tracking.scss",
             "int_sale_customizations/static/src/scss/favorites.scss",
             "int_sale_customizations/static/src/scss/quotes.scss",
+            "int_sale_customizations/static/src/scss/clear_cart.scss",
             "int_sale_customizations/static/src/scss/po_upload.scss",
             "int_sale_customizations/static/src/js/favorites.js",
             "int_sale_customizations/static/src/js/quotes.js",
