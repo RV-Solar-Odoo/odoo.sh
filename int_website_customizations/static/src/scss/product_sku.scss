@@ -59,3 +59,17 @@
         background: #dfe9f6;
     }
 }
+
+// Shop cards are one column (rvs_website): line the labels up with the name, availability
+// and price, which sit 16px in from the card's edge (10px on phones), between image and availability.
+.oe_product_cart .o_int_tile_category,
+.oe_product_cart .o_int_sku_tile {
+    order: 1;
+    margin-left: 16px;
+    margin-right: 16px;
+
+    @media (max-width: 575.98px) {
+        margin-left: 10px;
+        margin-right: 10px;
+    }
+}
