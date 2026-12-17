@@ -349,4 +349,41 @@
             </div>
         </xpath>
     </template>
+
+    <!-- SPEC decision 83: Clear Cart under the products, with a confirm. -->
+    <template id="cart_clear_button" inherit_id="website_sale.cart" name="Clear Cart">
+        <xpath expr="//div[@id='shop_cart']//t[@t-call='website_sale.cart_lines']" position="after">
+            <t t-set="int_cart_lines" t-value="request.cart.website_order_line if request.cart else []"/>
+            <t t-if="int_cart_lines">
+                <div class="o_int_clear_cart">
+                    <button type="button" class="btn o_int_clear_cart_btn"
+                            data-bs-toggle="modal" data-bs-target="#o_int_clear_cart_modal">
+                        <i class="fa fa-trash-o" role="img" aria-hidden="true"/>
+                        Clear Cart
+                    </button>
+                </div>
+                <div class="modal fade" id="o_int_clear_cart_modal" tabindex="-1"
+                     aria-labelledby="o_int_clear_cart_title" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <form class="modal-content o_int_clear_cart_dialog" action="/shop/cart/int_clear" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="modal-body">
+                                <h5 id="o_int_clear_cart_title" class="modal-title fw-bold mb-2">Clear your cart?</h5>
+                                <p class="mb-0 text-muted">
+                                    This removes
+                                    <t t-if="len(int_cart_lines) == 1">the 1 product</t>
+                                    <t t-else="">all <t t-out="len(int_cart_lines)"/> products</t>
+                                    from your cart. You can't undo this.
+                                </p>
+                            </div>
+                            <div class="modal-footer border-0 pt-0">
+                                <button type="button" class="btn o_int_clear_cart_btn" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-danger o_int_clear_cart_confirm">Clear Cart</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </t>
+        </xpath>
+    </template>
 </odoo>
