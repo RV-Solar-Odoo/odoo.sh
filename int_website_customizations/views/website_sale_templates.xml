@@ -80,4 +80,33 @@
             <attribute name="t-if">data.get('has_discounted_price') and not data.get('int_is_dealer')</attribute>
         </xpath>
     </template>
+
+    <!-- SPEC decision 82: shop tile shows the broadest shop category above the name and the SKU
+         under it; the product page shows the SKU under the name with Copy. -->
+    <template id="products_item_category_sku" inherit_id="website_sale.products_item"
+              name="Shop tile: category and SKU" active="True">
+        <xpath expr="//h2[hasclass('o_wsale_products_item_title')]" position="before">
+            <t t-set="int_category" t-value="product._int_shop_category()"/>
+            <span t-if="int_category" class="o_int_tile_category" t-out="int_category.name"/>
+        </xpath>
+        <xpath expr="//h2[hasclass('o_wsale_products_item_title')]" position="after">
+            <t t-set="int_sku" t-value="product._int_sku(product_variant)"/>
+            <span t-if="int_sku" class="o_int_sku o_int_sku_tile" t-out="int_sku"/>
+        </xpath>
+    </template>
+
+    <template id="product_title_sku" inherit_id="website_sale.product_title"
+              name="Product page: SKU with Copy" active="True">
+        <xpath expr="//h1[@t-field='product.name']" position="after">
+            <t t-set="int_sku" t-value="product._int_sku(product_variant)"/>
+            <div t-if="int_sku" class="o_int_sku o_int_sku_page mb-3">
+                <span class="o_int_sku_value" t-out="int_sku"/>
+                <button type="button" class="o_int_sku_copy" t-att-data-sku="int_sku"
+                        title="Copy SKU">
+                    <i class="fa fa-clone" role="img" aria-hidden="true"/>
+                    <span class="o_int_sku_copy_label">Copy</span>
+                </button>
+            </div>
+        </xpath>
+    </template>
 </odoo>

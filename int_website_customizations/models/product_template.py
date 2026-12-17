@@ -160,3 +160,19 @@ class ProductTemplate(models.Model):
             else:
                 res[template.id].pop("base_price", None)
         return res
+
+    def _int_shop_category(self):
+        """The broadest shop category for the shop tile: the top-level parent of the product's
+        first eCommerce category (Distribution & Wiring for Bus Bars). Empty when it has none."""
+        self.ensure_one()
+        categories = self.public_categ_ids.sudo()
+        if not categories:
+            return categories
+        first = categories.sorted(lambda categ: (categ.sequence, categ.id))[0]
+        root_id = int(first.parent_path.split("/")[0]) if first.parent_path else first.id
+        return first.browse(root_id)
+
+    def _int_sku(self, variant=None):
+        """The SKU shown in the shop: the variant's Internal Reference, else the product's."""
+        self.ensure_one()
+        return (variant and variant.default_code) or self.default_code or ""
