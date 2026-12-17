@@ -12,4 +12,7 @@ class SaleOrder(models.Model):
             return 0
         count = len(self.order_line)
         self.order_line.unlink()
+        # Odoo's own after-change step: resets the header cart badge (kept in the session)
+        # and drops the delivery line, as removing products one by one does.
+        self._verify_cart_after_update()
         return count
