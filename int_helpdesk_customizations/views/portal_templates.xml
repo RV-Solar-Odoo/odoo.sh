@@ -140,8 +140,18 @@
                     </div>
 
                     <div t-if="kind == 'return'" class="o_int_help_note mb-3">
-                        Returns are for items that work but aren't needed or were ordered by mistake.
-                        Product not working? <a href="/help/warranty">Start a warranty claim instead.</a>
+                        <ul class="o_int_help_note_list">
+                            <li>
+                                This form is for returning unused items that can be re-sold as new. They may be
+                                open box, but they must include the original box and all documentation. Items that
+                                have been installed or have missing parts/packaging may be denied and returned to
+                                you at your expense.
+                            </li>
+                            <li>
+                                Product not working? If you have already gone through all troubleshooting and can't
+                                resolve the issue, you can <a href="/help/warranty">Start a Warranty Claim</a> instead.
+                            </li>
+                        </ul>
                     </div>
 
                     <!-- Guests: the same contact fields as the public helpdesk forms. -->

@@ -279,6 +279,16 @@
     }
 }
 
+// The return note's two points.
+.o_int_help_note_list {
+    margin: 0;
+    padding-left: 1.25rem;
+
+    > li + li {
+        margin-top: .5rem;
+    }
+}
+
 // General inquiries sits across the bottom of the hub.
 .o_int_help_hub_card_wide {
     grid-column: 1 / -1;
