@@ -207,10 +207,10 @@
                                 <input type="hidden" name="quote_show_form" value="1"/>
                                 <div class="o_int_qs_switches">
                                     <div t-foreach="int_show_options" t-as="int_opt" class="form-check form-switch o_int_qs_switch">
-                                        <label class="form-check-label" t-attf-for="int_qs_show_#{int_opt[0]}" t-out="int_opt[2]"/>
                                         <input class="form-check-input js-int-qs-show" type="checkbox" role="switch"
                                                t-attf-id="int_qs_show_#{int_opt[0]}" t-attf-name="quote_show_#{int_opt[0]}" value="1"
                                                t-att-data-show="int_opt[0]" t-att-checked="commercial[int_opt[1]]"/>
+                                        <label class="form-check-label" t-attf-for="int_qs_show_#{int_opt[0]}" t-out="int_opt[2]"/>
                                     </div>
                                 </div>
                                 <div class="form-text o_int_qs_hint">From your company details. Turn off anything you don't want your customer to see.</div>
