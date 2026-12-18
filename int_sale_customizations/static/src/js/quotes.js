@@ -634,9 +634,23 @@ document.addEventListener("change", (ev) => {
     if (ev.target.classList.contains("js-int-qs-logo")) {
         const file = ev.target.files && ev.target.files[0];
         const img = form.parentElement.querySelector(".js-int-qs-preview-logo");
-        if (file && img && /^image\/(png|jpeg|webp)$/.test(file.type)) {
-            img.src = URL.createObjectURL(file);
-            img.classList.remove("d-none");
+        if (file && /^image\/(png|jpeg|webp)$/.test(file.type)) {
+            const url = URL.createObjectURL(file);
+            const thumb = form.querySelector(".js-int-qs-logo-thumb");
+            for (const el of [img, thumb]) {
+                if (el) {
+                    el.src = url;
+                    el.classList.remove("d-none");
+                }
+            }
+            const empty = form.querySelector(".js-int-qs-logo-empty");
+            if (empty) {
+                empty.classList.add("d-none");
+            }
+        }
+        const name = form.querySelector(".js-int-qs-logo-name");
+        if (name) {
+            name.textContent = file ? file.name : "";
         }
     }
     intQsRefresh(form);

@@ -131,102 +131,102 @@
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <p class="o_int_quote_lead mb-0">These settings apply to every quote your team creates.</p>
 
-                        <fieldset>
-                            <legend class="form-label">Default customer price</legend>
-                            <div class="o_int_qs_basis">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="price_basis" id="int_basis_map" value="map" t-att-checked="int_basis == 'map'"/>
-                                    <label class="form-check-label" for="int_basis_map">MAP</label>
+                        <!-- Six tiles in matched pairs: price + logo, accent + what to show, footer + subheading.
+                             Tiles in a row share one height; hints sit at the bottom so they line up. -->
+                        <div class="o_int_qs_tiles">
+                            <fieldset class="o_int_qs_tile">
+                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-tag"/></span>Default customer price</legend>
+                                <div class="btn-group o_int_qs_seg" role="group">
+                                    <input type="radio" class="btn-check" name="price_basis" id="int_basis_map" value="map" autocomplete="off" t-att-checked="int_basis == 'map'"/>
+                                    <label class="btn" for="int_basis_map">MAP</label>
+                                    <input type="radio" class="btn-check" name="price_basis" id="int_basis_msrp" value="msrp" autocomplete="off" t-att-checked="int_basis == 'msrp'"/>
+                                    <label class="btn" for="int_basis_msrp">MSRP</label>
+                                    <input type="radio" class="btn-check" name="price_basis" id="int_basis_discount" value="discount" autocomplete="off" t-att-checked="int_basis == 'discount'"/>
+                                    <label class="btn" for="int_basis_discount">Discount</label>
                                 </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="price_basis" id="int_basis_msrp" value="msrp" t-att-checked="int_basis == 'msrp'"/>
-                                    <label class="form-check-label" for="int_basis_msrp">MSRP</label>
-                                </div>
-                                <div class="form-check o_int_qs_discount_choice">
-                                    <input class="form-check-input" type="radio" name="price_basis" id="int_basis_discount" value="discount" t-att-checked="int_basis == 'discount'"/>
-                                    <label class="form-check-label" for="int_basis_discount">Discount</label>
+                                <div class="o_int_qs_discount_choice">
                                     <div class="input-group o_int_qs_discount_input">
                                         <input class="form-control js-int-qs-discount" type="number" min="0" max="100" step="0.01" id="int_qs_discount" name="quote_discount" t-att-value="int_discount" aria-label="Percent off MSRP"/>
                                         <span class="input-group-text">%</span>
                                     </div>
                                     <label class="o_int_qs_discount_off" for="int_qs_discount">off MSRP</label>
                                 </div>
-                            </div>
-                            <div class="form-text">What a new quote starts at. MAP uses MSRP when a product has no MAP. A quote keeps the choice it was created with. You can still pick per quote, and type any price on a line.</div>
-                        </fieldset>
+                                <div class="form-text o_int_qs_hint">What a new quote starts at. MAP uses MSRP when a product has no MAP. A quote keeps the choice it was created with. You can still pick per quote, and type any price on a line.</div>
+                            </fieldset>
 
-                        <div>
-                            <label class="form-label" for="int_qs_logo">Logo</label>
-                            <div class="d-flex flex-wrap align-items-center gap-3">
-                                <div class="o_int_qs_logo">
-                                    <img t-if="int_logo" t-att-src="int_logo" alt="Your logo"/>
-                                    <span t-else="" class="small text-muted text-center px-2">No logo yet</span>
-                                </div>
-                                <div class="flex-grow-1" style="min-width: 220px;">
-                                    <input class="form-control js-int-qs-logo" type="file" id="int_qs_logo" name="logo" accept=".png,.jpg,.jpeg,.webp"/>
-                                    <div class="form-text">PNG, JPG or WebP, up to 5 MB. It also shows under My Portal → Documents.</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="form-label" for="int_qs_sub">Company subheading</label>
-                            <input class="form-control js-int-qs-sub" id="int_qs_sub" name="quote_subheading" maxlength="80"
-                                   placeholder="Solar · Batteries · Installs" t-att-value="commercial.int_quote_subheading or ''"/>
-                            <div class="form-text">The short line under your company name.</div>
-                        </div>
-
-                        <fieldset class="o_int_qs_show">
-                            <legend class="form-label">What to show on your quotes</legend>
-                            <input type="hidden" name="quote_show_form" value="1"/>
-                            <div class="d-flex flex-wrap gap-3">
-                                <div t-foreach="int_show_options" t-as="int_opt" class="form-check form-switch">
-                                    <input class="form-check-input js-int-qs-show" type="checkbox" role="switch"
-                                           t-attf-id="int_qs_show_#{int_opt[0]}" t-attf-name="quote_show_#{int_opt[0]}" value="1"
-                                           t-att-data-show="int_opt[0]" t-att-checked="commercial[int_opt[1]]"/>
-                                    <label class="form-check-label" t-attf-for="int_qs_show_#{int_opt[0]}" t-out="int_opt[2]"/>
-                                </div>
-                            </div>
-                            <div class="form-text">From your company details. Turn off anything you don't want your customer to see.</div>
-                        </fieldset>
-
-                        <fieldset>
-                            <legend class="form-label">Quote accent colour</legend>
-                            <div class="o_int_qs_swatches">
-                                <t t-foreach="int_accents" t-as="int_swatch">
-                                    <label class="o_int_qs_swatch" t-att-style="'background: %s;' % int_swatch[0]">
-                                        <input type="radio" name="quote_accent" class="js-int-qs-accent" t-att-value="int_swatch[0]"
-                                               t-att-checked="int_accent == int_swatch[0] and not int_accent_custom" t-att-aria-label="int_swatch[1]"/>
-                                    </label>
-                                </t>
-                                <div class="o_int_qs_custom_wrap">
-                                    <label class="o_int_qs_custom">
-                                        <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
-                                               t-att-checked="int_accent_custom" aria-label="Custom colour"/>
-                                        <span class="o_int_qs_custom_swatch js-int-qs-custom-swatch" t-att-data-hex="int_accent" t-attf-style="background: #{int_accent};"/>
-                                        <span>Custom</span>
-                                    </label>
-                                    <div class="o_int_qs_picker js-int-qs-picker d-none">
-                                        <div class="o_int_qs_grid">
-                                            <canvas class="js-int-qs-grid" width="220" height="140"></canvas>
-                                            <span class="o_int_qs_marker js-int-qs-marker"></span>
-                                        </div>
-                                        <input type="range" class="o_int_qs_hue js-int-qs-hue" min="0" max="360" step="1" value="0" aria-label="Hue"/>
-                                        <label class="form-label" for="int_qs_hex">Hex</label>
-                                        <input type="text" id="int_qs_hex" name="quote_accent_custom" class="form-control js-int-qs-custom" maxlength="7"
-                                               placeholder="#1F7A4D" spellcheck="false" autocomplete="off"
-                                               t-att-value="int_accent if int_accent_custom else ''" aria-label="Hex colour, such as #1F7A4D"/>
+                            <div class="o_int_qs_tile">
+                                <label class="o_int_qs_tile_title" for="int_qs_logo"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-picture-o"/></span>Logo</label>
+                                <div class="o_int_qs_logo_row">
+                                    <div class="o_int_qs_logo">
+                                        <img t-att-src="int_logo or None" alt="Your logo" t-attf-class="js-int-qs-logo-thumb #{'' if int_logo else 'd-none'}"/>
+                                        <span t-attf-class="small text-muted text-center px-2 js-int-qs-logo-empty #{'d-none' if int_logo else ''}">No logo yet</span>
+                                    </div>
+                                    <div class="o_int_qs_logo_pick">
+                                        <input class="visually-hidden js-int-qs-logo" type="file" id="int_qs_logo" name="logo" accept=".png,.jpg,.jpeg,.webp"/>
+                                        <label class="btn o_int_qs_btn" for="int_qs_logo"><t t-if="int_logo">Replace Logo</t><t t-else="">Upload Logo</t></label>
+                                        <span class="o_int_qs_logo_name js-int-qs-logo-name"/>
                                     </div>
                                 </div>
+                                <div class="form-text o_int_qs_hint">PNG, JPG or WebP, up to 5 MB. It also shows under My Portal → Documents.</div>
                             </div>
-                            <div class="form-text">Used for the top band, headings and the total. Everything else prints black and white. Very light colours are darkened so they stay readable.</div>
-                        </fieldset>
 
-                        <div>
-                            <label class="form-label" for="int_qs_footer">Footer line</label>
-                            <input class="form-control js-int-qs-footer" id="int_qs_footer" name="quote_footer" maxlength="200"
-                                   placeholder="Thank you for your business." t-att-value="commercial.int_quote_footer or ''"/>
-                            <div class="form-text">Your terms, licence number or a thank-you. One line.</div>
+                            <fieldset class="o_int_qs_tile">
+                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-paint-brush"/></span>Quote accent colour</legend>
+                                <div class="o_int_qs_swatches">
+                                    <t t-foreach="int_accents" t-as="int_swatch">
+                                        <label class="o_int_qs_swatch" t-att-style="'background: %s;' % int_swatch[0]">
+                                            <input type="radio" name="quote_accent" class="js-int-qs-accent" t-att-value="int_swatch[0]"
+                                                   t-att-checked="int_accent == int_swatch[0] and not int_accent_custom" t-att-aria-label="int_swatch[1]"/>
+                                        </label>
+                                    </t>
+                                    <div class="o_int_qs_custom_wrap">
+                                        <label class="o_int_qs_custom">
+                                            <input type="radio" name="quote_accent" value="custom" class="js-int-qs-accent js-int-qs-custom-pick"
+                                                   t-att-checked="int_accent_custom" aria-label="Custom colour"/>
+                                            <span class="o_int_qs_custom_swatch js-int-qs-custom-swatch" t-att-data-hex="int_accent" t-attf-style="background: #{int_accent};"/>
+                                            <span>Custom</span>
+                                        </label>
+                                        <div class="o_int_qs_picker js-int-qs-picker d-none">
+                                            <div class="o_int_qs_grid">
+                                                <canvas class="js-int-qs-grid" width="220" height="140"></canvas>
+                                                <span class="o_int_qs_marker js-int-qs-marker"></span>
+                                            </div>
+                                            <input type="range" class="o_int_qs_hue js-int-qs-hue" min="0" max="360" step="1" value="0" aria-label="Hue"/>
+                                            <label class="form-label" for="int_qs_hex">Hex</label>
+                                            <input type="text" id="int_qs_hex" name="quote_accent_custom" class="form-control js-int-qs-custom" maxlength="7"
+                                                   placeholder="#1F7A4D" spellcheck="false" autocomplete="off"
+                                                   t-att-value="int_accent if int_accent_custom else ''" aria-label="Hex colour, such as #1F7A4D"/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-text o_int_qs_hint">Used for the top band, headings and the total. Everything else prints black and white. Very light colours are darkened so they stay readable.</div>
+                            </fieldset>
+
+                            <fieldset class="o_int_qs_tile o_int_qs_show">
+                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-eye"/></span>What to show on your quotes</legend>
+                                <input type="hidden" name="quote_show_form" value="1"/>
+                                <div class="o_int_qs_switches">
+                                    <div t-foreach="int_show_options" t-as="int_opt" class="form-check form-switch o_int_qs_switch">
+                                        <label class="form-check-label" t-attf-for="int_qs_show_#{int_opt[0]}" t-out="int_opt[2]"/>
+                                        <input class="form-check-input js-int-qs-show" type="checkbox" role="switch"
+                                               t-attf-id="int_qs_show_#{int_opt[0]}" t-attf-name="quote_show_#{int_opt[0]}" value="1"
+                                               t-att-data-show="int_opt[0]" t-att-checked="commercial[int_opt[1]]"/>
+                                    </div>
+                                </div>
+                                <div class="form-text o_int_qs_hint">From your company details. Turn off anything you don't want your customer to see.</div>
+                            </fieldset>
+
+                            <div class="o_int_qs_tile">
+                                <label class="o_int_qs_tile_title" for="int_qs_footer"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-file-text-o"/></span>Footer line</label>
+                                <input class="form-control js-int-qs-footer" id="int_qs_footer" name="quote_footer" maxlength="200"
+                                       placeholder="Thank you for your business." t-att-value="commercial.int_quote_footer or ''"/>
+                            </div>
+
+                            <div class="o_int_qs_tile">
+                                <label class="o_int_qs_tile_title" for="int_qs_sub"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-font"/></span>Company subheading</label>
+                                <input class="form-control js-int-qs-sub" id="int_qs_sub" name="quote_subheading" maxlength="80"
+                                       placeholder="Solar · Batteries · Installs" t-att-value="commercial.int_quote_subheading or ''"/>
+                            </div>
                         </div>
 
                         <div><button type="submit" class="btn btn-primary">Save Changes</button></div>
