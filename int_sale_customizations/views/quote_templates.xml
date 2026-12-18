@@ -134,8 +134,8 @@
                         <!-- Six tiles in matched pairs: price + logo, accent + what to show, footer + subheading.
                              Tiles in a row share one height; hints sit at the bottom so they line up. -->
                         <div class="o_int_qs_tiles">
-                            <fieldset class="o_int_qs_tile">
-                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-tag"/></span>Default customer price</legend>
+                            <div class="o_int_qs_tile" role="group" aria-labelledby="int_qs_t_price">
+                                <div class="o_int_qs_tile_title" id="int_qs_t_price"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-tag"/></span>Default customer price</div>
                                 <div class="btn-group o_int_qs_seg" role="group">
                                     <input type="radio" class="btn-check" name="price_basis" id="int_basis_map" value="map" autocomplete="off" t-att-checked="int_basis == 'map'"/>
                                     <label class="btn" for="int_basis_map">MAP</label>
@@ -152,7 +152,7 @@
                                     <label class="o_int_qs_discount_off" for="int_qs_discount">off MSRP</label>
                                 </div>
                                 <div class="form-text o_int_qs_hint">What a new quote starts at. MAP uses MSRP when a product has no MAP. A quote keeps the choice it was created with. You can still pick per quote, and type any price on a line.</div>
-                            </fieldset>
+                            </div>
 
                             <div class="o_int_qs_tile">
                                 <label class="o_int_qs_tile_title" for="int_qs_logo"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-picture-o"/></span>Logo</label>
@@ -170,8 +170,8 @@
                                 <div class="form-text o_int_qs_hint">PNG, JPG or WebP, up to 5 MB. It also shows under My Portal → Documents.</div>
                             </div>
 
-                            <fieldset class="o_int_qs_tile">
-                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-paint-brush"/></span>Quote accent colour</legend>
+                            <div class="o_int_qs_tile" role="group" aria-labelledby="int_qs_t_accent">
+                                <div class="o_int_qs_tile_title" id="int_qs_t_accent"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-paint-brush"/></span>Quote accent colour</div>
                                 <div class="o_int_qs_swatches">
                                     <t t-foreach="int_accents" t-as="int_swatch">
                                         <label class="o_int_qs_swatch" t-att-style="'background: %s;' % int_swatch[0]">
@@ -200,10 +200,10 @@
                                     </div>
                                 </div>
                                 <div class="form-text o_int_qs_hint">Used for the top band, headings and the total. Everything else prints black and white. Very light colours are darkened so they stay readable.</div>
-                            </fieldset>
+                            </div>
 
-                            <fieldset class="o_int_qs_tile o_int_qs_show">
-                                <legend class="o_int_qs_tile_title"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-eye"/></span>What to show on your quotes</legend>
+                            <div class="o_int_qs_tile o_int_qs_show" role="group" aria-labelledby="int_qs_t_show">
+                                <div class="o_int_qs_tile_title" id="int_qs_t_show"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-eye"/></span>What to show on your quotes</div>
                                 <input type="hidden" name="quote_show_form" value="1"/>
                                 <div class="o_int_qs_switches">
                                     <div t-foreach="int_show_options" t-as="int_opt" class="form-check form-switch o_int_qs_switch">
@@ -214,7 +214,7 @@
                                     </div>
                                 </div>
                                 <div class="form-text o_int_qs_hint">From your company details. Turn off anything you don't want your customer to see.</div>
-                            </fieldset>
+                            </div>
 
                             <div class="o_int_qs_tile">
                                 <label class="o_int_qs_tile_title" for="int_qs_footer"><span class="o_int_qs_tile_icon" aria-hidden="true"><i class="fa fa-file-text-o"/></span>Footer line</label>
