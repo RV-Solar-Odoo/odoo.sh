@@ -450,8 +450,14 @@ class HelpdeskTicket(models.Model):
 
     @api.model
     def _int_help_confirm_received(self, ticket):
-        """Send one receipt when the New stage did not send its own."""
-        if ticket.message_ids.filtered(lambda message: message.message_type == "auto_comment"):
+        """Send one receipt when the New stage has no email template of its own.
+
+        Helpdesk posts the stage's template when the transaction is saved, after
+        this runs, so the template is checked rather than the chatter. Checking
+        the chatter sent the receipt twice, and replies to the extra copy (deleted
+        after sending, with no Reply-To) became new tickets on the support@ team.
+        """
+        if ticket.stage_id.template_id:
             return
         email = (ticket.partner_email or "").strip()
         if not email:
@@ -459,16 +465,21 @@ class HelpdeskTicket(models.Model):
                 "Help ticket %s has no customer email, so no receipt was sent.", ticket.id,
             )
             return
-        template = ticket.stage_id.template_id
-        if not template:
-            template = self.env.ref(
-                "int_helpdesk_customizations.mail_template_help_received",
-                raise_if_not_found=False,
-            )
+        template = self.env.ref(
+            "int_helpdesk_customizations.mail_template_help_received",
+            raise_if_not_found=False,
+        )
         if not template:
             _logger.warning("No receipt template for help ticket %s.", ticket.id)
             return
-        template.sudo().send_mail(ticket.id, force_send=False)
+        # Keep the email on the ticket so a reply to it finds the ticket, and
+        # send replies to the ticket's address rather than the From address.
+        reply_to = ticket._notify_get_reply_to(author_id=ticket.partner_id.id)[ticket.id]
+        template.sudo().send_mail(
+            ticket.id,
+            force_send=False,
+            email_values={"auto_delete": False, "reply_to": reply_to},
+        )
 
     def _message_get_default_recipients(self):
         recipients = super()._message_get_default_recipients()

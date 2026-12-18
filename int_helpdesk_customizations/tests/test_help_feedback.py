@@ -655,6 +655,28 @@ class TestHelpFeedback(TransactionCase):
             ("email_to", "ilike", email),
         ])
         self.assertTrue(mail)
+        self.assertFalse(mail.auto_delete)
+        self.assertTrue(mail.reply_to)
+
+    def test_stage_template_is_the_only_receipt(self):
+        stage = self.env["helpdesk.stage"].search([
+            ("team_ids", "in", self.general_team.id),
+        ], order="sequence, id", limit=1)
+        template = self.env.ref("int_helpdesk_customizations.mail_template_help_received")
+        stage.template_id = template
+        result = self._submit("feedback", {
+            "area": "shipping",
+            "description": "Only one receipt please",
+        })
+        self.assertFalse(result.get("error"), result.get("error"))
+        ticket = result["ticket"]
+        sent_by_us = self.env["mail.mail"].sudo().search([
+            ("model", "=", "helpdesk.ticket"),
+            ("res_id", "=", ticket.id),
+            ("subject", "=", template._render_field("subject", ticket.ids)[ticket.id]),
+            ("mail_message_id.message_type", "=", "email_outgoing"),
+        ])
+        self.assertFalse(sent_by_us, "The stage sends the receipt; the form must not send another.")
 
     def test_reply_uses_the_customer_email_when_it_differs(self):
         ticket = self.env["helpdesk.ticket"].with_company(self.company).create({

@@ -27,13 +27,13 @@ If a list has no one to notify, the sale order's salesperson is used when the ti
 
 Help & Feedback is only shown to a logged-in dealer. The ticket’s customer is that user, with their name and email taken from the account, so those forms do not ask for them. The public website forms still require a name and email, and a logged-in visitor sees those fields filled in.
 
-Creating the ticket in **New** sends that stage's email template. General Inquiries and RVSB Returns share a New stage whose template is **Helpdesk: Ticket Received**. If a team's New stage has no template, this module sends **Help & Feedback received** to the email on the account instead. Edit that wording under **Settings → Technical → Email Templates**.
+Creating the ticket in **New** sends that stage's email template. General Inquiries and RVSB Returns share a New stage whose template is **Helpdesk: Ticket Received**. If a team's New stage has no template, this module sends **Help & Feedback received** to the email on the account instead. Only one of the two is ever sent; the copy this module sends stays on the ticket so replies to it land there. Edit that wording under **Settings → Technical → Email Templates**.
 
 ## Email replies
 
 A customer can answer any ticket email by replying to it. A reply goes on the ticket even when it is sent to info@, which would otherwise start a new lead or ticket.
 
-Mail apps normally send a reply with headers that name the email it answers. Some, such as Outlook on a phone, leave them out. A reply without them still goes on the ticket when its subject starts with "Re:" and either names the ticket's reference ("Reference 01380" or "(#01380)") or is the ticket's name, and the sender is the ticket's customer or one of its followers. Anyone else's email with that subject becomes a new ticket.
+Mail apps normally send a reply with headers that name the email it answers. If the headers are missing, or name an email that is no longer in Odoo, the reply still goes on the ticket when its subject starts with "Re:" and either names the ticket's reference ("Reference 01380" or "(#01380)") or is the ticket's name, and the sender is the ticket's customer or one of its followers. Anyone else's email with that subject becomes a new ticket.
 
 When the ticket's customer is the author of a ticket email (the receipt sent when they submit a form, even if they are staff), its Reply-To is named after the team, for example "General Inquiries" <info@rvsolarandbattery.com>. Odoo would put the customer's own name there. Staff replies keep the staff member's name.
 
