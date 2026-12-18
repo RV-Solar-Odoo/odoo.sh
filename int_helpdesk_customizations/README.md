@@ -35,7 +35,7 @@ A customer can answer any ticket email by replying to it. A reply goes on the ti
 
 Mail apps normally send a reply with headers that name the email it answers. Some, such as Outlook on a phone, leave them out. A reply without them still goes on the ticket when its subject starts with "Re:" and either names the ticket's reference ("Reference 01380" or "(#01380)") or is the ticket's name, and the sender is the ticket's customer or one of its followers. Anyone else's email with that subject becomes a new ticket.
 
-When the customer is the author of a ticket email (the receipt sent when they submit a form), its Reply-To is named after the team, for example "General Inquiries" <info@rvsolarandbattery.com>. Odoo would put the customer's own name there. Staff replies keep the staff member's name.
+When the ticket's customer is the author of a ticket email (the receipt sent when they submit a form, even if they are staff), its Reply-To is named after the team, for example "General Inquiries" <info@rvsolarandbattery.com>. Odoo would put the customer's own name there. Staff replies keep the staff member's name.
 
 ## Who sees the hub
 

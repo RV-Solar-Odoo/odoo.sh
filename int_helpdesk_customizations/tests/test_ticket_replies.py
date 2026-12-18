@@ -118,3 +118,14 @@ class TestTicketReplies(TransactionCase):
         reply_to = self.ticket._notify_get_reply_to(author_id=staff.partner_id.id)[self.ticket.id]
         self.assertIn(staff.name, reply_to)
         self.assertNotIn("Reply Test Team", reply_to)
+
+    def test_staff_who_is_the_customer_gets_the_team_name(self):
+        staff = self.env.user
+        ticket = self.env["helpdesk.ticket"].with_company(self.company).create({
+            "name": "Staff testing the form",
+            "team_id": self.team.id,
+            "partner_id": staff.partner_id.id,
+            "company_id": self.company.id,
+        })
+        reply_to = ticket._notify_get_reply_to(author_id=staff.partner_id.id)[ticket.id]
+        self.assertIn("Reply Test Team", reply_to)

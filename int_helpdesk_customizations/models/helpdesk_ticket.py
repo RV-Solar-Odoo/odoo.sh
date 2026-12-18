@@ -71,16 +71,19 @@ class HelpdeskTicket(models.Model):
         return res
 
     def _notify_get_reply_to_formatted_email(self, record_email, author_id=False):
-        """Name the Reply-To after the team when a customer wrote the message.
+        """Name the Reply-To after the team when the ticket's customer (or anyone
+        who is not staff) wrote the message.
 
         Odoo names it after the author. The receipt sent when a customer submits
         a ticket is authored by that customer, so it went out as
         ``"Customer Name" <info@...>``: their own name on the address they reply to.
         """
         author = self.env["res.partner"].sudo().browse(author_id) if author_id else self.env.user.partner_id
-        if not self or author.sudo().user_ids.filtered(lambda user: user._is_internal()):
-            return super()._notify_get_reply_to_formatted_email(record_email, author_id=author_id)
         ticket = self[:1].sudo()
+        is_customer = bool(author) and author in ticket.partner_id
+        is_staff = bool(author.user_ids.filtered(lambda user: user._is_internal()))
+        if not ticket or (is_staff and not is_customer):
+            return super()._notify_get_reply_to_formatted_email(record_email, author_id=author_id)
         name = ticket.team_id.name or ticket.company_id.name or self.env.company.name
         formatted = tools.formataddr((name, record_email)) if name else record_email
         # Same limit as Odoo: a longer Reply-To can fold badly and break DKIM.
