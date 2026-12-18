@@ -859,29 +859,171 @@ $int-q-field: #c9d6ea;
 .o_int_qs_form {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: 10px;
+    background: #f7f8fb;
 }
 
-// MAP, MSRP, and Discount sit on one row. The percent box belongs to Discount.
-.o_int_qs_basis {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 1.75rem;
-    row-gap: 0.75rem;
+// Six tiles in two columns on a light panel. Tiles in a row share one height,
+// and each hint sits at the bottom so the hints in a row line up.
+.o_int_qs_tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
 
-    > .form-check {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        min-height: 0;
-        margin: 0;
-        padding-left: 0;
+.o_int_qs_tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid #dcdfe8;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.o_int_qs .o_int_qs_tile_title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: $int-q-ink;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.o_int_qs_tile_icon {
+    display: inline-flex;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #eef4fb;
+    color: $int-q-blue;
+    font-size: 0.85rem;
+}
+
+.o_int_qs_hint {
+    margin-top: auto;
+}
+
+// MAP, MSRP, Discount as one three-way toggle.
+.o_int_qs_seg {
+    display: flex;
+    width: 100%;
+
+    .btn {
+        flex: 1 1 0;
+        min-height: 40px;
+        border: 1px solid #d3d7e2;
+        background: #fff;
+        color: $int-q-ink;
+        font-weight: 500;
+    }
+
+    .btn-check:checked + .btn {
+        border-color: $int-q-blue;
+        background: $int-q-blue;
+        color: #fff;
+    }
+
+    .btn-check:focus-visible + .btn {
+        outline: 2px solid $int-q-blue;
+        outline-offset: 2px;
+    }
+}
+
+// The percent box shows only when Discount is picked.
+.o_int_qs_discount_choice {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.o_int_qs_tile:not(:has(#int_basis_discount:checked)) .o_int_qs_discount_choice {
+    display: none;
+}
+
+.o_int_qs_logo_row {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.o_int_qs_logo_pick {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.o_int_qs_btn {
+    min-height: 38px;
+    border: 1px solid #d3d7e2;
+    background: #fff;
+    color: $int-q-ink;
+    font-weight: 500;
+
+    &:hover {
+        border-color: #b9bfd0;
+        background: #f7f8fb;
+    }
+}
+
+.o_int_qs_logo_pick:has(.js-int-qs-logo:focus-visible) .o_int_qs_btn {
+    outline: 2px solid $int-q-blue;
+    outline-offset: 2px;
+}
+
+.o_int_qs_logo_name {
+    max-width: 100%;
+    overflow: hidden;
+    color: $int-q-muted;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:empty {
+        display: none;
+    }
+}
+
+// Two columns of switches; the last one (Prepared by) runs across.
+.o_int_qs_switches {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.25rem;
+}
+
+.o_int_qs_switch.form-check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0.45rem 0;
+    border-top: 1px solid #eef0f6;
+
+    &:nth-child(-n + 2) {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    &:last-child {
+        grid-column: 1 / -1;
     }
 
     .form-check-input {
         float: none;
-        position: static;
+        flex: 0 0 auto;
         margin: 0;
     }
 
@@ -915,20 +1057,14 @@ $int-q-field: #c9d6ea;
     cursor: text;
 }
 
-.o_int_qs_discount_choice:not(:has(#int_basis_discount:checked)) {
-    .o_int_qs_discount_input,
-    .o_int_qs_discount_off {
-        opacity: 0.4;
-    }
-}
-
 .o_int_qs_logo {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: 0 0 96px;
     width: 96px;
-    height: 96px;
-    border: 1px solid $int-q-line;
+    height: 64px;
+    border: 1px dashed #c9cdd9;
     border-radius: 10px;
     background: #fff;
 
@@ -943,14 +1079,13 @@ $int-q-field: #c9d6ea;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.85rem;
+    gap: 0.5rem;
 }
 
 .o_int_qs_swatch {
     position: relative;
-    width: 44px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
     margin: 0;
     border-radius: 50%;
     cursor: pointer;
@@ -983,7 +1118,7 @@ $int-q-field: #c9d6ea;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    height: 44px;
+    height: 32px;
     margin: 0;
     padding: 0;
     color: $int-q-body;
@@ -1001,12 +1136,12 @@ $int-q-field: #c9d6ea;
 
     .o_int_qs_custom_swatch {
         display: block;
-        width: 44px;
-        height: 44px;
+        width: 32px;
+        height: 32px;
         border: 0;
         border-radius: 50%;
         outline: none;
-        flex: 0 0 44px;
+        flex: 0 0 32px;
     }
 
     &:has(.js-int-qs-custom-pick:checked) .o_int_qs_custom_swatch {
@@ -1220,6 +1355,16 @@ $int-q-field: #c9d6ea;
     .o_int_qs_side {
         position: static;
         order: -1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .o_int_qs_form {
+        padding: 0.75rem;
+    }
+
+    .o_int_qs_tiles {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 

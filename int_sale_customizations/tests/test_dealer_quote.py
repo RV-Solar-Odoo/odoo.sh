@@ -732,6 +732,16 @@ class TestDealerQuotePages(HttpCase):
         self.assertLess(percent, page.text.find("What a new quote starts at"))
         self.assertIn(">off MSRP<", page.text)
         self.assertNotIn(">Percent off MSRP<", page.text)
+        # Tiles in matched pairs: price + logo, accent + what to show, footer + subheading.
+        self.assertIn("o_int_qs_tiles", page.text)
+        order = [page.text.find(t) for t in (
+            "Default customer price", 'for="int_qs_logo"', "Quote accent colour",
+            "What to show on your quotes", 'for="int_qs_footer"', 'for="int_qs_sub"')]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn(-1, order)
+        # Footer and subheading carry no hint.
+        self.assertNotIn("Your terms, licence number", page.text)
+        self.assertNotIn("The short line under your company name", page.text)
         self.assertIn("js-int-qs-grid", page.text)
         self.assertIn('name="quote_accent_custom"', page.text)
         self.assertIn('name="logo"', page.text)
