@@ -1,5 +1,6 @@
 from odoo import api, models, tools
 from odoo.fields import Command
+from odoo.tools import email_split
 
 REPLY_TO = "info@rvsolarandbattery.com"
 
@@ -64,27 +65,38 @@ class HelpdeskTicket(models.Model):
 
     def _notify_get_reply_to(self, default=None, author_id=False):
         res = super()._notify_get_reply_to(default=default, author_id=author_id)
-        for ticket in self.filtered(lambda t: not t.team_id.alias_email):
-            res[ticket.id] = ticket._notify_get_reply_to_formatted_email(
-                REPLY_TO, author_id=author_id,
-            )
+        for ticket in self:
+            if ticket.team_id.alias_email:
+                # Helpdesk formats the team's alias on the team, not here.
+                emails = email_split(res.get(ticket.id) or "")
+                email = emails[0] if emails else False
+            else:
+                email = REPLY_TO
+                res[ticket.id] = ticket._notify_get_reply_to_formatted_email(email, author_id=author_id)
+            if email and ticket._int_help_reply_to_names_team(author_id):
+                res[ticket.id] = ticket._int_help_team_reply_to(email)
         return res
 
-    def _notify_get_reply_to_formatted_email(self, record_email, author_id=False):
-        """Name the Reply-To after the team when the ticket's customer (or anyone
-        who is not staff) wrote the message.
+    def _int_help_reply_to_names_team(self, author_id):
+        """True when the ticket's customer, or anyone who is not staff, wrote the message.
 
-        Odoo names it after the author. The receipt sent when a customer submits
-        a ticket is authored by that customer, so it went out as
+        Odoo names the Reply-To after the author. The receipt sent when a customer
+        submits a ticket is authored by that customer, so it went out as
         ``"Customer Name" <info@...>``: their own name on the address they reply to.
+        Staff answering a ticket keep their own name.
         """
+        self.ensure_one()
         author = self.env["res.partner"].sudo().browse(author_id) if author_id else self.env.user.partner_id
-        ticket = self[:1].sudo()
-        is_customer = bool(author) and author in ticket.partner_id
-        is_staff = bool(author.user_ids.filtered(lambda user: user._is_internal()))
-        if not ticket or (is_staff and not is_customer):
-            return super()._notify_get_reply_to_formatted_email(record_email, author_id=author_id)
+        if not author:
+            return True
+        if author in self.sudo().partner_id:
+            return True
+        return not author.sudo().user_ids.filtered(lambda user: user._is_internal())
+
+    def _int_help_team_reply_to(self, email):
+        self.ensure_one()
+        ticket = self.sudo()
         name = ticket.team_id.name or ticket.company_id.name or self.env.company.name
-        formatted = tools.formataddr((name, record_email)) if name else record_email
+        formatted = tools.formataddr((name, email)) if name else email
         # Same limit as Odoo: a longer Reply-To can fold badly and break DKIM.
-        return formatted if len(formatted) < 68 else record_email
+        return formatted if len(formatted) < 68 else email

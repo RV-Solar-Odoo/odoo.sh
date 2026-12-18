@@ -129,3 +129,22 @@ class TestTicketReplies(TransactionCase):
         })
         reply_to = ticket._notify_get_reply_to(author_id=staff.partner_id.id)[ticket.id]
         self.assertIn("Reply Test Team", reply_to)
+
+    def test_team_alias_reply_to_is_named_after_the_team(self):
+        alias_team = self.env["helpdesk.team"].create({
+            "name": "Alias Reply Team",
+            "company_id": self.company.id,
+            "use_alias": True,
+            "alias_name": "alias-reply-team-test",
+        })
+        if not alias_team.alias_email:
+            self.skipTest("No alias domain in this database.")
+        ticket = self.env["helpdesk.ticket"].with_company(self.company).create({
+            "name": "Alias team ticket",
+            "team_id": alias_team.id,
+            "partner_id": self.customer.id,
+            "company_id": self.company.id,
+        })
+        reply_to = ticket._notify_get_reply_to(author_id=self.customer.id)[ticket.id]
+        self.assertIn("Alias Reply Team", reply_to)
+        self.assertNotIn("Reply Customer", reply_to)
