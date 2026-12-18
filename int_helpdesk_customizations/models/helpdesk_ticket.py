@@ -1,4 +1,4 @@
-from odoo import api, models
+from odoo import api, models, tools
 from odoo.fields import Command
 
 REPLY_TO = "info@rvsolarandbattery.com"
@@ -65,7 +65,23 @@ class HelpdeskTicket(models.Model):
     def _notify_get_reply_to(self, default=None, author_id=False):
         res = super()._notify_get_reply_to(default=default, author_id=author_id)
         for ticket in self.filtered(lambda t: not t.team_id.alias_email):
-            res[ticket.id] = self._notify_get_reply_to_formatted_email(
+            res[ticket.id] = ticket._notify_get_reply_to_formatted_email(
                 REPLY_TO, author_id=author_id,
             )
         return res
+
+    def _notify_get_reply_to_formatted_email(self, record_email, author_id=False):
+        """Name the Reply-To after the team when a customer wrote the message.
+
+        Odoo names it after the author. The receipt sent when a customer submits
+        a ticket is authored by that customer, so it went out as
+        ``"Customer Name" <info@...>``: their own name on the address they reply to.
+        """
+        author = self.env["res.partner"].sudo().browse(author_id) if author_id else self.env.user.partner_id
+        if not self or author.sudo().user_ids.filtered(lambda user: user._is_internal()):
+            return super()._notify_get_reply_to_formatted_email(record_email, author_id=author_id)
+        ticket = self[:1].sudo()
+        name = ticket.team_id.name or ticket.company_id.name or self.env.company.name
+        formatted = tools.formataddr((name, record_email)) if name else record_email
+        # Same limit as Odoo: a longer Reply-To can fold badly and break DKIM.
+        return formatted if len(formatted) < 68 else record_email
