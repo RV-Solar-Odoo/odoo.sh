@@ -545,6 +545,187 @@ function intQsRefresh(form) {
             line.classList.toggle("d-none", !toggle.checked);
         }
     }
+    intQsTrack(form);
+}
+
+// Quote Settings: the Save button shows whether anything is unsaved (blue Save Changes)
+// or not (grey Saved with a check). Saving posts in the background and says so beside
+// the button; leaving with unsaved changes asks first.
+function intQsSnapshot(form) {
+    const parts = [];
+    for (const [key, value] of new FormData(form)) {
+        if (key !== "csrf_token" && key !== "logo") {
+            parts.push([key, value]);
+        }
+    }
+    return JSON.stringify(parts);
+}
+
+function intQsDirty(form) {
+    if (form.dataset.intClean === undefined) {
+        return false;
+    }
+    const logo = form.querySelector(".js-int-qs-logo");
+    return Boolean(logo && logo.files && logo.files.length) || intQsSnapshot(form) !== form.dataset.intClean;
+}
+
+function intQsSaveState(form, state) {
+    const button = form.querySelector(".js-int-qs-save");
+    if (!button) {
+        return;
+    }
+    const label = button.querySelector(".js-int-qs-save-label");
+    if (label) {
+        label.textContent = { dirty: "Save Changes", saving: "Saving\u2026", saved: "Saved" }[state];
+    }
+    button.classList.toggle("is-saved", state === "saved");
+    button.disabled = state !== "dirty";
+}
+
+function intQsStatus(form, text, kind) {
+    const status = form.querySelector(".js-int-qs-status");
+    if (!status) {
+        return;
+    }
+    status.textContent = text || "";
+    status.classList.toggle("is-ok", kind === "ok");
+    status.classList.toggle("is-error", kind === "error");
+}
+
+function intQsTrack(form) {
+    if (form.dataset.intClean === undefined || form.dataset.intSaving === "1") {
+        return;
+    }
+    const dirty = intQsDirty(form);
+    intQsSaveState(form, dirty ? "dirty" : "saved");
+    if (dirty && form.querySelector(".js-int-qs-status.is-ok")) {
+        intQsStatus(form, "");
+    }
+}
+
+function intQsSave(form) {
+    const sent = intQsSnapshot(form);
+    form.dataset.intSaving = "1";
+    intQsSaveState(form, "saving");
+    intQsStatus(form, "");
+    return fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        credentials: "same-origin",
+    }).then((response) => {
+        const url = new URL(response.url, window.location.href);
+        const error = url.searchParams.get("int_error");
+        if (error) {
+            throw new Error(error);
+        }
+        if (!response.ok || !url.searchParams.has("saved")) {
+            throw new Error("Couldn't save your settings. Check your connection and try again.");
+        }
+        const logo = form.querySelector(".js-int-qs-logo");
+        if (logo) {
+            logo.value = "";
+        }
+        const name = form.querySelector(".js-int-qs-logo-name");
+        if (name) {
+            name.textContent = "";
+        }
+        form.dataset.intClean = sent;
+        form.dataset.intSaving = "";
+        intQsTrack(form);
+        intQsStatus(form, "Quote settings saved.", "ok");
+    }).catch((error) => {
+        form.dataset.intSaving = "";
+        intQsSaveState(form, "dirty");
+        intQsStatus(form, error.message || "Couldn't save your settings.", "error");
+        throw error;
+    });
+}
+
+document.addEventListener("submit", (ev) => {
+    const form = ev.target.closest(".js-int-qs-form");
+    if (!form || form.dataset.intClean === undefined) {
+        return;
+    }
+    ev.preventDefault();
+    intQsSave(form).catch(() => {
+        // Shown beside the button.
+    });
+});
+
+let intQsLeaveGo = null;
+
+document.addEventListener("click", (ev) => {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+        return;
+    }
+    const link = ev.target.closest("a[href]");
+    const form = document.querySelector(".js-int-qs-form");
+    const dialog = document.querySelector(".js-int-qs-leave");
+    if (!link || !form || !dialog || typeof dialog.showModal !== "function" || !intQsDirty(form)) {
+        return;
+    }
+    const href = link.getAttribute("href") || "";
+    if (link.target === "_blank" || link.hasAttribute("download") || !href || href.startsWith("#")
+        || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("javascript:")) {
+        return;
+    }
+    ev.preventDefault();
+    intQsLeaveGo = () => window.location.assign(link.href);
+    dialog.showModal();
+});
+
+document.addEventListener("click", (ev) => {
+    const button = ev.target.closest(".js-int-qs-leave-stay, .js-int-qs-leave-discard, .js-int-qs-leave-save");
+    if (!button) {
+        return;
+    }
+    const dialog = button.closest(".js-int-qs-leave");
+    const form = document.querySelector(".js-int-qs-form");
+    const go = intQsLeaveGo;
+    intQsLeaveGo = null;
+    if (dialog && dialog.open) {
+        dialog.close();
+    }
+    if (!form || !go || button.classList.contains("js-int-qs-leave-stay")) {
+        return;
+    }
+    if (button.classList.contains("js-int-qs-leave-discard")) {
+        form.dataset.intLeaving = "1";
+        go();
+        return;
+    }
+    intQsSave(form).then(go, () => {
+        // Stay on the page; the error is beside the button.
+    });
+});
+
+window.addEventListener("beforeunload", (ev) => {
+    const form = document.querySelector(".js-int-qs-form");
+    if (form && form.dataset.intLeaving !== "1" && intQsDirty(form)) {
+        ev.preventDefault();
+        ev.returnValue = "";
+    }
+});
+
+function intQsBoot() {
+    const form = document.querySelector(".js-int-qs-form");
+    if (!form) {
+        return;
+    }
+    form.dataset.intClean = intQsSnapshot(form);
+    intQsTrack(form);
+    // A save that came back through the page (no JavaScript path) shows its note once.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("saved")) {
+        url.searchParams.delete("saved");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", intQsBoot);
+} else {
+    intQsBoot();
 }
 
 document.addEventListener("focusin", (ev) => {

@@ -754,6 +754,11 @@ class TestDealerQuotePages(HttpCase):
             "quote_footer": "Thanks!",
         }, files={"logo": ("logo.png", PNG, "image/png")})
         self.assertEqual(saved.status_code, 200)
+        # The saved note sits beside the Save button; the page warns before leaving unsaved.
+        self.assertIn("Quote settings saved.", saved.text)
+        self.assertIn("js-int-qs-save", saved.text)
+        self.assertIn("js-int-qs-leave", saved.text)
+        self.assertNotIn("Quote settings saved.", page.text)
         self.dealer.invalidate_recordset()
         self.assertEqual(self.dealer.int_quote_accent, "#0054a8")
         self.assertEqual(self.dealer.int_quote_subheading, "Mobile power")
