@@ -125,7 +125,6 @@
                 <h3>Customer Quotes</h3>
                 <t t-call="int_sale_customizations.portal_customer_quote_tabs"/>
                 <div t-if="int_error" class="alert alert-warning" role="alert" t-out="int_error"/>
-                <div t-if="int_saved and not int_error" class="alert alert-success" role="status">Quote settings saved.</div>
                 <div class="o_int_qs">
                     <form action="/my/customer-quotes/settings" method="post" enctype="multipart/form-data" class="o_int_qs_form js-int-qs-form">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -229,7 +228,10 @@
                             </div>
                         </div>
 
-                        <div><button type="submit" class="btn btn-primary">Save Changes</button></div>
+                        <div class="o_int_qs_savebar">
+                            <button type="submit" class="btn btn-primary js-int-qs-save"><i class="fa fa-check" aria-hidden="true"/> <span class="js-int-qs-save-label">Save Changes</span></button>
+                            <span t-attf-class="o_int_qs_status js-int-qs-status #{'is-ok' if int_saved and not int_error else ''}" role="status" aria-live="polite"><t t-if="int_saved and not int_error">Quote settings saved.</t></span>
+                        </div>
                     </form>
 
                     <div class="o_int_qs_side">
@@ -268,6 +270,15 @@
                         </div>
                     </div>
                 </div>
+                <dialog class="o_int_quote_dialog js-int-qs-leave">
+                    <h2>Save your quote settings?</h2>
+                    <p>You have changes that aren't saved yet.</p>
+                    <div class="o_int_quote_dialog_actions">
+                        <button type="button" class="btn btn-link js-int-qs-leave-stay">Stay</button>
+                        <button type="button" class="btn btn-outline-secondary js-int-qs-leave-discard">Don't Save</button>
+                        <button type="button" class="btn btn-primary js-int-qs-leave-save">Save Changes</button>
+                    </div>
+                </dialog>
             </div>
         </t>
     </template>

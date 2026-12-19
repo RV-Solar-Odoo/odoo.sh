@@ -865,6 +865,77 @@ $int-q-field: #c9d6ea;
     background: #f7f8fb;
 }
 
+// Save bar: stays at the bottom of the screen while the form is in view, so Save Changes
+// and its "saved" note are always visible. Nothing unsaved: a grey "Saved" with a check.
+.o_int_qs_savebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0 -1rem -1rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid $int-q-line;
+    border-radius: 0 0 10px 10px;
+    background: #f7f8fb;
+
+    .js-int-qs-save {
+        min-width: 9.5rem;
+
+        .fa-check {
+            display: none;
+        }
+    }
+
+    .js-int-qs-save.is-saved,
+    .js-int-qs-save.is-saved:disabled {
+        border-color: $int-q-line;
+        background: #fff;
+        box-shadow: none;
+        color: $int-q-muted;
+        font-weight: 500;
+        opacity: 1;
+        cursor: default;
+
+        .fa-check {
+            display: inline-block;
+            color: #2e8540;
+        }
+    }
+}
+
+.o_int_qs_status {
+    font-size: 0.9rem;
+    font-weight: 500;
+
+    &:empty {
+        display: none;
+    }
+
+    &.is-ok {
+        color: #2e8540;
+
+        &::before {
+            content: "\f00c";
+            margin-right: 0.4rem;
+            font-family: FontAwesome;
+        }
+    }
+
+    &.is-error {
+        color: #b42318;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .o_int_qs_savebar {
+        margin: 0 -0.75rem -0.75rem;
+        padding: 0.75rem;
+    }
+}
+
 // Six tiles in two columns on a light panel. Tiles in a row share one height,
 // and each hint sits at the bottom so the hints in a row line up.
 .o_int_qs_tiles {
