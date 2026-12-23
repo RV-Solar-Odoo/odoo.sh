@@ -10,8 +10,11 @@ const VEHICLES = ["rv", "boat", "van", "cabin", "rv"];
  * Kit Builder teaser: while .kt-track scrolls past, .kt-pin stays stuck to the viewport
  * (CSS) and this reads the scroll position once per frame and writes:
  *   - data-kt-step (1-7) and data-kt-vehicle on .kt-track, which the SCSS turns into
- *     the visible text, parts, lines and step number;
- *   - --p (0-1) on .kt-track for the progress bar.
+ *     the visible text, parts, lines and labels;
+ *   - --p (0-1) on .kt-track for the rail's progress line.
+ * It also builds the step rail from the step labels, so the rail always matches the
+ * edited text and is never saved into the page.
+ *
  * The section height comes from CSS alone, so the page is the same height before and
  * after this starts and a restored scroll position doesn't move.
  *
@@ -21,14 +24,11 @@ const VEHICLES = ["rv", "boat", "van", "cabin", "rv"];
  */
 export class KitTeaser extends Interaction {
     static selector = ".s_kit_teaser";
-    dynamicContent = {
-        ".kt-dot": { "t-on-click.noUpdate": this.onDotClick },
-    };
 
     setup() {
         this.track = this.el.querySelector(".kt-track");
         this.pin = this.el.querySelector(".kt-pin");
-        this.dots = [...this.el.querySelectorAll(".kt-dot")];
+        this.railItems = [];
         this.step = 0;
         this.vehicle = "";
         this.frame = 0;
@@ -44,6 +44,7 @@ export class KitTeaser extends Interaction {
             this.buildStills();
             return;
         }
+        this.buildRail();
         this.measureLines();
         this.el.classList.add("kt-live");
         // Capture, because some layouts scroll #wrapwrap instead of the window and scroll
@@ -76,18 +77,75 @@ export class KitTeaser extends Interaction {
         if (step !== this.step) {
             this.step = step;
             this.track.dataset.ktStep = String(step);
-            for (const dot of this.dots) {
-                if (Number(dot.dataset.ktGo) === step) {
-                    dot.setAttribute("aria-current", "step");
+            this.railItems.forEach((item, index) => {
+                const n = index + 1;
+                item.classList.toggle("is-done", n < step);
+                item.classList.toggle("is-active", n === step);
+                const button = item.firstElementChild;
+                if (n === step) {
+                    button.setAttribute("aria-current", "step");
                 } else {
-                    dot.removeAttribute("aria-current");
+                    button.removeAttribute("aria-current");
                 }
-            }
+            });
         }
         if (vehicle !== this.vehicle) {
             this.vehicle = vehicle;
             this.track.dataset.ktVehicle = vehicle;
         }
+    }
+
+    /** One row per step: its number and its label (without an old "01 / " prefix). */
+    buildRail() {
+        const copy = this.el.querySelector(".kt-copy");
+        const steps = [...this.el.querySelectorAll(".kt-step")];
+        if (!copy || !steps.length) {
+            return;
+        }
+        const rail = document.createElement("ol");
+        rail.className = "kt-rail";
+        const fill = document.createElement("span");
+        fill.className = "kt-rail-fill";
+        fill.setAttribute("aria-hidden", "true");
+        rail.appendChild(fill);
+        steps.forEach((stepEl, index) => {
+            const n = index + 1;
+            const name = (stepEl.querySelector(".kt-label")?.textContent || "")
+                .replace(/^\s*\d+\s*\/\s*/, "")
+                .trim();
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "kt-rail-btn";
+            button.dataset.ktGo = String(n);
+            const num = document.createElement("span");
+            num.className = "kt-rail-n";
+            num.textContent = String(n).padStart(2, "0");
+            const label = document.createElement("span");
+            label.className = "kt-rail-t";
+            label.textContent = name;
+            button.append(num, label);
+            item.appendChild(button);
+            rail.appendChild(item);
+            this.railItems.push(item);
+        });
+        this.addListener(rail, "click.noUpdate", this.onRailClick);
+        this.insert(rail, copy, "beforeend");
+    }
+
+    onRailClick(ev) {
+        const button = ev.target.closest(".kt-rail-btn");
+        const step = Number(button?.dataset.ktGo);
+        if (!step) {
+            return;
+        }
+        const rect = this.track.getBoundingClientRect();
+        const distance = Math.max(1, rect.height - this.pin.offsetHeight);
+        // Land a little way into the step; step 1 starts at the very top so the vehicles
+        // cycle again.
+        const p = step === 1 ? 0 : (step - 1 + 0.35) / STEPS;
+        const scroller = getScrollingElement(this.el.ownerDocument);
+        scroller.scrollTo({ top: scroller.scrollTop + rect.top + p * distance, behavior: "smooth" });
     }
 
     /** Lines draw themselves with stroke-dashoffset, so each one needs its length. */
@@ -99,20 +157,6 @@ export class KitTeaser extends Interaction {
                 // Not rendered: the line simply fades in instead of drawing.
             }
         }
-    }
-
-    onDotClick(ev) {
-        const step = Number(ev.currentTarget.dataset.ktGo);
-        if (!step) {
-            return;
-        }
-        const rect = this.track.getBoundingClientRect();
-        const distance = Math.max(1, rect.height - this.pin.offsetHeight);
-        // Land a little way into the step; step 1 starts at the very top so the vehicles
-        // cycle again.
-        const p = step === 1 ? 0 : (step - 1 + 0.35) / STEPS;
-        const scroller = getScrollingElement(this.el.ownerDocument);
-        scroller.scrollTo({ top: scroller.scrollTop + rect.top + p * distance, behavior: "smooth" });
     }
 
     /** Reduced motion: a still of the illustration after each step's text. */
@@ -146,9 +190,6 @@ export class KitTeaser extends Interaction {
             if (!path.getAttribute("style")) {
                 path.removeAttribute("style");
             }
-        }
-        for (const dot of this.dots) {
-            dot.removeAttribute("aria-current");
         }
     }
 }

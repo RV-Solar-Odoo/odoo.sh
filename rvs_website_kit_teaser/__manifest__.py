@@ -1,6 +1,6 @@
 {
     'name': "RV Solar Kit Builder Teaser",
-    'version': "19.0.1.0.0",
+    'version': "19.0.1.1.0",
     'category': "Website",
     'summary': "Homepage snippet that shows, step by step, how the Kit Builder puts a power system together",
     'author': "Internal",
