@@ -1,0 +1,18 @@
+// Snippets dialog preview: the section is seven screens tall on the page, so show one
+// unpinned screen (step 1 text beside the finished system).
+.o_snippet_preview_wrap [data-snippet="s_kit_builder_teaser"] {
+    .kt-track {
+        height: auto !important;
+    }
+
+    .kt-pin {
+        position: relative !important;
+        height: auto !important;
+        padding: 56px 0 !important;
+    }
+
+    .kt-grid {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+}

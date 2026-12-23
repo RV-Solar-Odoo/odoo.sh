@@ -1,0 +1,678 @@
+// Kit Builder teaser (rvs_website_kit_teaser.s_kit_builder_teaser).
+//
+// State comes from attributes, never inline styles, so the same rules drive the live
+// pinned version and the reduced-motion stills:
+//   [data-kt-step="1-7"]  on .kt-track (live) or .kt-still (reduced motion)
+//   [data-kt-vehicle]     rv | boat | van | cabin, on the same element
+//   [data-kt-from="n"]    on each part and line: the step that adds it
+// With no data-kt-step (edit mode, before the script runs) the stage shows the finished
+// system and the text shows step 1.
+//
+// Everything sits under #wrapwrap .s_kit_teaser so it outranks the editor and theme CSS
+// that loads first. Only transform, opacity and stroke-dashoffset animate.
+
+$kt-steps: 7;
+$kt-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+$kt-dur: 0.5s;
+$kt-mobile: 767.98px;
+
+// Mobile camera: the point (in SVG units, viewBox 800 x 480) each step zooms to, and how far.
+$kt-cam: (
+    1: (400, 240, 1.08),
+    2: (380, 290, 1.7),
+    3: (370, 240, 1.1),
+    4: (540, 262, 1.7),
+    5: (530, 220, 1.45),
+    6: (380, 306, 1.7),
+    7: (400, 240, 1.08),
+);
+
+@mixin kt-step-active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity $kt-dur ease, transform $kt-dur $kt-ease, visibility 0s linear 0s;
+}
+
+@mixin kt-dot-active {
+    color: var(--kt-blue-text);
+    font-weight: 700;
+
+    &::after {
+        transform: scaleX(1);
+    }
+}
+
+// Edit mode and reduced motion: no pinning, every step's text in order.
+@mixin kt-stacked {
+    .kt-track {
+        height: auto;
+    }
+
+    .kt-pin {
+        position: relative;
+        height: auto;
+        overflow: visible;
+        display: block;
+        padding: 88px 0;
+    }
+
+    .kt-grid {
+        align-items: start;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .kt-steps {
+        display: block;
+    }
+
+    .kt-step {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: none;
+
+        & + .kt-step {
+            margin-top: 48px;
+        }
+    }
+
+    .kt-nav {
+        display: none;
+    }
+
+    .kt-cam {
+        transform: none;
+    }
+
+    .kt-flow {
+        animation: none;
+    }
+}
+
+#wrapwrap .s_kit_teaser {
+    --kt-bg: #f1f2f6;
+    --kt-panel: #ffffff;
+    --kt-border: #e6e8ef;
+    --kt-ink: #161b2e;
+    --kt-muted: #767c96;
+    --kt-blue: #0054a8;
+    --kt-blue-text: #0054a8;
+    --kt-line: #0054a8;
+    --kt-vehicle: #161b2e;
+    --kt-vehicle-opacity: 0.5;
+    --kt-tint: rgba(0, 84, 168, 0.06);
+    --kt-halo: #2d7ff0;
+    --kt-flow: #0054a8;
+
+    position: relative;
+    padding: 0;
+    background-color: var(--kt-bg);
+    color: var(--kt-ink);
+
+    &.s_kit_teaser_dark {
+        --kt-bg: #0d1424;
+        --kt-panel: #111b30;
+        --kt-border: rgba(255, 255, 255, 0.09);
+        --kt-ink: #ffffff;
+        --kt-muted: #9ba3bf;
+        --kt-blue-text: #6ea8e8;
+        --kt-line: #4d94ff;
+        --kt-vehicle: #ffffff;
+        --kt-vehicle-opacity: 0.7;
+        --kt-tint: rgba(77, 148, 255, 0.08);
+        --kt-halo: #4d94ff;
+        --kt-flow: #ffffff;
+    }
+
+    // ── Pinned layout ────────────────────────────────────────
+    .kt-track {
+        position: relative;
+        height: #{$kt-steps * 100}vh;
+    }
+
+    .kt-pin {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        height: 100svh;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+    }
+
+    .kt-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+        gap: 56px;
+        align-items: center;
+        width: 100%;
+        // Room for the site header, which comes back when scrolling up.
+        padding-top: 72px;
+        padding-bottom: 32px;
+    }
+
+    // ── Text ─────────────────────────────────────────────────
+    .kt-kicker {
+        margin: 0 0 28px;
+        color: var(--kt-blue-text);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+
+    .kt-steps {
+        display: grid;
+    }
+
+    .kt-step {
+        grid-area: 1 / 1;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(14px);
+        transition: opacity $kt-dur ease, transform $kt-dur $kt-ease, visibility 0s linear $kt-dur;
+    }
+
+    .kt-label {
+        margin: 0 0 14px;
+        color: var(--kt-muted);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .kt-title {
+        margin: 0 0 16px;
+        color: var(--kt-ink);
+        font-family: 'Archivo', sans-serif;
+        font-weight: 700;
+        font-variation-settings: "wdth" 112;
+        font-size: clamp(30px, calc(1.4rem + 1.4vw), 48px);
+        line-height: 1.05;
+        letter-spacing: -0.01em;
+    }
+
+    .kt-line {
+        max-width: 30em;
+        margin: 0;
+        color: var(--kt-muted);
+        font-size: 18px;
+        line-height: 1.5;
+    }
+
+    .kt-cta-wrap {
+        margin: 32px 0 0;
+    }
+
+    .btn.kt-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 15px 30px;
+        border: 1px solid var(--kt-blue);
+        border-radius: 0;
+        background-color: var(--kt-blue);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+
+        &:hover,
+        &:focus-visible {
+            border-color: #004386;
+            background-color: #004386;
+            color: #ffffff;
+        }
+
+        .kt-arrow {
+            display: inline-block;
+            transition: transform 0.2s ease;
+        }
+
+        &:hover .kt-arrow {
+            transform: translateX(3px);
+        }
+    }
+
+    // ── Stage ────────────────────────────────────────────────
+    .kt-stage {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--kt-border);
+        background-color: var(--kt-panel);
+    }
+
+    .kt-cam {
+        padding: 28px 28px 64px;
+        transform-origin: 50% 50%;
+        transition: transform 0.7s $kt-ease;
+    }
+
+    .kt-svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: calc(100vh - 240px);
+        overflow: visible;
+        stroke: var(--kt-line);
+        stroke-width: 2;
+    }
+
+    .kt-still {
+        border: 1px solid var(--kt-border);
+        background-color: var(--kt-panel);
+
+        .kt-svg {
+            max-height: none;
+        }
+    }
+
+    // Vehicles
+    .kt-vehicle {
+        stroke: var(--kt-vehicle);
+        opacity: var(--kt-vehicle-opacity);
+    }
+
+    .kt-v {
+        opacity: 0;
+        transform: scale(0.96);
+        transform-origin: 400px 300px;
+        transition: opacity $kt-dur ease, transform $kt-dur $kt-ease;
+    }
+
+    .kt-v-rv {
+        opacity: 1;
+        transform: none;
+    }
+
+    [data-kt-vehicle]:not([data-kt-vehicle="rv"]) .kt-v-rv {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+
+    @each $v in boat, van, cabin {
+        [data-kt-vehicle="#{$v}"] .kt-v-#{$v} {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    .kt-ground {
+        stroke-width: 1.5;
+        opacity: 0.6;
+    }
+
+    // Parts
+    .kt-c {
+        transition: opacity $kt-dur ease, transform $kt-dur $kt-ease;
+
+        rect {
+            fill: var(--kt-tint);
+        }
+    }
+
+    .kt-dash {
+        stroke-dasharray: 6 6;
+    }
+
+    .kt-fine {
+        stroke-width: 1.25;
+    }
+
+    .kt-c rect.kt-solid {
+        fill: var(--kt-panel);
+    }
+
+    .kt-tag {
+        fill: var(--kt-muted);
+        stroke: none;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+    }
+
+    .kt-tag-battery {
+        fill: var(--kt-line);
+        font-size: 12px;
+    }
+
+    // Soft glow behind the part a step adds. The blur is static; only opacity changes.
+    .kt-c .kt-halo {
+        fill: var(--kt-halo);
+        fill-opacity: 0.13;
+        stroke: var(--kt-halo);
+        stroke-opacity: 0.06;
+        stroke-width: 18;
+        filter: blur(10px);
+        opacity: 0;
+        transition: opacity 0.6s ease;
+    }
+
+    // Lines
+    .kt-wire {
+        transition: opacity 0.2s ease, stroke-dashoffset 0.7s $kt-ease 0.1s;
+    }
+
+    &.kt-live .kt-wire {
+        stroke-dasharray: var(--kt-len, none);
+        stroke-dashoffset: 0;
+    }
+
+    .kt-data {
+        stroke-width: 1.5;
+        stroke-dasharray: 3 5;
+        transition: opacity $kt-dur ease;
+    }
+
+    .kt-thick {
+        stroke-width: 5;
+        opacity: 0.25;
+        transition: opacity $kt-dur ease;
+    }
+
+    .kt-flow {
+        stroke: var(--kt-flow);
+        stroke-width: 5;
+        stroke-dasharray: 0 18;
+        transition: opacity $kt-dur ease;
+        animation: kt-flow 1.1s linear infinite;
+    }
+
+    // ── Step state ───────────────────────────────────────────
+    @for $n from 1 through $kt-steps {
+        [data-kt-step="#{$n}"] .kt-step[data-kt-index="#{$n}"] {
+            @include kt-step-active;
+        }
+
+        [data-kt-step="#{$n}"] .kt-dot[data-kt-go="#{$n}"] {
+            @include kt-dot-active;
+        }
+
+        // Parts and lines that a later step adds are not there yet.
+        @if $n < $kt-steps {
+            @for $m from $n + 1 through $kt-steps {
+                [data-kt-step="#{$n}"] [data-kt-from="#{$m}"] {
+                    opacity: 0;
+                }
+
+                [data-kt-step="#{$n}"] .kt-c[data-kt-from="#{$m}"] {
+                    transform: translateY(10px);
+                }
+
+                [data-kt-step="#{$n}"] .kt-wire[data-kt-from="#{$m}"] {
+                    stroke-dashoffset: var(--kt-len, 0);
+                    // On the way back up, let the line retract before it fades.
+                    transition: opacity 0.2s ease 0.5s, stroke-dashoffset 0.6s $kt-ease;
+                }
+            }
+
+            // The newest part glows.
+            [data-kt-step="#{$n}"] .kt-c[data-kt-from="#{$n}"] .kt-halo {
+                opacity: 1;
+            }
+        }
+    }
+
+    // Step 7: the whole system glows.
+    [data-kt-step="#{$kt-steps}"] .kt-c .kt-halo {
+        opacity: 0.75;
+    }
+
+    .kt-track:not([data-kt-step]) {
+        .kt-step[data-kt-index="1"] {
+            @include kt-step-active;
+        }
+
+        .kt-dot[data-kt-go="1"] {
+            @include kt-dot-active;
+        }
+    }
+
+    // ── Step indicator ───────────────────────────────────────
+    .kt-nav {
+        position: absolute;
+        left: 20px;
+        right: 20px;
+        bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .kt-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -8px;
+        height: 2px;
+        overflow: hidden;
+        background-color: var(--kt-border);
+    }
+
+    .kt-progress-bar {
+        display: block;
+        height: 100%;
+        background-color: var(--kt-blue-text);
+        transform: scaleX(var(--p, 0));
+        transform-origin: 0 50%;
+    }
+
+    .kt-dot {
+        position: relative;
+        padding: 8px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: var(--kt-muted);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        cursor: pointer;
+        transition: color 0.3s ease;
+
+        &::after {
+            content: "";
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            bottom: 2px;
+            height: 2px;
+            background-color: currentColor;
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        &:hover {
+            color: var(--kt-ink);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kt-blue-text);
+            outline-offset: 1px;
+        }
+    }
+
+    // ── Mobile ───────────────────────────────────────────────
+    @media (max-width: $kt-mobile) {
+        .kt-track {
+            // The first step takes a full screen, the other six about 70vh each.
+            height: #{100 + ($kt-steps - 1) * 70}vh;
+        }
+
+        .kt-pin {
+            align-items: stretch;
+        }
+
+        .kt-grid {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 18px;
+            padding-top: 12px;
+            padding-bottom: 16px;
+        }
+
+        .kt-stage {
+            order: -1;
+            flex: none;
+            height: 55vh;
+            // No taller than the drawing needs on a narrow phone. unquote: libsass would
+            // evaluate min() itself and reject the mixed units.
+            height: unquote("min(55svh, 100vw)");
+        }
+
+        .kt-cam {
+            display: flex;
+            align-items: center;
+            height: 100%;
+            padding: 12px 8px 44px;
+        }
+
+        .kt-svg {
+            max-height: 100%;
+        }
+
+        .kt-kicker {
+            display: none;
+        }
+
+        .kt-label {
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        .kt-title {
+            margin-bottom: 10px;
+            font-size: 26px;
+        }
+
+        .kt-line {
+            font-size: 16px;
+        }
+
+        .kt-cta-wrap {
+            margin-top: 18px;
+        }
+
+        .kt-nav {
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            justify-content: space-between;
+        }
+
+        .kt-dot {
+            padding: 8px 6px;
+        }
+
+        .kt-tag {
+            font-size: 15px;
+        }
+
+        .kt-tag-battery {
+            font-size: 12px;
+        }
+
+        // Zoom to the newest part, and dim the earlier ones.
+        @each $n, $cam in $kt-cam {
+            &.kt-live [data-kt-step="#{$n}"] .kt-cam {
+                transform: scale(nth($cam, 3)) translate(percentage(0.5 - nth($cam, 1) / 800), percentage(0.5 - nth($cam, 2) / 480));
+            }
+        }
+
+        // From step 3 (step 2 adds the first part); step 7 shows everything at full strength.
+        // Sass counts down when "from" > "through", so neither range may be empty.
+        @for $n from 3 through $kt-steps - 1 {
+            @for $m from 2 through $n - 1 {
+                &.kt-live [data-kt-step="#{$n}"] .kt-c[data-kt-from="#{$m}"],
+                &.kt-live [data-kt-step="#{$n}"] .kt-wire[data-kt-from="#{$m}"],
+                &.kt-live [data-kt-step="#{$n}"] .kt-data[data-kt-from="#{$m}"] {
+                    opacity: 0.3;
+                }
+            }
+        }
+    }
+
+    // ── Reduced motion: stacked steps, each with its own still ──
+    @media (prefers-reduced-motion: reduce) {
+        @include kt-stacked;
+
+        &.kt-stills {
+            .kt-grid {
+                display: block;
+            }
+
+            .kt-stage {
+                display: none;
+            }
+
+            .kt-step {
+                display: grid;
+                grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+                column-gap: 56px;
+                align-content: center;
+
+                > * {
+                    grid-column: 1;
+                }
+
+                > .kt-still {
+                    grid-column: 2;
+                    grid-row: 1 / span 4;
+                    align-self: center;
+                }
+            }
+
+            @media (max-width: $kt-mobile) {
+                .kt-step {
+                    grid-template-columns: minmax(0, 1fr);
+
+                    > .kt-still {
+                        grid-column: 1;
+                        grid-row: 1;
+                        margin-bottom: 18px;
+                    }
+                }
+            }
+        }
+
+        .kt-c,
+        .kt-v,
+        .kt-wire,
+        .kt-halo {
+            transition: none;
+        }
+    }
+}
+
+// ── Edit mode: stacked so every step's text can be edited ──
+body.editor_enable #wrapwrap .s_kit_teaser {
+    @include kt-stacked;
+
+    @media (max-width: $kt-mobile) {
+        .kt-stage {
+            order: 0;
+            height: auto;
+        }
+
+        .kt-cam {
+            display: block;
+            height: auto;
+        }
+    }
+}
+
+@keyframes kt-flow {
+    to {
+        stroke-dashoffset: -18;
+    }
+}

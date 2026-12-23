@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Adds the teaser to the builder's Content group. -->
+    <template id="snippets" inherit_id="website.snippets" name="Kit Builder Teaser snippet">
+        <xpath expr="//snippets[@id='snippet_structure']" position="inside">
+            <t t-snippet="rvs_website_kit_teaser.s_kit_builder_teaser" string="Kit Builder Teaser" group="content">
+                <keywords>kit, builder, solar, battery, inverter, steps, scroll, how it works</keywords>
+            </t>
+        </xpath>
+    </template>
+</odoo>
