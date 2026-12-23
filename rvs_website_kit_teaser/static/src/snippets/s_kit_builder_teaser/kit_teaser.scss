@@ -466,6 +466,50 @@ $kt-cam: (
         }
     }
 
+    // ── Back to Top (built by the script) ────────────────────
+    .kt-top {
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid var(--kt-border);
+        border-radius: 0;
+        background-color: var(--kt-chip-bg);
+        color: var(--kt-ink);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+
+        &:hover,
+        &:focus-visible {
+            border-color: var(--kt-blue-text);
+            color: var(--kt-blue-text);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kt-blue-text);
+            outline-offset: 2px;
+        }
+
+        &:hover .kt-top-arrow {
+            transform: translateY(-2px);
+        }
+    }
+
+    .kt-top-arrow {
+        display: inline-block;
+        font-size: 14px;
+        line-height: 1;
+        transition: transform 0.2s ease;
+    }
+
     // First version's step numbers; copies placed before the redesign still have them.
     .kt-nav {
         display: none;
@@ -764,6 +808,14 @@ $kt-cam: (
 
         .kt-svg {
             max-height: none;
+        }
+
+        // Bottom of the drawing: the site header slides back over the top when scrolling up.
+        .kt-top {
+            top: auto;
+            bottom: 6px;
+            padding: 7px 10px;
+            font-size: 11px;
         }
 
         .kt-kicker {

@@ -34,6 +34,7 @@ Website → Edit → Blocks → **Content** → *Kit Builder Teaser*. Drag it on
 | Mode | What shows |
 | --- | --- |
 | Live, desktop | Text left: big outlined step number, label, headline, line, chips, and a vertical step rail (01–07, clickable) that fills as you scroll. Drawing right, on a dot grid, drifting slightly toward each new part. Only the newest part is labelled until step 7 |
+| Back to Top | While pinned, a Back to Top button (top right of the drawing on desktop, bottom right on phones, where the returning site header can't cover it) scrolls straight to the top of the page, so nobody has to scroll back through the steps |
 | Live, under 768px | Drawing on top, the rail as seven segments under it, text below; the drawing zooms to the newest part and dims earlier ones |
 | Edit mode | No pinning or animation (the interaction doesn't run in the builder); every step's text stacked, finished system beside it |
 | `prefers-reduced-motion` | No pinning; every step stacked, each with its own still |

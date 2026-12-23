@@ -45,6 +45,7 @@ export class KitTeaser extends Interaction {
             return;
         }
         this.buildRail();
+        this.buildTopButton();
         this.measureLines();
         this.el.classList.add("kt-live");
         // Capture, because some layouts scroll #wrapwrap instead of the window and scroll
@@ -131,6 +132,26 @@ export class KitTeaser extends Interaction {
         });
         this.addListener(rail, "click.noUpdate", this.onRailClick);
         this.insert(rail, copy, "beforeend");
+    }
+
+    /** A way out of the pinned scroll: straight back to the top of the page. */
+    buildTopButton() {
+        const stage = this.el.querySelector(".kt-stage");
+        if (!stage) {
+            return;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "kt-top";
+        const arrow = document.createElement("span");
+        arrow.className = "kt-top-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "↑";
+        button.append(arrow, "Back to Top");
+        this.addListener(button, "click.noUpdate", () => {
+            getScrollingElement(this.el.ownerDocument).scrollTo({ top: 0, behavior: "smooth" });
+        });
+        this.insert(button, stage, "afterbegin");
     }
 
     onRailClick(ev) {
