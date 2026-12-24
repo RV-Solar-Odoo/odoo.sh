@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Customers and Vendors tiles on the apps screen. Contacts stays as it is; these use the same tag rules. -->
+    <record id="action_customers_all" model="ir.actions.act_window">
+        <field name="name">Customers</field>
+        <field name="path">customer-list</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', 'in', ['Retail', 'RVSB Dealer']), ('category_id.name', 'in', ['Retail', 'RVSB Dealer'])]</field>
+        <field name="context">{'default_is_company': True, 'int_ask_customer_list': True}</field>
+    </record>
+    <record id="action_customers_retail" model="ir.actions.act_window">
+        <field name="name">Retail Customers</field>
+        <field name="path">customer-list-retail</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '&amp;', '!', '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer'), '|', ('commercial_partner_id.category_id.name', '=', 'Retail'), ('category_id.name', '=', 'Retail')]</field>
+        <field name="context">{'default_is_company': True, 'int_contact_list': 'retail'}</field>
+    </record>
+    <record id="action_customers_wholesale" model="ir.actions.act_window">
+        <field name="name">Wholesale Customers</field>
+        <field name="path">customer-list-wholesale</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'RVSB Dealer'), ('category_id.name', '=', 'RVSB Dealer')]</field>
+        <field name="context">{'default_is_company': True, 'int_contact_list': 'wholesale'}</field>
+    </record>
+    <record id="action_vendors_list" model="ir.actions.act_window">
+        <field name="name">Vendors</field>
+        <field name="path">vendor-list</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="search_view_id" ref="base.view_res_partner_filter"/>
+        <field name="domain">['&amp;', '!', ('category_id.name', '=', 'RVSB Dealer - Additional Contact'), '|', ('commercial_partner_id.category_id.name', '=', 'Vendor'), ('category_id.name', '=', 'Vendor')]</field>
+        <field name="context">{'default_is_company': True, 'int_contact_list': 'vendor'}</field>
+    </record>
+
+    <menuitem id="menu_customers_app" name="Customers" sequence="21"
+        web_icon="int_contacts_customizations,static/description/customers_icon.svg"
+        groups="base.group_user"/>
+    <menuitem id="menu_customers_all" name="All" parent="menu_customers_app"
+        action="action_customers_all" sequence="10"/>
+    <menuitem id="menu_customers_retail" name="Retail" parent="menu_customers_app"
+        action="action_customers_retail" sequence="20"/>
+    <menuitem id="menu_customers_wholesale" name="Wholesale" parent="menu_customers_app"
+        action="action_customers_wholesale" sequence="30"/>
+
+    <menuitem id="menu_vendors_app" name="Vendors" sequence="22"
+        web_icon="int_contacts_customizations,static/description/vendors_icon.svg"
+        action="action_vendors_list" groups="base.group_user"/>
+
+    <!-- Customers → All: a new contact picks Retail or Wholesale, which sets the tag. -->
+    <record id="view_partner_form_new_customer_list" model="ir.ui.view">
+        <field name="name">res.partner.form.new.customer.list</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='company_type']" position="after">
+                <div class="d-flex align-items-baseline gap-2" invisible="id or not context.get('int_ask_customer_list')">
+                    <label for="int_new_customer_list" class="fw-bold"/>
+                    <field name="int_new_customer_list" widget="radio" options="{'horizontal': true}"
+                        required="not id and context.get('int_ask_customer_list')"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

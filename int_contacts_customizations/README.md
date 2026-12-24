@@ -41,3 +41,17 @@ Tags is required on a person or company. An invoice, delivery, or other address 
 ### Decisions made during build
 
 - 2026-11-18: the sent state comes from the server, not only the browser, so it survives a reload and shows for every owner. A 10-minute cooldown stops repeat emails. See SPEC.md decision 35.
+
+## Customers and Vendors apps
+
+Two tiles on the apps screen, for all internal users, next to Contacts (which is unchanged):
+
+- **Customers** opens every Retail and RVSB Dealer customer, with **All**, **Retail** and **Wholesale** in the top menu. The lists use the same rules as Contacts → Retail / Wholesale (additional dealer contacts are left out).
+- **Vendors** opens the Vendor list.
+
+New on a list fills in its tag: Retail → Retail, Wholesale → RVSB Dealer, Vendors → Vendor. The tag shows in Tags and can be removed before saving. New on **All** asks for the Customer list (Retail or Wholesale) under Individual / Company and sets the tag from it. A person added inside a company form takes no list tag; they get the company's tags as usual.
+
+A dealer added by hand on Wholesale gets the RVSB Dealer tag only. The dealer pricelist and portal login still come from the dealer invite (or set the pricelist on the Sales & Purchase tab).
+
+Who sees the tiles: Settings → Technical → Menu Items (developer mode), "Customers" and "Vendors", Access Rights tab. Those edits are replaced the next time this module is updated, so ask for a code change to make one permanent. Icons: `static/description/customers_icon.svg` and `vendors_icon.svg`. SPEC decision 87.
+
