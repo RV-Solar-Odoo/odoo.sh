@@ -7,3 +7,4 @@ from . import test_dealer_prices
 from . import test_saved_order_add
 from . import test_customer_segment
 from . import test_clear_cart
+from . import test_contact_new_order
