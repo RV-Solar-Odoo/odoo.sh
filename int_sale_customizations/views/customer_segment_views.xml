@@ -9,6 +9,11 @@
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="before">
                 <field name="int_customer_segment" invisible="1"/>
             </xpath>
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="after">
+                <field name="int_contact_id" invisible="not partner_id"
+                    domain="[('commercial_partner_id', '=', partner_id), ('is_company', '=', False), ('type', '=', 'contact')]"
+                    options="{'no_create': True}" context="{'show_address': False}"/>
+            </xpath>
             <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']" position="attributes">
                 <attribute name="widget">int_sale_customer</attribute>
                 <attribute name="context">{'res_partner_search_mode': 'customer', 'show_address': 1, 'show_vat': True, 'int_customer_segment': int_customer_segment}</attribute>

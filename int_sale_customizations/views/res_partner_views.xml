@@ -11,4 +11,22 @@
             </xpath>
         </field>
     </record>
+
+    <!-- New Quote / New Sales Order above the contact (Odoo's contact form has no header of its own). -->
+    <record id="view_partner_form_new_order" model="ir.ui.view">
+        <field name="name">res.partner.form.new.order</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header invisible="not id or not int_can_start_sale" groups="sales_team.group_sale_salesman">
+                    <field name="int_can_start_sale" invisible="1"/>
+                    <button name="action_int_new_quote" type="object" string="New Quote"
+                        class="btn-primary" invisible="not id or not int_can_start_sale"/>
+                    <button name="action_int_new_sales_order" type="object" string="New Sales Order"
+                        class="btn-secondary" invisible="not id or not int_can_start_sale"/>
+                </header>
+            </xpath>
+        </field>
+    </record>
 </odoo>

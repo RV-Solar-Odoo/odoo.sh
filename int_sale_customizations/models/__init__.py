@@ -12,3 +12,4 @@ from . import product_dealer_prices
 from . import website
 from . import customer_segment
 from . import clear_cart
+from . import contact_new_order
